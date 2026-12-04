@@ -36,7 +36,7 @@ jobs:
       - name: Run backend smoke and unit tests
         env:
           PYTHONPATH: backend
-        run: pytest -q backend/tests/test_smoke_ci.py backend/tests/test_insights.py
+        run: pytest -q backend/tests/test_smoke_ci.py backend/tests/test_insights.py backend/tests/test_trading313.py
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4

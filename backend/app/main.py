@@ -1348,3 +1348,5 @@ from .predict311 import register_predict311
 register_predict311(app,current_user,get_db)
 from .cricket312 import register_cricket312
 register_cricket312(app,current_user,get_db)
+from .trading313 import register_trading313
+register_trading313(app,current_user,get_db)

@@ -25,7 +25,7 @@ function setMode303(next,refresh=true){
  panel.hidden=trading;preview.hidden=!trading;
  for(const b of document.querySelectorAll('#v21310PredictRoot [data-v303-mode]'))b.setAttribute('aria-pressed',String(b.dataset.v303Mode===mode303));
  if(!refresh)return;
- if(!trading)return load();
+ if(!trading)return load();if(typeof window.v313LoadTrading==='function')return window.v313LoadTrading(true);
  preview303(null,true);if(!token){preview303();return;}
  return api('/ui-config').then(data=>{if(epoch===seq303&&token===session303()&&mode303==='trading')preview303(data)}).catch(()=>{if(epoch===seq303&&token===session303()&&mode303==='trading')preview303()});
 }

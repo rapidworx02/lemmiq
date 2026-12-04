@@ -7,8 +7,10 @@
 /* V21360_CREATOR_UX */
 /* V21356_STUDIO_DELETE */
 /* V21354_CREATOR_AUTOPUBLISH */
-const CACHE = "lemmiq-v312-lock-r6";
+const CACHE = "lemmiq-v313-trading-r1";
 const SHELL = [
+  "/web/v313_trading.css?v=3.1.3-r1",
+  "/web/v313_trading.js?v=3.1.3-r1",
   "/web/v2136_creator_ux.js?v=3.0.4",
   "/web/v2134_professional.js?v=3.0.4",
   "/web/v213_creators.css?v=3.0.4",
