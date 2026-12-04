@@ -244,7 +244,8 @@ def test_full_weekly_lifecycle_hwm_and_option_a_unlocks():
             # 3800 + 42 (W50) + 0 (W51) + 67.2 (W52) + 100 (Month 1 unlock) = 4009.2 Q
             assert home_m1["available_q"] == 4009.2
             assert home_m1["locked_in_pools_q"] == 1100.0
-            assert home_m1["my_allocations"][0]["months_unlocked"] == 1
+            active_alloc = next(a for a in home_m1["my_allocations"] if a["id"] == alloc_id)
+            assert active_alloc["months_unlocked"] == 1
 
             # Public Pool History visible to users
             hist = client.get("/v313/trading/history?tier=SHIELD", headers=h_user).json()
