@@ -213,6 +213,11 @@ fun V21310PredictScreen(){
             if(rows311!=null)items(rows311.length()){index->rows311.optJSONObject(index)?.let{PredictHistoryCard311(it,demoMode)}}
             item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){if(historyOffset311>0)TextButton({historyOffset311=(historyOffset311-20).coerceAtLeast(0)}){Text("Previous")};if(history311?.optBoolean("has_more")==true)TextButton({historyOffset311+=20}){Text("Next")};TextButton({historyReload311++}){Text("Refresh")}}}
         }else{
+        // V312_INTL_CRICKET_DUAL_TIMER: independent Demo / authorised Q wallets.
+        item{Card {Text(if(demoMode)
+            "International cricket match-winner markets: Demo USDT. Automatic publication and verified result settlement. Domestic teams excluded."
+            else "International cricket match-winner markets: verified Q users only when operator licences and staking permissions are enabled. Separate pools from Demo.",
+            Modifier.padding(12.dp),fontSize=12.sp)}}
         item{Text("Markets",fontSize=20.sp,fontWeight=FontWeight.Bold)}
         item{OutlinedTextField(search304,{search304=it},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Search prediction markets")})}
         item{Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -243,6 +248,7 @@ fun V21310PredictScreen(){
                     Text(listOf(m.optString("category"),m.optString("subcategory")).filter{it.isNotBlank()}.joinToString(" · "),fontSize=10.sp,color=MaterialTheme.colorScheme.primary)
                     Text(m.optString("question"),fontWeight=FontWeight.Bold,fontSize=15.sp)
                     Text("Closes: "+predictTime311(m.optString("close_at")),fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    PredictCountdown312(m.optString("close_at"))
                     PredictPool311(poolUpdates311?.optJSONObject(m.optInt("id").toString())?:m,demoMode)
                     OutlinedButton(onClick={selected=m}){Text("Open market →")}
                 }
@@ -266,6 +272,7 @@ fun V21310PredictScreen(){
         AlertDialog(onDismissRequest={selected=null},title={Text("Q Predict")},
             text={Column(verticalArrangement=Arrangement.spacedBy(9.dp)){
                 Text(m.optString("question"),fontWeight=FontWeight.Bold)
+                PredictCountdown312(m.optString("close_at"))
                 Text(if(demoMode)"Demo USDT only" else "Q Predict Q balance only · 10% fee on positive winnings",fontSize=12.sp)
                 OutlinedTextField(stakeAmount,{stakeAmount=it},label={Text("Stake amount")},singleLine=true)
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -378,6 +385,13 @@ private fun predictTime311(raw:String):String=runCatching {
     val unit=if(demo)"Demo USDT" else "Q"
     val settled=!m.isNull("settled_at")&&m.optString("settled_at").isNotBlank()
     var evidence by remember(m.optInt("market_id")){mutableStateOf(false)}
+    // V312 DEMO result-dispute form. Server enforces participant ownership and rate limits.
+    val context312=LocalContext.current
+    val scope312=rememberCoroutineScope()
+    var showIssue312 by remember(m.optInt("market_id")){mutableStateOf(false)}
+    var reason312 by remember(m.optInt("market_id")){mutableStateOf("")}
+    var issueStatus312 by remember(m.optInt("market_id")){mutableStateOf("")}
+
     Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
         Text(m.optString("category")+" · "+(if(settled)m.optString("settlement_status") else m.optString("market_status")),fontSize=11.sp,color=MaterialTheme.colorScheme.primary)
         Text(m.optString("question"),fontWeight=FontWeight.Bold)
@@ -389,5 +403,40 @@ private fun predictTime311(raw:String):String=runCatching {
         Text((if(settled)"Settled: " else "Closes: ")+predictTime311(m.optString(if(settled)"settled_at" else "close_at")),fontSize=11.sp)
         if(!m.isNull("result"))Text("Official result: ${m.optString("result")}",fontSize=12.sp)
         if(!m.isNull("evidence")){TextButton({evidence=!evidence}){Text(if(evidence)"Hide evidence" else "View settlement evidence")};if(evidence)Text(m.optString("evidence"),fontSize=12.sp)}
+        if(m.optString("template_code")=="CRICKET_V312_INTL_WIN"){
+            TextButton({showIssue312=!showIssue312}){Text("Report a result issue")}
+            if(showIssue312){
+                OutlinedTextField(reason312,{reason312=it},label={Text("Describe the issue")},modifier=Modifier.fillMaxWidth(),minLines=2)
+                Button(onClick={scope312.launch{
+                    try{
+                        pqCall(context312,"/v312/cricket/report",JSONObject().put("market_id",m.optInt("market_id")).put("reason",reason312.trim()),"POST")
+                        issueStatus312="Sent to Q Predict support";showIssue312=false;reason312=""
+                    }catch(e:Exception){issueStatus312=e.message?:"Unable to submit issue"}
+                }},enabled=reason312.trim().length>=15){Text("Send report")}
+            }
+            if(issueStatus312.isNotBlank())Text(issueStatus312,fontSize=11.sp)
+        }
     }}
+}
+
+// V312 live UTC close time. Server close_at remains authoritative for accepting stakes.
+@Composable private fun PredictCountdown312(raw:String){
+    var clock312 by remember(raw){mutableLongStateOf(System.currentTimeMillis())}
+    LaunchedEffect(raw){while(true){kotlinx.coroutines.delay(1000);clock312=System.currentTimeMillis()}}
+    val end=runCatching{
+        val normalized=raw.replace(" ","T")
+        runCatching{java.time.OffsetDateTime.parse(normalized).toInstant().toEpochMilli()}
+            .getOrElse{java.time.LocalDateTime.parse(normalized).toInstant(java.time.ZoneOffset.UTC).toEpochMilli()}
+    }.getOrNull()
+    if(end==null){Text("Closing time unavailable",fontSize=12.sp);return}
+    val delta=((end-clock312)/1000).coerceAtLeast(0)
+    val d=delta/86400;val h=delta%86400/3600;val m=delta%3600/60;val sec=delta%60
+    val label=when{
+        delta<=0->"Closed · predictions ended"
+        d>0->"Closes in ${d}d ${h}h ${m}m"
+        h>0->"Closes in ${h}h ${m}m ${sec}s"
+        else->"Closes in ${m}m ${sec}s"
+    }
+    Text(label,fontSize=12.sp,fontWeight=FontWeight.SemiBold,
+         color=if(delta>0)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
 }
