@@ -29,7 +29,7 @@ from .business_agent import (profile_for, profile_json, knowledge_json, chat_set
 SECRET = os.getenv("LEMMIQ_JWT_SECRET", "")
 if len(SECRET) < 32 or SECRET.startswith("CHANGE_"):
     raise RuntimeError("Set a long random LEMMIQ_JWT_SECRET in backend/.env before starting the server")
-app = FastAPI(title="LEMMIQ Server", version="3.1.2")
+app = FastAPI(title="LEMMIQ Server", version="3.1.3")
 from fastapi.middleware.gzip import GZipMiddleware
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 connections: Dict[int, Set[WebSocket]] = {}
@@ -277,8 +277,11 @@ def health():
     return {"ok": True, "name": "LEMMIQ", "version": app.version}
 
 @app.get("/me")
-def me(u: User = Depends(current_user)):
-    return user_json(u)
+def me(u: User = Depends(current_user), db: Session = Depends(get_db)):
+    from .v21310_predict_q import _team_ids
+    data = user_json(u)
+    data["verified_user"] = u.id in _team_ids(db)
+    return data
 
 @app.post("/register")
 def register(body: Register, background: BackgroundTasks, db: Session = Depends(get_db)):

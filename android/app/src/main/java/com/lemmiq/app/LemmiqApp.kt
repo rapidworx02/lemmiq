@@ -332,7 +332,7 @@ private fun Home(vm:LemmiqViewModel){
                     "business"->V241MoreSubPage("Business Agent",{morePage=null}){BusinessScreen(vm)}
                     "activity"->V241MoreSubPage("Activity",{morePage=null}){ActivityScreen(vm)}
                     "money"->V241MoreSubPage("Money",{morePage=null}){MoneyScreen(vm)}
-                    "me"->V241MoreSubPage("Me / Profile",{morePage=null}){Profile(vm)}
+                    "me"->V241MoreSubPage("Me / Profile",{morePage=null}){Profile(vm,onOpenPrivacy={morePage="privacy"})}
                     "creators"->V241MoreSubPage("Q Creators",{morePage=null}){V2134ProfessionalHub(vm,2)}
                     "creator-inbox"->V241MoreSubPage("Creator Inbox",{morePage=null}){V2134ProfessionalHub(vm,0)}
                     "settings"->V241MoreSubPage("Settings",{morePage=null}){V2102SettingsScreen(vm)}
@@ -410,7 +410,6 @@ private fun V241MoreMenu(onOpen:(String)->Unit){
     )
     LazyColumn(Modifier.fillMaxSize().background(Bg),contentPadding=PaddingValues(top=8.dp,bottom=24.dp)){
         item{Text("More",fontSize=28.sp,fontWeight=FontWeight.Black,color=Ink,modifier=Modifier.padding(horizontal=20.dp,vertical=10.dp))}
-        item{V301AdminMoreEntry(onOpen={onOpen("communication")})}
         items(menuItems){entry->
             val info=entry.first
             Card(
@@ -425,6 +424,7 @@ private fun V241MoreMenu(onOpen:(String)->Unit){
                 }
             }
         }
+        item{V301AdminMoreEntry(onOpen={onOpen("communication")})}
     }
 }
 
@@ -1599,46 +1599,74 @@ private fun ChatSummaryDialog(s:ChatSummary,dismiss:()->Unit){
 
 
 @Composable
-private fun Profile(vm:LemmiqViewModel){
+private fun Profile(vm:LemmiqViewModel,onOpenPrivacy:()->Unit={}){
     val ctx=LocalContext.current
-    var showMoments by remember{mutableStateOf(false)}
-    if(showMoments){Column{TextButton({showMoments=false}){Text("‹ Back to Me")};Moments(vm)};return}
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())){
-        Header("Me","@${vm.store.username.orEmpty()}")
+    var confirmLogout by remember{mutableStateOf(false)}
+    Column(Modifier.fillMaxSize().background(Bg).verticalScroll(rememberScrollState()).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         V24ProfilePhotoCard(vm)
-        V24PrivacyCard(vm)
-        OutlinedButton(onClick={LemmiqLaunchRouterV2103.route.value=LemmiqLaunchRouteV2103("q_creators")},
-            modifier=Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=7.dp)) {
-            Text("✨ Switch to Professional Creator / Q Creators")
-        }
-        OutlinedButton(onClick={vm.openOfficialSupportV2123()},
-            modifier=Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=7.dp)) {
-            Text("💬 Chat with Lemmiq.Official Support (@lemmiq)")
-        }
-        Card(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=8.dp)){Column(Modifier.padding(18.dp)){Text(vm.store.displayName.orEmpty(),fontSize=20.sp,fontWeight=FontWeight.Bold);Text("@${vm.store.username.orEmpty()}",color=Muted)}}
-        Row(Modifier.padding(horizontal=20.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
-            BrandMark(48.dp);Spacer(Modifier.width(10.dp));Text("LEMMIQ V${BuildConfig.VERSION_NAME}",fontWeight=FontWeight.Bold)
-        }
-        TextButton({showMoments=true},modifier=Modifier.padding(horizontal=20.dp)){Text("✨ Open 24-hour Moments")}
-        Text("🧠 Q Memory: smart context + relevant conversation history",Modifier.padding(horizontal=20.dp,vertical=6.dp))
-        Text("Q keeps about 100 recent messages ready, can retrieve up to ~200 when useful, and uses rolling summaries for older history.",
-            Modifier.padding(horizontal=20.dp,vertical=4.dp),fontSize=10.sp,color=Muted)
-        Text("🔒 Private beta: messenger and synced events are server-readable, not E2EE.",
-            Modifier.padding(horizontal=20.dp,vertical=6.dp),fontSize=12.sp,color=Muted)
-        Row(Modifier.padding(horizontal=20.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
-            val permissionOff=Build.VERSION.SDK_INT>=33 && ContextCompat.checkSelfPermission(ctx,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED
-            Text(if(vm.pushRegistered&&!permissionOff)"●" else "○",color=if(vm.pushRegistered&&!permissionOff)Mint else Muted,fontSize=13.sp)
-            Spacer(Modifier.width(6.dp))
-            Column{
-                Text(if(permissionOff)"Notifications disabled" else if(vm.pushRegistered)"Push notifications active" else vm.pushStatusText,fontSize=11.sp,fontWeight=FontWeight.Bold)
-                if(permissionOff)Text("Enable notification permission in Android settings.",fontSize=9.sp,color=Muted)
-                else Text("Registration and token refresh are automatic.",fontSize=9.sp,color=Muted)
+
+        // Account Quick Actions
+        Card(Modifier.fillMaxWidth().padding(horizontal=20.dp),shape=RoundedCornerShape(20.dp)){
+            Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Text("Account & Support",fontWeight=FontWeight.Bold,fontSize=15.sp,color=Ink)
+                OutlinedButton(
+                    onClick={LemmiqLaunchRouterV2103.route.value=LemmiqLaunchRouteV2103("q_creators")},
+                    modifier=Modifier.fillMaxWidth()
+                ){Text("✨ Professional Creator / Q Creators")}
+                OutlinedButton(
+                    onClick={vm.openOfficialSupportV2123()},
+                    modifier=Modifier.fillMaxWidth()
+                ){Text("💬 Chat with Official Support (@lemmiq)")}
+                OutlinedButton(
+                    onClick=onOpenPrivacy,
+                    modifier=Modifier.fillMaxWidth()
+                ){Text("🔒 Privacy & Security Settings")}
             }
         }
-        Text("LEMMIQ never reads its own notifications. Cross-app intelligence only processes permitted third-party apps.",
-            fontSize=10.sp,color=Muted,modifier=Modifier.padding(horizontal=20.dp))
-        Text("Server: ${vm.serverUrl}",Modifier.padding(horizontal=20.dp,vertical=6.dp),fontSize=11.sp,color=Muted)
-        Button({vm.logout()},modifier=Modifier.padding(20.dp)){Text("Log out")}
+
+        // Push & App Info
+        Card(Modifier.fillMaxWidth().padding(horizontal=20.dp),shape=RoundedCornerShape(20.dp)){
+            Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                val permissionOff=Build.VERSION.SDK_INT>=33 && ContextCompat.checkSelfPermission(ctx,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    Text(if(vm.pushRegistered&&!permissionOff)"●" else "○",color=if(vm.pushRegistered&&!permissionOff)Mint else Muted,fontSize=14.sp)
+                    Spacer(Modifier.width(8.dp))
+                    Column{
+                        Text(if(permissionOff)"Notifications disabled" else if(vm.pushRegistered)"Push notifications active" else vm.pushStatusText,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
+                        Text(if(permissionOff)"Enable notification permission in Android settings." else "Automatic token refresh enabled.",fontSize=10.sp,color=Muted)
+                    }
+                }
+                HorizontalDivider()
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    BrandMark(36.dp);Spacer(Modifier.width(10.dp))
+                    Column{
+                        Text("LEMMIQ V${BuildConfig.VERSION_NAME}",fontWeight=FontWeight.Bold,fontSize=14.sp)
+                        Text("Connected account · Messaging with Social IQ",fontSize=10.sp,color=Muted)
+                    }
+                }
+            }
+        }
+
+        Button(
+            onClick={confirmLogout=true},
+            colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error),
+            modifier=Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=6.dp),
+            shape=RoundedCornerShape(14.dp)
+        ){Text("Log out",fontWeight=FontWeight.SemiBold)}
+    }
+    if(confirmLogout){
+        AlertDialog(
+            onDismissRequest={confirmLogout=false},
+            title={Text("Log out of LEMMIQ?")},
+            text={Text("You will need your username and password to sign back in on this device.")},
+            confirmButton={
+                Button(
+                    onClick={confirmLogout=false;vm.logout()},
+                    colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error)
+                ){Text("Log out")}
+            },
+            dismissButton={TextButton({confirmLogout=false}){Text("Cancel")}}
+        )
     }
 }
 @Composable

@@ -715,7 +715,7 @@ fun V24PrivacyCard(vm:LemmiqViewModel){
             Text("Status · ${label(status)}",fontSize=11.sp,color=V24Muted)
             Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("EVERYONE","CONTACTS","NOBODY").forEach{x->FilterChip(status==x,{status=x},{Text(label(x),fontSize=9.sp)})}}
             Button({vm.savePrivacy(PrivacyDto(photo,lastSeen,status))},Modifier.fillMaxWidth()){Text("Save privacy")}
-            Text("These settings are stored in V2.4. Contact-list enforcement will continue to be hardened during beta testing.",fontSize=9.sp,color=V24Muted)
+            Text("Choose who can see your profile photo, last seen, and status updates.",fontSize=10.sp,color=V24Muted)
         }
     }
 }
@@ -725,19 +725,27 @@ fun V24ProfilePhotoCard(vm:LemmiqViewModel){
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null)vm.uploadProfilePhoto(uri)}
     LaunchedEffect(Unit){vm.refreshMe()}
     val u=vm.currentUser?:UserDto(vm.store.userId,vm.store.username.orEmpty(),vm.store.displayName.orEmpty())
-    Card(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=6.dp)){
-        Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){
-            V24Avatar(u,64);Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)){
-                Text("Profile photo",fontWeight=FontWeight.Bold)
-                Text(if(u.avatar_url.isNullOrBlank())"No photo saved for this account" else "Saved to your personal profile",fontSize=10.sp,color=V24Muted)
-                vm.profilePhotoStatus?.let { Text(it,fontSize=10.sp,color=if(it.startsWith("Photo saved"))Color(0xFF157F65) else V24Muted) }
-                if(vm.profilePhotoUploading)LinearProgressIndicator(Modifier.fillMaxWidth())
+    Card(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=8.dp),shape=RoundedCornerShape(20.dp)){
+        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                V24Avatar(u,68);Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
+                    Text(u.display_name.ifBlank{u.username},fontSize=20.sp,fontWeight=FontWeight.Bold,color=V24Ink)
+                    Text("@${u.username}",fontSize=13.sp,color=V24Muted)
+                    if(u.verified_user){
+                        Surface(color=Color(0xFFE6F8EF),shape=RoundedCornerShape(99.dp),modifier=Modifier.padding(top=4.dp)){
+                            Text("✓ Verified User",color=Color(0xFF0E7A56),fontSize=11.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(horizontal=10.dp,vertical=3.dp))
+                        }
+                    }
+                    vm.profilePhotoStatus?.let { Text(it,fontSize=10.sp,color=if(it.startsWith("Photo saved"))Color(0xFF157F65) else V24Muted,modifier=Modifier.padding(top=2.dp)) }
+                }
             }
-            Column{
-                TextButton({picker.launch("image/*")},enabled=!vm.profilePhotoUploading){Text("Change")}
-                TextButton({vm.removeProfilePhoto()},enabled=!vm.profilePhotoUploading){Text("Remove")}
-                TextButton({vm.refreshMe();vm.refreshChats()},enabled=!vm.profilePhotoUploading){Text("Refresh")}
+            if(vm.profilePhotoUploading)LinearProgressIndicator(Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                OutlinedButton({picker.launch("image/*")},enabled=!vm.profilePhotoUploading,modifier=Modifier.weight(1f)){Text("Change photo",fontSize=12.sp)}
+                if(!u.avatar_url.isNullOrBlank()){
+                    OutlinedButton({vm.removeProfilePhoto()},enabled=!vm.profilePhotoUploading){Text("Remove",fontSize=12.sp)}
+                }
             }
         }
     }

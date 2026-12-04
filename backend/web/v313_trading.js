@@ -305,4 +305,47 @@
     try{st.admin=await tapi('/admin/overview');renderAdmin()}catch(e){/* non-master admin ignored */}
   }
   window.v313LoadTradingAdmin=loadAdmin;
+
+  /* ---------------- Me / Profile Enhancements (Verified badge, Privacy, Logout confirmation) ---------------- */
+  let meBound=false;
+  async function refreshMeExtras(){
+    if(!window.lemmiqState?.token)return;
+    try{
+      const me=await window.api('/me');
+      const wrap=$('meVerifiedWrap');
+      if(wrap)wrap.hidden=!me?.verified_user;
+    }catch{}
+    try{
+      const p=await window.api('/v24/privacy');
+      if($('mePrivPhoto'))$('mePrivPhoto').value=p.profile_photo||'EVERYONE';
+      if($('mePrivSeen'))$('mePrivSeen').value=p.last_seen||'EVERYONE';
+      if($('mePrivStatus'))$('mePrivStatus').value=p.status_visibility||'EVERYONE';
+    }catch{}
+  }
+  function bindMeExtras(){
+    if(meBound)return;meBound=true;
+    $('mePrivSaveBtn')?.addEventListener('click',async()=>{
+      const btn=$('mePrivSaveBtn');btn.disabled=true;
+      try{
+        await window.api('/v24/privacy',{method:'PUT',body:JSON.stringify({
+          profile_photo:$('mePrivPhoto')?.value||'EVERYONE',
+          last_seen:$('mePrivSeen')?.value||'EVERYONE',
+          status_visibility:$('mePrivStatus')?.value||'EVERYONE'
+        })});
+        toast('Privacy settings saved');
+      }catch(e){toast(e.message||'Unable to save privacy',true)}finally{btn.disabled=false}
+    });
+    const logoutBtn=$('logoutBtn');
+    if(logoutBtn){
+      logoutBtn.addEventListener('click',e=>{
+        if(!window.confirm('Log out of LEMMIQ on this device?')){e.preventDefault();e.stopImmediatePropagation();}
+      },true);
+    }
+    const meView=$('view-me');
+    if(meView){
+      new MutationObserver(()=>{if(meView.classList.contains('active'))refreshMeExtras()}).observe(meView,{attributes:true,attributeFilter:['class']});
+      if(meView.classList.contains('active'))refreshMeExtras();
+    }
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindMeExtras);else bindMeExtras();
 })();

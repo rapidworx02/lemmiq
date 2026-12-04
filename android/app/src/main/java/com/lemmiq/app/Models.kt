@@ -1,6 +1,6 @@
 package com.lemmiq.app
 
-data class UserDto(val id:Int,val username:String,val display_name:String,val avatar:String?=null,val avatar_url:String?=null)
+data class UserDto(val id:Int,val username:String,val display_name:String,val avatar:String?=null,val avatar_url:String?=null,val verified_user:Boolean=false)
 data class AuthResponse(val token:String,val user:UserDto)
 data class ChatDto(
     val id:Int,val other_user:UserDto,val category:String="FRIEND",val ai_mode:String="ASSIST",
