@@ -23,3 +23,10 @@
 .tp313-admin-box{margin-top:12px}
 .tp313-admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:8px 0}
 .tp313-preview-box{border:1px solid rgba(255,196,61,.5);background:rgba(255,196,61,.08);border-radius:12px;padding:10px;margin-top:10px}
+.tp313-predict-toolbar{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;padding:12px;margin-bottom:12px;border:1px solid rgba(124,92,255,.35);background:rgba(108,76,255,.1);border-radius:14px}
+.tp313-toolbar-select{display:grid;gap:4px;flex:1;min-width:220px}
+.tp313-toolbar-select span{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;opacity:.8}
+.tp313-toolbar-btns{display:flex;gap:6px;flex-wrap:wrap}
+.tp313-badge-verified{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(46,213,115,.2);color:#7bed9f;border:1px solid rgba(46,213,115,.45)}
+.tp313-verified-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.pq-subdrop{margin-bottom:10px}

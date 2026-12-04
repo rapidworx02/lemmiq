@@ -7,10 +7,10 @@
 /* V21360_CREATOR_UX */
 /* V21356_STUDIO_DELETE */
 /* V21354_CREATOR_AUTOPUBLISH */
-const CACHE = "lemmiq-v313-trading-r2";
+const CACHE = "lemmiq-v313-admin-r3";
 const SHELL = [
-  "/web/v313_trading.css?v=3.1.3-r1",
-  "/web/v313_trading.js?v=3.1.3-r2",
+  "/web/v313_trading.css?v=3.1.3-r3",
+  "/web/v313_trading.js?v=3.1.3-r3",
   "/web/v2136_creator_ux.js?v=3.0.4",
   "/web/v2134_professional.js?v=3.0.4",
   "/web/v213_creators.css?v=3.0.4",
@@ -20,12 +20,12 @@ const SHELL = [
   "/web/v310_action.css?v=3.1.0",
   "/web/v311_predict.css?v=3.1.2-r2",
   "/web/v308_business.css?v=3.0.9",
-  "/web/v307_admin.js?v=3.0.7",
+  "/web/v307_admin.js?v=3.1.3-r3",
   "/web/v307_admin.css?v=3.0.7",
   "/web/v306.css?v=3.0.6",
   "/web/v306.js?v=3.0.7",
   "/web/v21310_predict_q.css?v=3.0.4",
-  "/web/v21310_predict_q.js?v=3.1.2-lock-r6",
+  "/web/v21310_predict_q.js?v=3.1.3-r3",
   "/web/v21312_predict_q.js?v=3.1.2-qr-r5",
   "/web/v21312_predict_q.css?v=3.1.2-lock-r6",
   "/web/v301.css?v=3.0.1",

@@ -501,8 +501,8 @@ def _simulate_week(
     }
 
 
-def _eligible_user(u: User) -> bool:
-    return pools_enabled() and (u.id in _team_ids())
+def _eligible_user(u: User, db: Session | None = None) -> bool:
+    return pools_enabled() and (u.id in _team_ids(db))
 
 
 def register_trading313(app, current_user, get_db):
@@ -558,11 +558,13 @@ def register_trading313(app, current_user, get_db):
         except HTTPException:
             is_master = False
 
+        verified_ids = _team_ids(db)
+        is_verified = u.id in verified_ids
         db.commit()
         return {
             "enabled": pools_enabled(),
-            "verified_access": u.id in _team_ids(),
-            "can_enter_now": _eligible_user(u) and sched["effective_entry_open"],
+            "verified_access": is_verified,
+            "can_enter_now": pools_enabled() and is_verified and sched["effective_entry_open"],
             "master_admin": is_master,
             "schedule": sched,
             "reference_usdt_per_q": value(price) if price else None,
@@ -642,7 +644,7 @@ def register_trading313(app, current_user, get_db):
     ):
         if not pools_enabled():
             raise HTTPException(423, "AI Trading Pools are not currently enabled")
-        if u.id not in _team_ids():
+        if u.id not in _team_ids(db):
             raise HTTPException(403, "AI Trading Pools require an approved, verified account")
 
         sched = schedule_state()

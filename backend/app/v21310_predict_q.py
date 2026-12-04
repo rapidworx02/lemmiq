@@ -22,7 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
-from .database import Base
+from .database import Base, SessionLocal
 from .models import User
 from .v28 import QEconomyConfig, QPaymentWallet, QPaymentOrder
 from .v29 import PredictMarket, _require_admin
@@ -49,12 +49,27 @@ def _num(v, max_value=100000):
         return int(d*MICRO)
     except (InvalidOperation,TypeError,ValueError):raise HTTPException(422,'Enter a positive amount with at most six decimal places')
 
-def _team_ids():return {int(x) for x in os.getenv('LEMMIQ_PREDICT_Q_TEAM_IDS','').split(',') if x.strip().isdigit()}
+def _env_team_ids():
+    return {int(x) for x in os.getenv('LEMMIQ_PREDICT_Q_TEAM_IDS','').split(',') if x.strip().isdigit()}
+
+def _team_ids(db: Session | None = None):
+    ids = _env_team_ids()
+    try:
+        if db is not None:
+            rows = db.scalars(select(VerifiedUser.user_id).where(VerifiedUser.verified.is_(True))).all()
+        else:
+            with SessionLocal() as s:
+                rows = s.scalars(select(VerifiedUser.user_id).where(VerifiedUser.verified.is_(True))).all()
+        ids.update(int(x) for x in rows)
+    except Exception:
+        pass
+    return ids
+
 def _real_cricket312():
     from .cricket312 import real_cricket_allowed
     return real_cricket_allowed()
-def _team_gate(u,feature):
-    if u.id not in _team_ids():raise HTTPException(403,'Q Predict real-value functions are restricted to approved, verified users')
+def _team_gate(u, feature, db: Session | None = None):
+    if u.id not in _team_ids(db):raise HTTPException(403,'Q Predict real-value functions are restricted to approved, verified users')
     if os.getenv('LEMMIQ_PREDICT_Q_'+feature+'_ENABLED','false').lower()!='true':
         raise HTTPException(423,feature.lower()+' has not been enabled for the controlled test')
 def _admin(db,u):
@@ -177,6 +192,18 @@ class Audit(Base):
     action:Mapped[str]=mapped_column(String(50))
     details_json:Mapped[str]=mapped_column(Text)
     created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now)
+
+class VerifiedUser(Base):
+    __tablename__='v313_verified_users'
+    user_id:Mapped[int]=mapped_column(ForeignKey('users.id'),primary_key=True)
+    verified:Mapped[bool]=mapped_column(Boolean,default=True,nullable=False)
+    note:Mapped[str]=mapped_column(String(240),default='')
+    updated_by_admin_id:Mapped[int|None]=mapped_column(Integer,nullable=True)
+    updated_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now)
+
+class VerifyUserIn(BaseModel):
+    verified:bool
+    note:str=Field(default='',max_length=240)
 
 class QuoteIn(BaseModel):
     q_amount:Decimal=Field(gt=0,le=100000)
@@ -399,12 +426,14 @@ def register_v21310_predict_q(app,current_user,get_db):
         entries=db.scalars(select(Entry).where((Entry.source==f'USER:{u.id}')|(Entry.destination==f'USER:{u.id}')).order_by(Entry.id.desc()).limit(60)).all()
         orders=db.scalars(select(Order).where(Order.user_id==u.id).order_by(Order.id.desc()).limit(40)).all()
         from .predict311 import enrich
-        cards=enrich(db,[{'id':m.id,'category':m.category,'subcategory':_classification(m),'question':m.question,'status':m.status,'close_at':m.close_at.isoformat(),'rule':m.resolution_rule} for m in markets[:100]],False) if u.id in _team_ids() else []
+        verified_ids=_team_ids(db)
+        is_verified=u.id in verified_ids
+        cards=enrich(db,[{'id':m.id,'category':m.category,'subcategory':_classification(m),'question':m.question,'status':m.status,'close_at':m.close_at.isoformat(),'rule':m.resolution_rule} for m in markets[:100]],False) if is_verified else []
         db.commit()
-        return {'verified_access':u.id in _team_ids(),'mode':'PREDICT_Q','available_q':value(w.available),'locked_q':value(locked),'reference_usdt_per_q':value(price),
+        return {'verified_access':is_verified,'mode':'PREDICT_Q','available_q':value(w.available),'locked_q':value(locked),'reference_usdt_per_q':value(price),
             'buy_usdt_per_q':value(price)*1.05,'sell_usdt_per_q':value(price)*0.95,
-            'payments_enabled':os.getenv('LEMMIQ_PREDICT_Q_PAYMENTS_ENABLED','false').lower()=='true' and u.id in _team_ids(),
-            'wagering_enabled':os.getenv('LEMMIQ_PREDICT_Q_WAGERING_ENABLED','false').lower()=='true' and u.id in _team_ids(),
+            'payments_enabled':os.getenv('LEMMIQ_PREDICT_Q_PAYMENTS_ENABLED','false').lower()=='true' and is_verified,
+            'wagering_enabled':os.getenv('LEMMIQ_PREDICT_Q_WAGERING_ENABLED','false').lower()=='true' and is_verified,
             'notice':'Purchases and stakes are available only to approved, verified users, subject to applicable authorization.',
             'wallet_activity':[{'kind':x.kind,'amount_q':value(x.amount_micros),'direction':'IN' if x.destination==f'USER:{u.id}' else 'OUT','at':x.created_at.isoformat()} for x in entries],
             'orders':[_order_json(o) for o in orders],
@@ -525,7 +554,7 @@ def register_v21310_predict_q(app,current_user,get_db):
             'wagering_enabled':os.getenv('LEMMIQ_PREDICT_Q_WAGERING_ENABLED','false').lower()=='true',
             'manual_approval_enabled':manual_approval_enabled(),
             'manual_approval_max_usdt':value(manual_approval_limit_micros()),
-            'team_ids':sorted(_team_ids()),'treasury':[{'network':t.network,'address':t.address,'active':t.active} for t in treasuries],
+            'team_ids':sorted(_team_ids(db)),'treasury':[{'network':t.network,'address':t.address,'active':t.active} for t in treasuries],
             'orders':[_order_json(x) for x in orders],
             'open_pools':[{'market_id':x.market_id,'pool_q':value(x.yes_micros+x.no_micros)} for x in candidates]}
 
@@ -630,6 +659,64 @@ def register_v21310_predict_q(app,current_user,get_db):
         db.add(r);_settle(db,market,pool,r)
         _audit(db,u.id,'RESOLVE_MARKET',{'market_id':market_id,'outcome':body.outcome,'evidence':evidence})
         db.commit();return {'ok':True,'market_id':market_id,'result':body.outcome}
+
+    @router.get('/admin/verified-users')
+    def list_verified_users(u:User=Depends(current_user),db:Session=Depends(get_db)):
+        _admin(db,u)
+        env_ids=_env_team_ids()
+        db_rows={r.user_id:r for r in db.scalars(select(VerifiedUser)).all()}
+        all_ids=sorted(env_ids | {uid for uid,r in db_rows.items() if r.verified})
+        users_map={x.id:x for x in db.scalars(select(User).where(User.id.in_(all_ids))).all()} if all_ids else {}
+        items=[]
+        for uid in all_ids:
+            usr=users_map.get(uid)
+            row=db_rows.get(uid)
+            in_env=uid in env_ids
+            in_db=bool(row and row.verified)
+            source='ENV_AND_ADMIN' if (in_env and in_db) else ('ENV' if in_env else 'ADMIN_PANEL')
+            items.append({
+                'user_id':uid,
+                'username':usr.username if usr else f'user_{uid}',
+                'display_name':usr.display_name if usr else f'User #{uid}',
+                'verified':True,
+                'source':source,
+                'env_pinned':in_env,
+                'note':row.note if row else ('Pinned via LEMMIQ_PREDICT_Q_TEAM_IDS' if in_env else ''),
+                'updated_at':row.updated_at.isoformat() if row and row.updated_at else None,
+            })
+        return {'env_ids':sorted(env_ids),'users':items}
+
+    @router.post('/admin/users/{user_id}/verify')
+    def set_user_verified(user_id:int,body:VerifyUserIn,u:User=Depends(current_user),db:Session=Depends(get_db)):
+        _admin(db,u)
+        target=db.get(User,user_id)
+        if not target:raise HTTPException(404,'User not found')
+        env_ids=_env_team_ids()
+        if not body.verified and user_id in env_ids:
+            raise HTTPException(409,'This user ID is pinned in Render env var LEMMIQ_PREDICT_Q_TEAM_IDS; remove it from Render env to unverify')
+        row=db.get(VerifiedUser,user_id)
+        note=body.note.strip()
+        if not row:
+            row=VerifiedUser(user_id=user_id,verified=bool(body.verified),note=note,updated_by_admin_id=u.id,updated_at=now())
+            db.add(row)
+        else:
+            row.verified=bool(body.verified)
+            row.note=note
+            row.updated_by_admin_id=u.id
+            row.updated_at=now()
+        _audit(db,u.id,'VERIFY_USER' if body.verified else 'UNVERIFY_USER',{
+            'target_user_id':user_id,'username':target.username,'verified':bool(body.verified),'note':note
+        })
+        db.commit()
+        return {
+            'ok':True,
+            'user_id':target.id,
+            'username':target.username,
+            'display_name':target.display_name,
+            'verified':target.id in _team_ids(db),
+            'env_pinned':target.id in env_ids,
+            'note':note,
+        }
 
     @router.post('/sell')
     def sell_locked(u:User=Depends(current_user)):

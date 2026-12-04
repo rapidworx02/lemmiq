@@ -57,12 +57,12 @@ def register_predict311(app,current_user,get_db):
     @router.get('/history')
     def mine(wallet:str='DEMO',status:str='recent',days:int=Query(30,ge=0,le=3650),offset:int=Query(0,ge=0),limit:int=Query(20,ge=1,le=50),market_id:int|None=None,u=Depends(current_user),db=Depends(get_db)):
         if wallet not in ('DEMO','REAL_Q') or status not in ('active','awaiting','recent'):raise HTTPException(422,'Invalid wallet or history status')
-        if wallet=='REAL_Q' and u.id not in _team_ids():raise HTTPException(403,'Verification required')
+        if wallet=='REAL_Q' and u.id not in _team_ids(db):raise HTTPException(403,'Verification required')
         return history(db,u.id,wallet=='DEMO',status,days,offset,limit,market_id)
     @router.get('/pools')
     def pools(wallet:str='DEMO',ids:str=Query('',max_length=1000),u=Depends(current_user),db=Depends(get_db)):
         if wallet not in ('DEMO','REAL_Q'):raise HTTPException(422,'Invalid wallet')
-        if wallet=='REAL_Q' and u.id not in _team_ids():raise HTTPException(403,'Verification required')
+        if wallet=='REAL_Q' and u.id not in _team_ids(db):raise HTTPException(403,'Verification required')
         try: wanted=list(dict.fromkeys(int(x) for x in ids.split(',') if x))
         except ValueError:raise HTTPException(422,'Invalid market IDs')
         if len(wanted)>100:raise HTTPException(422,'Too many markets')

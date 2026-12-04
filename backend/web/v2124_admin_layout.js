@@ -67,7 +67,7 @@
   function panel(group){return document.querySelector(`[data-v2124-admin-panel="${group}"]`)}
   // Identify by stable element IDs, not the order of cards (which changes with feature modules).
   const CLASSIFY=[
-    ['v306Admin','predict'],['v21314CricketAdmin','predict'],['v306Calling','calling'],['v301Communication','communication'],['v301SupportAdmin','users'],['v213CreatorAdminCard','creators'],['q28AdminOverview','overview'],['v29OperationsStats','overview'],
+    ['v313TradingAdminCard','predict'],['v306Admin','predict'],['v21314CricketAdmin','predict'],['v306Calling','calling'],['v301Communication','communication'],['v301SupportAdmin','users'],['v213CreatorAdminCard','creators'],['q28AdminOverview','overview'],['v29OperationsStats','overview'],
     ['q28AdminUsers','users'],
     ['q21074AdminEconomyCard','economy'],['q28PackageMasterRules','economy'],
     ['q28AdminTreasury','economy'],['q28AdminLedger','economy'],
@@ -92,7 +92,7 @@
   function wrap(node){
     if(!node || node.id==='v2124AdminShell' || node.classList.contains('q28-hero') || node.id==='rbacDelegated')return;
     const g=kind(node),dest=panel(g);if(!dest)return;
-    if(['v306Admin','v21314CricketAdmin','v306Calling','v301Communication','v301SupportAdmin'].includes(node.id)){dest.append(node);return;}
+    if(['v306Calling','v301Communication','v301SupportAdmin'].includes(node.id)){dest.append(node);return;}
     if(node.id==='q28AdminOverview'){
       // Overview indicators are always visible.
       dest.insertBefore(node,dest.children[1]||null);
@@ -118,16 +118,176 @@
     input.addEventListener('input',apply);
     new MutationObserver(apply).observe(list,{childList:true});
   }
+  const PREDICT_ORDER=[
+    ['trading','v313TradingAdminCard','AI Trading Pools · Weekly % & Sequential Pools'],
+    ['treasury','pqAdmin','Q Predict Payments, Treasury & Cricket Disputes'],
+    ['markets','v306Admin','Market Management (Publish, Edit, Resolve, Void)'],
+    ['cricket','v21314CricketAdmin','Cricket Studio (Fixtures & Performance Markets)'],
+    ['legacy','v29PredictAdminStats','Q Predict Automation, Stats & Refill']
+  ];
+  function predictSlotFor(node){
+    for(const [key,id,label] of PREDICT_ORDER){
+      if(node.id===id || node.querySelector?.(`#${id}`))return {key,label};
+    }
+    return {key:'other',label:titleOf(node)};
+  }
+  function organisePredictPanel(){
+    const dest=panel('predict');if(!dest)return;
+    // Ensure top dropdown toolbar exists once
+    let bar=byId('v313PredictToolbar');
+    if(!bar){
+      bar=document.createElement('div');bar.id='v313PredictToolbar';bar.className='tp313-predict-toolbar';
+      bar.innerHTML=`<label class="tp313-toolbar-select"><span>Q Predict section</span><select id="v313PredictSectionMenu"><option value="ALL">All sections</option></select></label>
+        <div class="tp313-toolbar-btns"><button type="button" class="ghost" id="v313PredictExpandAll">Expand all</button><button type="button" class="ghost" id="v313PredictCollapseAll">Collapse all</button></div>`;
+      const desc=dest.querySelector('.v2124-admin-panel-desc');
+      if(desc)desc.after(bar);else dest.prepend(bar);
+      byId('v313PredictSectionMenu').addEventListener('change',e=>{
+        const chosen=e.target.value;
+        const drops=[...dest.querySelectorAll(':scope > details.v2124-admin-disclosure')];
+        if(chosen==='ALL'){drops.forEach(d=>{d.hidden=false});return;}
+        let target=null;
+        for(const d of drops){
+          const match=d.dataset.v313PredictKey===chosen;
+          d.hidden=!match;
+          if(match){d.open=true;target=d;}
+        }
+        target?.scrollIntoView({behavior:'smooth',block:'start'});
+      });
+      byId('v313PredictExpandAll').addEventListener('click',()=>{
+        const sel=byId('v313PredictSectionMenu');if(sel)sel.value='ALL';
+        dest.querySelectorAll(':scope > details.v2124-admin-disclosure').forEach(d=>{d.hidden=false;d.open=true});
+      });
+      byId('v313PredictCollapseAll').addEventListener('click',()=>{
+        const sel=byId('v313PredictSectionMenu');if(sel)sel.value='ALL';
+        dest.querySelectorAll(':scope > details.v2124-admin-disclosure').forEach(d=>{d.hidden=false;d.open=false});
+      });
+    }
+    // Wrap any unwrapped direct child cards inside predict panel into collapsible disclosures
+    for(const child of [...dest.children]){
+      if(child.id==='v313PredictToolbar' || child.classList.contains('v2124-admin-panel-desc'))continue;
+      if(child.tagName==='DETAILS' && child.classList.contains('v2124-admin-disclosure')){
+        const slot=predictSlotFor(child);
+        child.dataset.v313PredictKey=slot.key;
+        const sum=child.querySelector(':scope > summary');if(sum)sum.textContent=slot.label;
+        continue;
+      }
+      const slot=predictSlotFor(child);
+      const detail=document.createElement('details');detail.className='v2124-admin-disclosure';
+      detail.dataset.v313PredictKey=slot.key;
+      const summary=document.createElement('summary');summary.textContent=slot.label;
+      const inside=document.createElement('div');inside.className='v2124-admin-disclosure-body';
+      detail.append(summary,inside);inside.append(child);
+      dest.append(detail);
+    }
+    // Sort disclosures in predictable priority order & refresh dropdown menu options
+    const orderIdx=k=>{const i=PREDICT_ORDER.findIndex(x=>x[0]===k);return i===-1?99:i};
+    const drops=[...dest.querySelectorAll(':scope > details.v2124-admin-disclosure')];
+    drops.sort((a,b)=>orderIdx(a.dataset.v313PredictKey)-orderIdx(b.dataset.v313PredictKey));
+    const sel=byId('v313PredictSectionMenu'),prev=sel?.value||'ALL';
+    if(sel){
+      sel.innerHTML='<option value="ALL">All sections (dropdown list)</option>';
+      for(const d of drops){
+        dest.append(d);
+        const opt=document.createElement('option');
+        opt.value=d.dataset.v313PredictKey||'other';
+        opt.textContent=d.querySelector(':scope > summary')?.textContent||'Section';
+        sel.append(opt);
+      }
+      if([...sel.options].some(o=>o.value===prev))sel.value=prev;
+    }
+  }
+  window.v313OrganisePredictAdmin=organisePredictPanel;
+
+  async function loadVerifiedUsersCard(){
+    const list=byId('v313VerifiedList');if(!list||!isMaster)return;
+    list.textContent='Loading verified users…';
+    try{
+      const data=await api('/v21310/predict/admin/verified-users');
+      const users=data?.users||[];
+      if(!users.length){list.innerHTML='<p class="micro">No verified users yet. Use the form above or click Manage on any user below.</p>';return;}
+      list.innerHTML=users.map(u=>`<div class="tp313-verified-row"><div><strong>User #${Number(u.user_id)} · ${esc(u.display_name)} · @${esc(u.username)}</strong><div class="micro"><span class="tp313-badge-verified">✓ Verified</span> · Source: ${esc(u.source)}${u.note?` · ${esc(u.note)}`:''}</div></div>${u.env_pinned?'<span class="micro">Pinned in Render env</span>':`<button type="button" class="ghost" data-v313-unverify="${Number(u.user_id)}">Revoke</button>`}</div>`).join('');
+      list.querySelectorAll('[data-v313-unverify]').forEach(b=>b.onclick=async()=>{
+        const uid=Number(b.dataset.v313Unverify);
+        if(!window.confirm(`Revoke verified user access for User #${uid}?`))return;
+        b.disabled=true;
+        try{
+          await api(`/v21310/predict/admin/users/${uid}/verify`,{method:'POST',body:JSON.stringify({verified:false,note:'Revoked from Q Admin'})});
+          if(typeof toast==='function')toast(`User #${uid} verification revoked`);
+          await loadVerifiedUsersCard();
+          window.v307LoadCore?.('users');
+        }catch(e){if(typeof toast==='function')toast(e.message||'Revoke failed',true)}finally{b.disabled=false}
+      });
+    }catch(e){list.innerHTML=`<p class="micro">Unable to load verified users: ${esc(e.message||'Error')}</p>`}
+  }
+  window.v313LoadVerifiedUsers=loadVerifiedUsersCard;
+
+  function buildVerifiedUsersCard(){
+    if(byId('v313VerifiedUsersCard'))return;
+    const dest=panel('users');if(!dest)return;
+    const detail=document.createElement('details');
+    detail.id='v313VerifiedUsersCard';
+    detail.className='v2124-admin-disclosure';
+    detail.open=true;
+    detail.innerHTML=`<summary>✓ Verified User Access (Q Predict &amp; AI Trading Pools)</summary>
+      <div class="v2124-admin-disclosure-body">
+        <article class="card glass">
+          <p class="micro">Make any user a Verified User to unlock real Q Predict wallet, AI Trading Pools, and verified announcements — no Render restart needed.</p>
+          <form id="v313QuickVerifyForm" class="tp313-entry-row" autocomplete="off">
+            <input id="v313VerifyQuery" placeholder="@username or numeric User ID" required>
+            <input id="v313VerifyNote" placeholder="Optional verification note" maxlength="200">
+            <button type="submit" class="primary">Make Verified User</button>
+            <button type="button" class="ghost" id="v313VerifiedReload">↻ Refresh</button>
+          </form>
+          <p id="v313VerifyStatus" class="micro" role="status"></p>
+          <div id="v313VerifiedList" style="margin-top:10px"></div>
+        </article>
+      </div>`;
+    const rec=byId('v2124RecoveryCard');
+    if(rec)rec.after(detail);else dest.insertBefore(detail,dest.children[1]||null);
+    byId('v313VerifiedReload')?.addEventListener('click',loadVerifiedUsersCard);
+    byId('v313QuickVerifyForm')?.addEventListener('submit',async e=>{
+      e.preventDefault();
+      const q=byId('v313VerifyQuery')?.value.trim()||'';
+      const note=byId('v313VerifyNote')?.value.trim()||'Verified via Q Admin';
+      const statusEl=byId('v313VerifyStatus');
+      if(!q)return;
+      if(statusEl)statusEl.textContent='Looking up user…';
+      try{
+        let uid=null;
+        if(/^\d+$/.test(q)){uid=Number(q);}
+        else{
+          const uname=q.replace(/^@/,'').toLowerCase();
+          const list=await api(`/v28/admin/users?q=${encodeURIComponent(uname)}`);
+          const match=(list||[]).find(x=>String(x.user?.username||'').toLowerCase()===uname);
+          if(!match)throw new Error('No exact username match found. Try numeric User ID.');
+          uid=match.user.id;
+        }
+        const res=await api(`/v21310/predict/admin/users/${uid}/verify`,{method:'POST',body:JSON.stringify({verified:true,note})});
+        if(statusEl)statusEl.textContent=`Verified User #${res.user_id} (@${res.username}).`;
+        byId('v313VerifyQuery').value='';byId('v313VerifyNote').value='';
+        if(typeof toast==='function')toast(`User #${res.user_id} is now a Verified User`);
+        await loadVerifiedUsersCard();
+        window.v307LoadCore?.('users');
+      }catch(err){
+        if(statusEl)statusEl.textContent=err.message||'Verification failed';
+        if(typeof toast==='function')toast(err.message||'Verification failed',true);
+      }
+    });
+  }
+
   function organiseCards(){
     const view=host();if(!view)return;
+    // Hide redundant legacy jump <select> injected directly under #view-q-admin by v300.js
+    for(const s of view.querySelectorAll(':scope > select')){s.hidden=true;}
     // Some existing cards are grouped two per row. Separate the cards without recreating them.
     for(const item of [...view.children]){
-      if(['v307Gate','v2124AdminShell','rbacDelegated'].includes(item.id)||item.classList.contains('q28-hero'))continue;
+      if(['v307Gate','v2124AdminShell','rbacDelegated'].includes(item.id)||item.classList.contains('q28-hero')||item.tagName==='SELECT')continue;
       if(item.classList.contains('grid')){
         for(const child of [...item.children])wrap(child);
         if(!item.children.length)item.remove();
       }else wrap(item);
     }
+    organisePredictPanel();
   }
   function clearPassword(){lastPassword='';const out=byId('v2124ResetResult');if(out)out.replaceChildren()}
   function showError(value){const box=byId('v2124RecoveryStatus');if(box){box.textContent=value;box.classList.add('error')}}
@@ -224,7 +384,7 @@
   window.v307MountLayout=function(access){
     isMaster=access?.role==='MASTER_ADMIN';if(!isMaster)throw new Error('Master Admin required');
     const shell=makeShell();if(!shell)throw new Error('Admin layout unavailable');
-    shell.hidden=false;shell.style.display='';host()?.querySelector('#rbacDelegated')?.remove();for(const n of host().querySelectorAll('[data-rbac-hidden="1"]')){n.style.display='';delete n.dataset.rbacHidden}organiseCards();buildRecovery();
+    shell.hidden=false;shell.style.display='';host()?.querySelector('#rbacDelegated')?.remove();for(const n of host().querySelectorAll('[data-rbac-hidden="1"]')){n.style.display='';delete n.dataset.rbacHidden}organiseCards();buildRecovery();buildVerifiedUsersCard();
     for(const id of ['q28AdminUsers','q28WalletMatrix','q28AdminPayments','q28PackageMasterRules','q28AdminTreasury','q28AdminLedger','q28RefStarter','q28AdminAudit','q28AdminMarketOrders','q28AdminPrice']){const card=byId(id)?.closest('article');if(card)card.inert=true;}
     selectGroup(current);
     const hero=host()?.querySelector('.q28-hero');if(hero){hero.querySelector('h2').textContent='Q Admin';hero.querySelector('.eyebrow').textContent='LEMMIQ · MANAGEMENT CONSOLE';}

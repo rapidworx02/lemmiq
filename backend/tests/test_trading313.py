@@ -253,3 +253,36 @@ def test_full_weekly_lifecycle_hwm_and_option_a_unlocks():
             assert len(hist["items"]) == 4
             assert hist["summary"]["best_week_percent"] == 20.0
             assert hist["summary"]["worst_week_percent"] == -10.0
+
+        # 8. Admin Panel DB-backed user verification (no Render env edit needed)
+        r_new = client.post("/register", json={"username": "tp_fresh_user", "display_name": "Fresh User", "password": "password123"})
+        assert r_new.status_code == 200
+        new_id = r_new.json()["user"]["id"]
+        h_new = {"Authorization": "Bearer " + r_new.json()["token"]}
+
+        assert client.get("/v313/trading/home", headers=h_new).json()["verified_access"] is False
+        assert client.get("/v21310/predict/home", headers=h_new).json()["verified_access"] is False
+
+        v_on = client.post(
+            f"/v21310/predict/admin/users/{new_id}/verify",
+            headers=h_admin,
+            json={"verified": True, "note": "KYC approved in User Management"},
+        )
+        assert v_on.status_code == 200, v_on.text
+        assert v_on.json()["verified"] is True
+
+        assert client.get("/v313/trading/home", headers=h_new).json()["verified_access"] is True
+        assert client.get("/v21310/predict/home", headers=h_new).json()["verified_access"] is True
+        u_detail = client.get(f"/v28/admin/users/{new_id}", headers=h_admin).json()
+        assert u_detail["verified_user"] is True and u_detail["verified_env"] is False
+
+        v_list = client.get("/v21310/predict/admin/verified-users", headers=h_admin).json()["users"]
+        assert any(x["user_id"] == new_id and x["source"] == "ADMIN_PANEL" for x in v_list)
+
+        v_off = client.post(
+            f"/v21310/predict/admin/users/{new_id}/verify",
+            headers=h_admin,
+            json={"verified": False, "note": "Revoked in test"},
+        )
+        assert v_off.status_code == 200 and v_off.json()["verified"] is False
+        assert client.get("/v313/trading/home", headers=h_new).json()["verified_access"] is False

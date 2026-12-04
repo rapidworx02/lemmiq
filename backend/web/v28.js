@@ -321,7 +321,8 @@
       const p=x.packages||[];
       const active=p.filter(a=>a.status==="ACTIVE").length;
       const summary=p.slice(0,3).map(a=>`${escapeHtml(a.package_name)} · ${a.daily_rate_percent}%/day · ${a.earned_percent}% earned of ${a.cap_percent}% max · ${escapeHtml(a.status)}`).join("<br>") || "No package";
-      return qRow(`User #${x.user.id} · ${escapeHtml(x.user.display_name)} · @${escapeHtml(x.user.username)}`,`${fmtQ(x.wallet_q)} Q wallet · ${active} active package(s)<br>${summary}`,"",`<button class="primary" data-manage-user="${x.user.id}">Manage</button>`);
+      const vBadge=x.verified_user?`<span class="tp313-badge-verified">✓ Verified</span> `:"";
+      return qRow(`User #${x.user.id} · ${escapeHtml(x.user.display_name)} · @${escapeHtml(x.user.username)}`,`${vBadge}${fmtQ(x.wallet_q)} Q wallet · ${active} active package(s)<br>${summary}`,"",`<button class="primary" data-manage-user="${x.user.id}">Manage</button>`);
     }).join(""):`<div class="empty-state"><p>No users matched your search.</p></div>`;
     qsa("[data-manage-user]").forEach(b=>b.onclick=()=>openAdminUser(Number(b.dataset.manageUser)));
   }
@@ -361,6 +362,34 @@
         try{
           const access=await api("/v28/admin/access/me");
           if(access.role==="MASTER_ADMIN" && recoveryHost.isConnected){
+            const verifyBox=document.createElement("section");
+            verifyBox.className="q28-admin-verify-box";
+            verifyBox.style.cssText="border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0";
+            let isVer=!!d.verified_user;
+            const envPin=!!d.verified_env;
+            const renderVerifyBox=()=>{
+              verifyBox.innerHTML=`<strong>✓ Verified User Access</strong>
+                <p class="micro" style="margin:4px 0 8px">Status: ${isVer?'<span class="tp313-badge-verified">✓ Verified</span>':'<b>Not verified</b>'}${envPin?' · Pinned in Render env':''}. Verified users can access Q Predict real Q wallet and AI Trading Pools.</p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                  <input data-verify-note placeholder="Optional note (e.g. KYC checked)" maxlength="200" style="flex:1;min-width:160px">
+                  ${isVer?(envPin?'<span class="micro">Remove ID from LEMMIQ_PREDICT_Q_TEAM_IDS to revoke</span>':'<button type="button" class="ghost" data-verify-toggle="0">Revoke Verification</button>'):'<button type="button" class="primary" data-verify-toggle="1">Make Verified User</button>'}
+                </div>`;
+              verifyBox.querySelector("[data-verify-toggle]")?.addEventListener("click",async ev=>{
+                const next=ev.currentTarget.dataset.verifyToggle==="1";
+                const note=verifyBox.querySelector("[data-verify-note]")?.value?.trim()||(next?"Verified in User Management":"Revoked in User Management");
+                ev.currentTarget.disabled=true;
+                try{
+                  await api(`/v21310/predict/admin/users/${d.user.id}/verify`,{method:"POST",body:JSON.stringify({verified:next,note})});
+                  isVer=next;
+                  renderVerifyBox();
+                  toast(next?`User #${d.user.id} is now Verified`:`User #${d.user.id} verification revoked`);
+                  loadAdminUsers();
+                  window.v313LoadVerifiedUsers?.();
+                }catch(err){toast(err.message||"Unable to update verification",true);ev.currentTarget.disabled=false;}
+              });
+            };
+            renderVerifyBox();
+            recoveryHost.before(verifyBox);
             recoveryHost.innerHTML=`<strong>🔐 Account Recovery</strong>
               <p class="micro">Issue a new temporary password after verifying the account owner. Existing passwords cannot be viewed.</p>
               <button type="button" class="ghost" data-reset-open>Reset user password</button>

@@ -201,13 +201,15 @@
   function ensureAdminCard(){
     let card=$('v313TradingAdminCard');
     if(card)return card;
-    const target=document.querySelector('#v2124AdminShell .v2124-admin-main')||$('view-q-admin');
+    const predictPanel=document.querySelector('[data-v2124-admin-panel="predict"]');
+    const target=predictPanel||$('view-q-admin');
     if(!target)return null;
     card=document.createElement('article');
     card.id='v313TradingAdminCard';
     card.className='card glass tp313-admin-box';
     card.dataset.v2124Group='predict';
     target.appendChild(card);
+    if(typeof window.v313OrganisePredictAdmin==='function')window.v313OrganisePredictAdmin();
     return card;
   }
 

@@ -1775,6 +1775,9 @@ def register_v28(app, current_user, get_db):
 
     @router.get("/admin/users")
     def admin_users(q: str = "", package_code: str = "", status: str = "", u: User = Depends(require_section("USERS", "READ")), db: Session = Depends(get_db)):
+        from .v21310_predict_q import _env_team_ids, _team_ids
+        verified_ids = _team_ids(db)
+        env_ids = _env_team_ids()
         term = q.strip().lower()
         stmt = select(User).order_by(User.id.desc()).limit(500)
         users = db.scalars(stmt).all()
@@ -1793,12 +1796,15 @@ def register_v28(app, current_user, get_db):
             out.append({
                 "user": {"id": user.id, "username": user.username, "display_name": user.display_name},
                 "wallet_q": _q(wallet.balance_micros) if wallet else 0,
+                "verified_user": user.id in verified_ids,
+                "verified_env": user.id in env_ids,
                 "packages": [_subscription_json(x, _config(db), db) for x in lots],
             })
         return out[:250]
 
     @router.get("/admin/users/{user_id}")
     def admin_user_detail(user_id: int, u: User = Depends(require_section("USERS", "READ")), db: Session = Depends(get_db)):
+        from .v21310_predict_q import _env_team_ids, _team_ids
         user = db.get(User, user_id)
         if not user:
             raise HTTPException(404, "User not found")
@@ -1809,6 +1815,8 @@ def register_v28(app, current_user, get_db):
             "user": {"id": user.id, "username": user.username, "display_name": user.display_name},
             "wallet_q": _q(wallet.balance_micros),
             "wallet_usd_reference": round(_q(wallet.balance_micros) * _config(db).q_price_microusd / USD_MICROS, 4),
+            "verified_user": user.id in _team_ids(db),
+            "verified_env": user.id in _env_team_ids(),
             "packages": [_subscription_json(x, _config(db), db) for x in lots],
         }
 
