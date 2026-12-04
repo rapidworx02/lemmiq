@@ -32,3 +32,8 @@ media_local/
 android/keystore.properties
 android/upload-keystore.jks
 android/app/google-services.json
+
+# Local patch backups and archives
+*.zip
+BACKUP_BEFORE_*/
+_lemmiq_backups/
