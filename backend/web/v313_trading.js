@@ -3,7 +3,7 @@
   'use strict';
   const $=id=>document.getElementById(id);
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const fmt=(n,max=4)=>Number(n||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:max});
+  const fmt=(n,max=4)=>{const hi=Math.max(0,Math.min(20,Number(max)));return Number(n||0).toLocaleString(undefined,{minimumFractionDigits:Math.min(2,hi),maximumFractionDigits:hi})};
   const tapi=(path,opts)=>window.api('/v313/trading'+path,opts);
   const toast=(m,e=false)=>typeof window.toast==='function'?window.toast(m,e):alert(m);
   const reqKey=()=>'tp313_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,12);
