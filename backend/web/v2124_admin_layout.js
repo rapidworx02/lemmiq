@@ -67,7 +67,7 @@
   function panel(group){return document.querySelector(`[data-v2124-admin-panel="${group}"]`)}
   // Identify by stable element IDs, not the order of cards (which changes with feature modules).
   const CLASSIFY=[
-    ['v314PredictAutoCard','predict'],['v313TradingAdminCard','predict'],['v306Admin','predict'],['v21314CricketAdmin','predict'],['v306Calling','calling'],['v301Communication','communication'],['v301SupportAdmin','users'],['v213CreatorAdminCard','creators'],['q28AdminOverview','overview'],['v29OperationsStats','overview'],
+    ['v315AdminCommand','overview'],['v314PredictAutoCard','predict'],['v313TradingAdminCard','predict'],['v306Admin','predict'],['v21314CricketAdmin','predict'],['v306Calling','calling'],['v301Communication','communication'],['v301SupportAdmin','users'],['v213CreatorAdminCard','creators'],['q28AdminOverview','overview'],['v29OperationsStats','overview'],
     ['q28AdminUsers','users'],
     ['q21074AdminEconomyCard','economy'],['q28PackageMasterRules','economy'],
     ['q28AdminTreasury','economy'],['q28AdminLedger','economy'],
@@ -90,7 +90,7 @@
     return node.querySelector?.('h3,h2')?.textContent?.trim() || node.querySelector?.('.eyebrow')?.textContent?.trim() || 'More controls';
   }
   function wrap(node){
-    if(!node || node.id==='v2124AdminShell' || node.classList.contains('q28-hero') || node.id==='rbacDelegated')return;
+    if(!node || node.id==='v2124AdminShell' || node.id==='v315AdminCommand' || node.classList.contains('q28-hero') || node.id==='rbacDelegated')return;
     const g=kind(node),dest=panel(g);if(!dest)return;
     if(['v306Calling','v301Communication','v301SupportAdmin'].includes(node.id)){dest.append(node);return;}
     if(node.id==='q28AdminOverview'){
