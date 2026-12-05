@@ -16,49 +16,66 @@
    *    - Appearance / Dark mode + Notification management grouped neatly below Profile
    *    - Q Admin moved cleanly to the bottom (Master Admin only)
    */
+  let moreOrganising=false;
+  let moreTimer=null;
+  function scheduleMoreOrganise(delay=80){
+    if(moreTimer)clearTimeout(moreTimer);
+    moreTimer=setTimeout(()=>{moreTimer=null;organiseMoreScreen();},delay);
+  }
   function organiseMoreScreen(){
+    if(moreOrganising)return;
     const view=$('view-more');
     const grid=view?.querySelector('.more-grid');
     if(!view||!grid)return;
+    moreOrganising=true;
+    try{
+      const appearanceCard=view.querySelector('.v211-settings-card');
+      const notifBtn=$('v2138NotifOpen');
+      const meCard=grid.querySelector('[data-more-view="me"]');
+      const adminCard=$('qAdminMoreCard');
+      const downloadCard=$('moreAndroidDownloadBtn');
+      const supportCard=$('v2123SupportMore');
+      const creatorInbox=grid.querySelector('[data-more-view="professional-inbox"], #v2134InboxMoreBtn');
 
-    // Move any injected cards from view-more root inside grid so order is unified
-    const appearanceCard=view.querySelector('.v211-settings-card');
-    const notifBtn=$('v2138NotifOpen');
-    const meCard=grid.querySelector('[data-more-view="me"]');
-    const adminCard=$('qAdminMoreCard');
-    const downloadCard=$('moreAndroidDownloadBtn');
-    const supportCard=$('v2123SupportMore');
-    const creatorInbox=grid.querySelector('[data-more-view="professional-inbox"], #v2134InboxMoreBtn');
-
-    if(meCard){
-      meCard.classList.add('v314-more-profile-hero');
-      const u=window.lemmiqState?.user;
-      if(u && !meCard.dataset.v314Hydrated){
-        meCard.dataset.v314Hydrated='1';
-        const av=u.avatar_url?`<img src="${esc(u.avatar_url)}" alt="">`:esc((u.display_name||u.username||'U').slice(0,1).toUpperCase());
-        meCard.innerHTML=`<div class="v314-more-profile-avatar">${av}</div><div><strong>${esc(u.display_name||'Me / Profile')}</strong><small>@${esc(u.username||'')} · Photo, privacy &amp; sign out</small></div>`;
+      if(meCard){
+        if(!meCard.classList.contains('v314-more-profile-hero'))meCard.classList.add('v314-more-profile-hero');
+        const u=window.lemmiqState?.user;
+        if(u && meCard.dataset.v314Hydrated!==String(u.id||u.username||'')){
+          meCard.dataset.v314Hydrated=String(u.id||u.username||'1');
+          const av=u.avatar_url?`<img src="${esc(u.avatar_url)}" alt="">`:esc((u.display_name||u.username||'U').slice(0,1).toUpperCase());
+          meCard.innerHTML=`<div class="v314-more-profile-avatar">${av}</div><div><strong>${esc(u.display_name||'Me / Profile')}</strong><small>@${esc(u.username||'')} · Photo, privacy &amp; sign out</small></div>`;
+        }
+        if(grid.firstElementChild!==meCard)grid.prepend(meCard);
       }
-      grid.prepend(meCard);
-    }
 
-    // Place consolidated Notifications & Appearance directly after Me / Profile
-    let anchor=meCard||grid.firstChild;
-    const placeAfter=(node)=>{if(!node||node===anchor)return;if(anchor&&anchor.parentNode===grid){anchor.after(node);anchor=node;}else{grid.append(node);anchor=node;}};
-    if(notifBtn)placeAfter(notifBtn);
-    if(appearanceCard)placeAfter(appearanceCard);
-    if(creatorInbox)placeAfter(creatorInbox);
-    if(supportCard)grid.append(supportCard);
-    if(downloadCard)grid.append(downloadCard);
+      let anchor=meCard||grid.firstElementChild;
+      const placeAfter=(node)=>{
+        if(!node||node===anchor)return;
+        if(anchor&&anchor.parentNode===grid){
+          if(anchor.nextElementSibling!==node)anchor.after(node);
+          anchor=node;
+        }else{
+          if(grid.lastElementChild!==node)grid.append(node);
+          anchor=node;
+        }
+      };
+      if(notifBtn)placeAfter(notifBtn);
+      if(appearanceCard)placeAfter(appearanceCard);
+      if(creatorInbox)placeAfter(creatorInbox);
+      if(supportCard && supportCard.parentNode===grid && grid.lastElementChild!==supportCard)grid.append(supportCard);
+      if(downloadCard && downloadCard.parentNode===grid && grid.lastElementChild!==downloadCard)grid.append(downloadCard);
 
-    // Pin Q Admin neatly at the very bottom (only visible for admins)
-    if(adminCard){
-      let lbl=$('v314AdminMoreLabel');
-      if(!adminCard.classList.contains('hidden')){
-        if(!lbl){lbl=document.createElement('div');lbl.id='v314AdminMoreLabel';lbl.className='v314-more-section-label';lbl.textContent='ADMIN';}
-        grid.append(lbl,adminCard);
-      }else if(lbl){
-        lbl.remove();
+      if(adminCard){
+        let lbl=$('v314AdminMoreLabel');
+        if(!adminCard.classList.contains('hidden')){
+          if(!lbl){lbl=document.createElement('div');lbl.id='v314AdminMoreLabel';lbl.className='v314-more-section-label';lbl.textContent='ADMIN';}
+          if(lbl.parentNode!==grid || lbl.nextElementSibling!==adminCard)grid.append(lbl,adminCard);
+        }else if(lbl){
+          lbl.remove();
+        }
       }
+    }finally{
+      moreOrganising=false;
     }
   }
 
@@ -171,15 +188,22 @@
 
   function boot(){
     syncQOrbVisibility();
-    organiseMoreScreen();
     enhanceCallUi();
-    const obs=new MutationObserver(()=>{syncQOrbVisibility();organiseMoreScreen();});
+    scheduleMoreOrganise(150);
+    setTimeout(()=>scheduleMoreOrganise(50),1200);
+    const obs=new MutationObserver(()=>{
+      syncQOrbVisibility();
+      if($('view-more')?.classList.contains('active'))scheduleMoreOrganise(80);
+    });
     for(const el of [$('view-chats'),$('view-more'),document.querySelector('.chat-layout'),$('qAdminMoreCard')]){
-      if(el)obs.observe(el,{attributes:true,childList:true,subtree:false,attributeFilter:['class']});
+      if(el)obs.observe(el,{attributes:true,attributeFilter:['class']});
     }
-    const moreGrid=$('view-more')?.querySelector('.more-grid');
-    if(moreGrid)new MutationObserver(organiseMoreScreen).observe(moreGrid,{childList:true});
-    document.addEventListener('click',()=>setTimeout(()=>{syncQOrbVisibility();organiseMoreScreen();},80));
+    window.addEventListener('hashchange',()=>{syncQOrbVisibility();scheduleMoreOrganise(100);});
+    document.addEventListener('click',e=>{
+      if(e.target?.closest?.('#nav, [data-view], [data-more-view], #profileMenuBtn')){
+        setTimeout(()=>{syncQOrbVisibility();if($('view-more')?.classList.contains('active'))scheduleMoreOrganise(60);},90);
+      }
+    });
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();

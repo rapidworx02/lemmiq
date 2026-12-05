@@ -263,7 +263,7 @@ body:not(.v314-on-chats) #globalQOrb{
 }
 
 /* 6. WhatsApp / Telegram-style Sleek TOP Minimised Call Bar */
-#callOverlay.v306-min-call{
+#callOverlay.v306-min-call:not(.hidden){
   position:fixed !important;
   top:calc(8px + env(safe-area-inset-top, 0px)) !important;
   left:10px !important;
