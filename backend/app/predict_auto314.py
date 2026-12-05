@@ -713,6 +713,8 @@ def run_auto_settle(db: Session, actor_id: int | None = None, categories: list[s
     for m in expired:
         m.status = "CLOSED"
         m.updated_at = current
+    if expired:
+        db.flush()
 
     # Resolve due AUTO314 markets whose resolve_after has passed
     due = db.scalars(
