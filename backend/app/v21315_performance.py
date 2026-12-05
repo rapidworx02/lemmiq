@@ -8,7 +8,7 @@ from __future__ import annotations
 import hashlib
 from collections import defaultdict
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import bindparam, func, inspect, or_, select, text
+from sqlalchemy import bindparam, exists, func, inspect, or_, select, text
 from sqlalchemy.orm import Session
 
 from .models import (
@@ -59,12 +59,14 @@ def _chat_list(db: Session, uid: int) -> list[dict]:
         select(ChatPreference).where(ChatPreference.user_id == uid, ChatPreference.chat_id.in_(ids))
     ).all()}
 
-    hidden = select(MessageHidden.message_id).where(MessageHidden.user_id == uid)
+    not_hidden = ~exists(
+        select(1).where(MessageHidden.user_id == uid, MessageHidden.message_id == Message.id)
+    )
     # A single window query finds the latest visible message for every chat.
     ranked = select(
         Message.id.label('message_id'), Message.chat_id.label('chat_id'),
         func.row_number().over(partition_by=Message.chat_id, order_by=Message.id.desc()).label('rn'),
-    ).where(Message.chat_id.in_(ids), ~Message.id.in_(hidden)).subquery()
+    ).where(Message.chat_id.in_(ids), not_hidden).subquery()
     last_ids = select(ranked.c.message_id).where(ranked.c.rn == 1)
     last_messages = {m.chat_id: m for m in db.scalars(select(Message).where(Message.id.in_(last_ids))).all()}
     lm_ids = [x.id for x in last_messages.values()]
@@ -74,7 +76,7 @@ def _chat_list(db: Session, uid: int) -> list[dict]:
     unread = dict(db.execute(
         select(Message.chat_id, func.count(Message.id))
         .where(Message.chat_id.in_(ids), Message.sender_id != uid,
-               Message.read_at.is_(None), ~Message.id.in_(hidden))
+               Message.read_at.is_(None), not_hidden)
         .group_by(Message.chat_id)
     ).all())
 
@@ -117,8 +119,10 @@ def _message_page(db: Session, cid: int, uid: int, limit: int, before: int | Non
     if cid in _legacy_paid_chat_ids(db, [cid]):
         raise HTTPException(410, 'Legacy paid creator chat moved to Professional Inbox. No personal chat access.')
 
-    hidden = select(MessageHidden.message_id).where(MessageHidden.user_id == uid)
-    query = select(Message).where(Message.chat_id == cid, ~Message.id.in_(hidden))
+    not_hidden = ~exists(
+        select(1).where(MessageHidden.user_id == uid, MessageHidden.message_id == Message.id)
+    )
+    query = select(Message).where(Message.chat_id == cid, not_hidden)
     if before is not None and before > 0:
         query = query.where(Message.id < before)
     rows = list(reversed(db.scalars(query.order_by(Message.id.desc()).limit(min(max(limit, 1), 100))).all()))

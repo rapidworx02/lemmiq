@@ -12,9 +12,11 @@ const state = {
   messages: [],
   groupMessages: [],
   chatCalls: [],
-  messagePageSize: 30,
+  messagePageSize: 40,
   chatHasMore: false,
   groupHasMore: false,
+  chatCache: new Map(),
+  groupCache: new Map(),
   chatListLoadedAt: 0,
   chatListInflight: null,
   mediaBlobUrls: new Map(),
@@ -142,6 +144,7 @@ function logout(){
   window.v318Media?.close();
   for(const url of state.mediaBlobUrls.values())URL.revokeObjectURL(url);
   state.mediaBlobUrls.clear();previewJobs.length=0;
+  state.chatCache.clear();state.groupCache.clear();
   localStorage.removeItem("lemmiq_token");localStorage.removeItem("lemmiq_user");
   state.token="";state.user=null;
   if(state.socket) try{state.socket.close()}catch{}
@@ -216,6 +219,14 @@ function setView(name){
   document.body.classList.toggle("v307-admin-active",name==="q-admin");
   if(name!=="q-admin")window.v307LeaveAdmin?.();
   document.body.classList.toggle("v302-predict-active",name==="q-predict");
+  if(name!=="chats"){
+    document.body.classList.remove("v300-conversation","v305-chat-list");
+    window.scrollTo(0,0);
+  }else{
+    const open=!!document.querySelector(".chat-layout")?.classList.contains("open-chat");
+    document.body.classList.toggle("v300-conversation",open);
+    document.body.classList.toggle("v305-chat-list",!open);
+  }
   const secondary=["trust","business","activity","money","me","q-admin"];
   const navName=name==="updates"?"chats":(name==="professional-inbox"?"q-creators":(secondary.includes(name)?"more":(name==="agent"?"q-economy":name)));
   qsa("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===navName));
@@ -314,8 +325,12 @@ async function connectSocket(){
         return;
       }
       if(p.type==="message"){
+        if(p.data?.chat_id&&p.data?.id){
+          const cached=state.chatCache.get(p.data.chat_id);
+          if(cached&&!cached.some(m=>m.id===p.data.id)){cached.push(p.data);if(cached.length>state.messagePageSize*2)cached.splice(0,cached.length-state.messagePageSize*2);}
+        }
         if(state.activeChat&&p.data?.chat_id===state.activeChat.id&&p.data?.id&&!state.messages.some(m=>m.id===p.data.id)){
-          const host=$("messageList"),near=host.scrollHeight-host.scrollTop-host.clientHeight<130;state.messages.push(p.data);renderMessages(near);
+          const host=$("messageList"),near=host.scrollHeight-host.scrollTop-host.clientHeight<160;state.messages.push(p.data);renderMessages(near);
         }
         scheduleChatListRefresh();
       }else if(p.type==="message_update"){
@@ -352,7 +367,7 @@ async function loadQThread(){
 }
 async function loadChats(force=false){
   const now=Date.now();
-  if(!force && state.chatListLoadedAt && (now-state.chatListLoadedAt)<2500){
+  if(!force && state.chatListLoadedAt && (now-state.chatListLoadedAt)<6000){
     renderChats();return;
   }
   if(state.chatListInflight)return state.chatListInflight;
@@ -457,37 +472,64 @@ async function cancelQThread(key){
   if(!key)return;try{await api(`/v27/q/coordination/${encodeURIComponent(key)}`,{method:"DELETE"});await loadQThread();renderQThread();renderChats();toast("Q-to-Q request cancelled")}
   catch(e){toast(e.message,true)}
 }
+function _cacheChatMessages(cid, rows){
+  state.chatCache.set(cid, rows.slice(-state.messagePageSize));
+  while(state.chatCache.size>25){state.chatCache.delete(state.chatCache.keys().next().value)}
+}
 async function openChat(cid,mark=true){
   rememberChatList305();
   const epoch=++conversationEpoch300,token=state.token;
   let chat=state.chats.find(x=>x.id===cid);
   if(!chat){await loadChats();chat=state.chats.find(x=>x.id===cid)}
   if(!chat||epoch!==conversationEpoch300||token!==state.token)return;
-  state.activeGroup=null;state.activeChat=chat;state.replyTo=null;state.messages=[];state.chatCalls=[];
-  $("activeChat").classList.add("hidden");$("activeGroup").classList.add("hidden");$("activeQThread").classList.add("hidden");$("emptyChat").classList.remove("hidden");
-  $("messageList").replaceChildren();$("groupMessageList").replaceChildren();
+  const cached=state.chatCache.get(cid);
+  state.activeGroup=null;state.activeChat=chat;state.replyTo=null;state.messages=cached?[...cached]:[];state.chatCalls=[];
+  state.chatHasMore=cached?cached.length>=state.messagePageSize:false;
   $("globalQOrb")?.classList.add("q2106-hide-orb");
-  const [messages,calls]=await Promise.all([
-    api(`/v21315/chats/${cid}/messages?limit=${state.messagePageSize}`),
-    api(`/v24/chats/${cid}/calls`).catch(()=>[])
-  ]);
-  if(epoch!==conversationEpoch300||token!==state.token||state.activeChat?.id!==cid)return;
-  const received=new Map(messages.map(m=>[m.id,m]));for(const m of state.messages)if(m.chat_id===cid)received.set(m.id,m);
-  state.messages=[...received.values()].sort((a,b)=>a.id-b.id);state.chatHasMore=messages.length>=state.messagePageSize;state.chatCalls=calls;
-  if(mark)api(`/chats/${cid}/read`,{method:"POST"}).catch(()=>{});
+  // Show chat shell immediately (0ms perceived latency) instead of waiting blankly on network
   $("emptyChat").classList.add("hidden");$("activeQThread")?.classList.add("hidden");$("activeGroup").classList.add("hidden");$("activeChat").classList.remove("hidden");
   $("chatName").textContent=chat.other_user.display_name;
   $("chatMeta").textContent=`@${chat.other_user.username} · ${chat.category} · AI ${chat.ai_mode}`;
-  businessState309=null;$("bizStatus309").hidden=true;
-  refreshBusinessBadge308(chat.id);
   $("chatAvatar").innerHTML=chat.other_user.avatar_url?`<img src="${escapeHtml(chat.other_user.avatar_url)}" alt="">`:escapeHtml(initials(chat.other_user.display_name));
+  businessState309=null;$("bizStatus309").hidden=true;
   discardSuggestion();
   $("assistBar").classList.add("hidden");
   $("messageInput").value=chat.draft_text||"";
   clearReplyPreview();
   document.querySelector(".chat-layout").classList.add("open-chat");
-  renderMessages();renderChats();
+  document.body.classList.add("v300-conversation");
+  document.body.classList.remove("v305-chat-list");
+  if(cached&&cached.length){
+    renderMessages(true);
+  }else{
+    $("messageList").innerHTML=`<div class="empty-state" style="padding:28px"><p class="micro">Loading latest messages…</p></div>`;
+  }
   if(mark&&location.hash!==`#chat-${cid}`)history.pushState({view:"chats",chatId:cid},"",`#chat-${cid}`);
+  renderChats();
+
+  // Fetch latest messages first without blocking on calls or business badge
+  const messages=await api(`/v21315/chats/${cid}/messages?limit=${state.messagePageSize}`);
+  if(epoch!==conversationEpoch300||token!==state.token||state.activeChat?.id!==cid)return;
+  const received=new Map(messages.map(m=>[m.id,m]));
+  for(const m of state.messages)if(m.chat_id===cid&&m.id<0)received.set(m.id,m);
+  state.messages=[...received.values()].sort((a,b)=>a.id-b.id);
+  state.chatHasMore=messages.length>=state.messagePageSize;
+  _cacheChatMessages(cid, state.messages.filter(m=>m.id>0));
+  renderMessages(true);
+
+  if(mark){
+    if(chat.unread>0){chat.unread=0;renderChats();}
+    api(`/chats/${cid}/read`,{method:"POST"}).catch(()=>{});
+  }
+  refreshBusinessBadge308(chat.id);
+  // Load call events asynchronously so they never slow down opening messages
+  api(`/v24/chats/${cid}/calls`).then(calls=>{
+    if(epoch!==conversationEpoch300||token!==state.token||state.activeChat?.id!==cid)return;
+    if(!Array.isArray(calls)||!calls.length)return;
+    const host=$("messageList"),near=host?(host.scrollHeight-host.scrollTop-host.clientHeight<180):true;
+    state.chatCalls=calls;
+    renderMessages(near);
+  }).catch(()=>{});
 }
 function isImageAttachment(a){
   const mime=String(a?.mime_type||"").toLowerCase(),name=String(a?.name||"").toLowerCase();
@@ -516,7 +558,11 @@ async function hydrateVisiblePreview(btn){
       while(state.mediaBlobUrls.size>160){const k=state.mediaBlobUrls.keys().next().value;URL.revokeObjectURL(state.mediaBlobUrls.get(k));state.mediaBlobUrls.delete(k)}
     }
     if(!btn.isConnected||token!==state.token)return;
+    const listHost=btn.closest('.messages');
+    const wasNearBottom=listHost?(listHost.scrollHeight-listHost.scrollTop-listHost.clientHeight<260):false;
     btn.innerHTML=`<img src="${src}" alt="${escapeHtml(btn.dataset.mediaName||"Photo")}" loading="lazy" decoding="async">`;
+    const img=btn.querySelector('img');
+    if(img&&wasNearBottom&&listHost){img.addEventListener('load',()=>{listHost.scrollTop=listHost.scrollHeight},{once:true})}
     btn.onclick=()=>window.v318Media?.show(btn.dataset.kind,Number(btn.dataset.id));
   }catch{
     if(!btn.isConnected||token!==state.token)return;
@@ -582,8 +628,24 @@ function v306Snapshot(host){
   const rect=host.getBoundingClientRect();const el=[...host.querySelectorAll('[data-mid]')].find(e=>e.getBoundingClientRect().bottom>rect.top);
   return {top:host.scrollTop,id:el?.dataset.mid,offset:el?el.getBoundingClientRect().top-rect.top:0};
 }
+let v306SuppressPagingUntil=0;
+function v306SnapBottom(host){
+  if(!host)return;
+  v306SuppressPagingUntil=Date.now()+550;
+  host.scrollTop=host.scrollHeight;
+  requestAnimationFrame(()=>{
+    host.scrollTop=host.scrollHeight;
+    v306JumpUpdate(host);
+  });
+  setTimeout(()=>{
+    if(host.isConnected && host.scrollHeight-host.scrollTop-host.clientHeight<480){
+      host.scrollTop=host.scrollHeight;
+      v306JumpUpdate(host);
+    }
+  },90);
+}
 function v306Restore(host,snapshot,latest){
-  if(latest){host.scrollTop=host.scrollHeight;}
+  if(latest){v306SnapBottom(host);}
   else {const el=snapshot.id?[...host.querySelectorAll('[data-mid]')].find(e=>e.dataset.mid===snapshot.id):null;
     host.scrollTop=el?host.scrollTop+el.getBoundingClientRect().top-host.getBoundingClientRect().top-snapshot.offset:snapshot.top;}
   v306JumpUpdate(host);
@@ -591,10 +653,10 @@ function v306Restore(host,snapshot,latest){
 const v306Paging=new Map();
 function v306JumpUpdate(host){
   const id=host.id+'Jump306';let button=document.getElementById(id);
-  if(!button){button=document.createElement('button');button.id=id;button.type='button';button.className='v306-jump ghost';button.textContent='↓ Latest';button.onclick=()=>{host.scrollTop=host.scrollHeight;v306JumpUpdate(host)};host.parentElement.appendChild(button);}
+  if(!button){button=document.createElement('button');button.id=id;button.type='button';button.className='v306-jump ghost';button.textContent='↓ Latest';button.onclick=()=>{v306SnapBottom(host)};host.parentElement.appendChild(button);}
   button.hidden=host.scrollHeight-host.scrollTop-host.clientHeight<130;
 }
-function v306Listen(host,group){host.addEventListener('scroll',()=>{v306JumpUpdate(host);if(host.scrollTop>80||host.clientHeight===0)return;
+function v306Listen(host,group){host.addEventListener('scroll',()=>{v306JumpUpdate(host);if(Date.now()<v306SuppressPagingUntil||host.scrollTop>80||host.clientHeight===0)return;
   const key=conversationEpoch300+':'+host.id,has=group?state.groupHasMore:state.chatHasMore;
   if(!has||v306Paging.has(key))return;
   const p=Promise.resolve().then(()=>group?loadOlderGroupMessages():loadOlderMessages()).catch(e=>toast(e.message,true)).finally(()=>v306Paging.delete(key));v306Paging.set(key,p);
@@ -660,6 +722,7 @@ async function sendMessage(){
     if(state.activeChat?.id===chatId){
       state.messages=state.messages.filter(m=>m.id!==temporaryId);
       if(sent?.id&&!state.messages.some(x=>x.id===sent.id))state.messages.push(sent);
+      _cacheChatMessages(chatId, state.messages.filter(m=>m.id>0));
       clearReplyPreview();renderMessages(true);
       saveDraft("").catch(()=>{});
     }
@@ -1136,23 +1199,36 @@ async function showNewGroup(){
 async function openGroup(gid,pushHistory=true){
   rememberChatList305();
   const epoch=++conversationEpoch300,token=state.token;
-  state.activeChat=null;state.replyTo=null;state.activeGroup=null;state.groupMessages=[];
-  $("messageList").replaceChildren();$("groupMessageList").replaceChildren();
+  const known=state.groups.find(x=>x.id===gid)||null;
+  const cached=state.groupCache.get(gid);
+  state.activeChat=null;state.replyTo=null;state.activeGroup=known;state.groupMessages=cached?[...cached]:[];
+  state.groupHasMore=cached?cached.length>=state.messagePageSize:false;
   $("globalQOrb")?.classList.add("q2106-hide-orb");
-  const g=await api(`/v24/groups/${gid}`);
+  $("emptyChat").classList.add("hidden");$("activeQThread")?.classList.add("hidden");$("activeChat").classList.add("hidden");$("activeGroup").classList.remove("hidden");
+  document.querySelector(".chat-layout").classList.add("open-chat");
+  document.body.classList.add("v300-conversation");
+  document.body.classList.remove("v305-chat-list");
+  if(known){
+    $("groupName").textContent=known.name;$("groupMeta").textContent=`${known.member_count} members · Q ${known.ai_mode}`;
+    $("groupAvatar").innerHTML=known.photo_url?`<img src="${escapeHtml(known.photo_url)}" alt="">`:escapeHtml(initials(known.name));
+  }
+  if(cached&&cached.length)renderGroupMessages(true);
+  else $("groupMessageList").innerHTML=`<div class="empty-state" style="padding:28px"><p class="micro">Loading latest messages…</p></div>`;
+  const [g,rows]=await Promise.all([
+    api(`/v24/groups/${gid}`),
+    api(`/v24/groups/${gid}/messages?limit=${state.messagePageSize}`)
+  ]);
   if(epoch!==conversationEpoch300||token!==state.token)return;
   state.activeGroup=g;
-  const rows=await api(`/v24/groups/${gid}/messages?limit=${state.messagePageSize}`);
-  if(epoch!==conversationEpoch300||token!==state.token||state.activeGroup?.id!==gid)return;
-  const received=new Map(rows.map(m=>[m.id,m]));for(const m of state.groupMessages)received.set(m.id,m);
+  const received=new Map(rows.map(m=>[m.id,m]));
   state.groupMessages=[...received.values()].sort((a,b)=>a.id-b.id);state.groupHasMore=rows.length>=state.messagePageSize;
+  state.groupCache.set(gid,state.groupMessages.slice(-state.messagePageSize));
+  while(state.groupCache.size>25){state.groupCache.delete(state.groupCache.keys().next().value)}
   api(`/v24/groups/${gid}/read`,{method:"POST"}).catch(()=>{});
-  $("emptyChat").classList.add("hidden");$("activeQThread")?.classList.add("hidden");$("activeChat").classList.add("hidden");$("activeGroup").classList.remove("hidden");
   $("groupName").textContent=g.name;$("groupMeta").textContent=`${g.member_count} members · Q ${g.ai_mode}`;
   $("groupAvatar").innerHTML=g.photo_url?`<img src="${escapeHtml(g.photo_url)}" alt="">`:escapeHtml(initials(g.name));
   $("groupSuggestionCard").classList.add("hidden");$("groupSuggestionCard").replaceChildren();
-  document.querySelector(".chat-layout").classList.add("open-chat");
-  $("groupAssistBar").classList.toggle("hidden",g.ai_mode!=="ASSIST");renderGroupMessages();renderChats();
+  $("groupAssistBar").classList.toggle("hidden",g.ai_mode!=="ASSIST");renderGroupMessages(true);renderChats();
   if(pushHistory&&location.hash!==`#group-${gid}`)history.pushState({view:"chats",groupId:gid},"",`#group-${gid}`);
 }
 function renderGroupMessages(scrollToBottom=true){
@@ -1899,7 +1975,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   $("closeModal").onclick=closeModal;$("modal").addEventListener("click",e=>{if(e.target===$("modal"))closeModal()});
   $("installBtn").onclick=installHelp;$("installBtn2").onclick=installHelp;$("androidDownloadBtn").onclick=installAndroidApp;$("androidBtnTop").onclick=installAndroidApp;
   window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();state.installPrompt=e;$("installBtn").classList.remove("hidden")});
-  if("serviceWorker" in navigator)navigator.serviceWorker.register("/web/sw.js?v=3.0.5").catch(()=>{});
+  if("serviceWorker" in navigator)navigator.serviceWorker.register("/web/sw.js?v=3.1.4-r3").catch(()=>{});
 
   window.addEventListener("popstate",async e=>{
     const s=e.state||{};

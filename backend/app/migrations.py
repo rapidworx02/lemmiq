@@ -63,13 +63,34 @@ def _create_performance_indexes(engine):
     """Additive hot-path indexes. CREATE INDEX IF NOT EXISTS works on SQLite/PostgreSQL."""
     existing=set(inspect(engine).get_table_names())
     statements=[]
+    if "chats" in existing:
+        statements += [
+            'CREATE INDEX IF NOT EXISTS ix_chats_user1_updated ON chats (user1_id, updated_at)',
+            'CREATE INDEX IF NOT EXISTS ix_chats_user2_updated ON chats (user2_id, updated_at)',
+        ]
     if "messages" in existing:
         statements += [
             'CREATE INDEX IF NOT EXISTS ix_messages_chat_id_id ON messages (chat_id, id)',
             'CREATE INDEX IF NOT EXISTS ix_messages_chat_sender_read ON messages (chat_id, sender_id, read_at)',
         ]
+    if "message_hidden" in existing:
+        statements.append('CREATE INDEX IF NOT EXISTS ix_message_hidden_user_msg ON message_hidden (user_id, message_id)')
+    if "message_meta" in existing:
+        statements.append('CREATE INDEX IF NOT EXISTS ix_message_meta_message_id ON message_meta (message_id)')
+    if "message_attachments" in existing:
+        statements.append('CREATE INDEX IF NOT EXISTS ix_message_attachments_message_id ON message_attachments (message_id)')
+    if "message_reactions" in existing:
+        statements.append('CREATE INDEX IF NOT EXISTS ix_message_reactions_message_id ON message_reactions (message_id)')
+    if "chat_settings" in existing:
+        statements.append('CREATE INDEX IF NOT EXISTS ix_chat_settings_user_chat ON chat_settings (user_id, chat_id)')
+    if "chat_preferences" in existing:
+        statements.append('CREATE INDEX IF NOT EXISTS ix_chat_preferences_user_chat ON chat_preferences (user_id, chat_id)')
+    if "v21318_forwarded_messages" in existing:
+        statements.append('CREATE INDEX IF NOT EXISTS ix_forwarded_messages_kind_msg ON v21318_forwarded_messages (kind, message_id)')
     if "group_messages" in existing:
         statements.append('CREATE INDEX IF NOT EXISTS ix_group_messages_group_id_id ON group_messages (group_id, id)')
+    if "group_members" in existing:
+        statements.append('CREATE INDEX IF NOT EXISTS ix_group_members_user_group ON group_members (user_id, group_id)')
     if "call_records" in existing:
         statements.append('CREATE INDEX IF NOT EXISTS ix_call_records_chat_started ON call_records (chat_id, started_at)')
     if "push_devices" in existing:
