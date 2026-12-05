@@ -67,7 +67,7 @@
   function panel(group){return document.querySelector(`[data-v2124-admin-panel="${group}"]`)}
   // Identify by stable element IDs, not the order of cards (which changes with feature modules).
   const CLASSIFY=[
-    ['v313TradingAdminCard','predict'],['v306Admin','predict'],['v21314CricketAdmin','predict'],['v306Calling','calling'],['v301Communication','communication'],['v301SupportAdmin','users'],['v213CreatorAdminCard','creators'],['q28AdminOverview','overview'],['v29OperationsStats','overview'],
+    ['v314PredictAutoCard','predict'],['v313TradingAdminCard','predict'],['v306Admin','predict'],['v21314CricketAdmin','predict'],['v306Calling','calling'],['v301Communication','communication'],['v301SupportAdmin','users'],['v213CreatorAdminCard','creators'],['q28AdminOverview','overview'],['v29OperationsStats','overview'],
     ['q28AdminUsers','users'],
     ['q21074AdminEconomyCard','economy'],['q28PackageMasterRules','economy'],
     ['q28AdminTreasury','economy'],['q28AdminLedger','economy'],
@@ -120,6 +120,7 @@
   }
   const PREDICT_ORDER=[
     ['trading','v313TradingAdminCard','AI Trading Pools · Weekly % & Sequential Pools'],
+    ['auto314','v314PredictAutoCard','7-Category Auto-Publish & Auto-Settlement'],
     ['treasury','pqAdmin','Q Predict Payments, Treasury & Cricket Disputes'],
     ['markets','v306Admin','Market Management (Publish, Edit, Resolve, Void)'],
     ['cricket','v21314CricketAdmin','Cricket Studio (Fixtures & Performance Markets)'],

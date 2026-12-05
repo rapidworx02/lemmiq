@@ -29,7 +29,7 @@ from .business_agent import (profile_for, profile_json, knowledge_json, chat_set
 SECRET = os.getenv("LEMMIQ_JWT_SECRET", "")
 if len(SECRET) < 32 or SECRET.startswith("CHANGE_"):
     raise RuntimeError("Set a long random LEMMIQ_JWT_SECRET in backend/.env before starting the server")
-app = FastAPI(title="LEMMIQ Server", version="3.1.3")
+app = FastAPI(title="LEMMIQ Server", version="3.1.4")
 from fastapi.middleware.gzip import GZipMiddleware
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 connections: Dict[int, Set[WebSocket]] = {}
@@ -1353,3 +1353,5 @@ from .cricket312 import register_cricket312
 register_cricket312(app,current_user,get_db)
 from .trading313 import register_trading313
 register_trading313(app,current_user,get_db)
+from .predict_auto314 import register_predict_auto314
+register_predict_auto314(app,current_user,get_db)

@@ -17,7 +17,7 @@ async function loadSection(group,force=false){
  const work=(async()=>{let jobs=[];const add=(name,fn)=>{if(typeof fn==='function')jobs.push([name,Promise.resolve().then(fn)])};
    add('Core '+group,()=>window.v307LoadCore?.(group));
    if(group==='overview'||group==='predict'||group==='analytics')add('Operations',()=>window.loadV29Admin?.(group));
-   if(group==='predict'){add('Market management',()=>window.v307LoadMarkets?.());add('Cricket studio',()=>window.v307LoadCricket?.());add('Predict controls',()=>window.v307LoadPredictTreasury?.());add('AI Trading Pools',()=>window.v313LoadTradingAdmin?.());add('Refill and withdrawals',()=>window.v307LoadBroadcast?.());}
+   if(group==='predict'){add('Market management',()=>window.v307LoadMarkets?.());add('Cricket studio',()=>window.v307LoadCricket?.());add('Predict controls',()=>window.v307LoadPredictTreasury?.());add('AI Trading Pools',()=>window.v313LoadTradingAdmin?.());add('7-Category Auto Markets',()=>window.v314LoadPredictAuto?.());add('Refill and withdrawals',()=>window.v307LoadBroadcast?.());}
    if(group==='users')add('Verified users',()=>window.v313LoadVerifiedUsers?.());
    if(group==='creators')add('Creators',window.loadQCreatorsAdmin);
    if(group==='analytics')add('Usage analytics',window.v307LoadUsage);

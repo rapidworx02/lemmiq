@@ -265,42 +265,44 @@ private fun Home(vm:LemmiqViewModel){
         }
     }
     val nav=listOf(
-        "💬" to "Chats",
-        "✦" to "Creators",
-        "Q+" to "Q Economy",
-        "◈" to "Q Predict",
-        "📞" to "Calls",
-        "☰" to "More"
+        Triple(0,"💬","Chats"),
+        Triple(2,"Q+","Q Economy"),
+        Triple(3,"◈","Q Predict"),
+        Triple(4,"📞","Calls"),
+        Triple(5,"☰","More")
     )
     val totalUnread=vm.chats.sumOf{it.unread}+vm.groups.sumOf{it.unread}+vm.qThread.unread_count
     Scaffold(
         containerColor=Bg,
         bottomBar={
             if(!qFullScreen&&!qThreadOpen&&morePage==null)NavigationBar{
-                nav.forEachIndexed{i,x->
+                nav.forEach{item->
+                    val tabIdx=item.first
+                    val glyph=item.second
+                    val labelText=item.third
                     NavigationBarItem(
-                        selected=!qFullScreen && if(i==5) showMore else (!showMore && tab==i),
+                        selected=!qFullScreen && if(tabIdx==5) showMore else (!showMore && tab==tabIdx),
                         onClick={
                             qFullScreen=false
                             qThreadOpen=false
-                            if(i==0)chatsUpdatesOpen317=false
+                            if(tabIdx==0)chatsUpdatesOpen317=false
                             morePage=null
-                            if(i==5){
+                            if(tabIdx==5){
                                 showMore=true
                             }else{
-                                tab=i
-                                if(i==2)qPredictOpen=false
+                                tab=tabIdx
+                                if(tabIdx==2)qPredictOpen=false
                                 showMore=false
                             }
                         },
                         icon={
-                            if(i==0 && totalUnread>0){
+                            if(tabIdx==0 && totalUnread>0){
                                 BadgedBox(badge={Badge{Text(if(totalUnread>99)"99+" else totalUnread.toString())}}){
-                                    Text(x.first,fontWeight=FontWeight.Bold,fontSize=17.sp)
+                                    Text(glyph,fontWeight=FontWeight.Bold,fontSize=18.sp)
                                 }
-                            }else Text(x.first,fontWeight=FontWeight.Bold,fontSize=if(i==2)15.sp else 17.sp)
+                            }else Text(glyph,fontWeight=FontWeight.Bold,fontSize=if(tabIdx==2)16.sp else 18.sp)
                         },
-                        label={Text(x.second,fontSize=if(i==2)7.sp else 8.sp,maxLines=1)},
+                        label={Text(labelText,fontSize=10.sp,maxLines=1)},
                         alwaysShowLabel=true
                     )
                 }
@@ -334,6 +336,7 @@ private fun Home(vm:LemmiqViewModel){
                     "money"->V241MoreSubPage("Money",{morePage=null}){MoneyScreen(vm)}
                     "me"->V241MoreSubPage("Me / Profile",{morePage=null}){Profile(vm,onOpenPrivacy={morePage="privacy"})}
                     "creators"->V241MoreSubPage("Q Creators",{morePage=null}){V2134ProfessionalHub(vm,2)}
+                    "creators-home"->V241MoreSubPage("Creators",{morePage=null}){V304CreatorsHome(vm)}
                     "creator-inbox"->V241MoreSubPage("Creator Inbox",{morePage=null}){V2134ProfessionalHub(vm,0)}
                     "settings"->V241MoreSubPage("Settings",{morePage=null}){V2102SettingsScreen(vm)}
                     "privacy"->V241MoreSubPage("Privacy & Security",{morePage=null}){V2102PrivacyScreen(vm)}
@@ -399,6 +402,7 @@ private fun V241CallsScreen(vm:LemmiqViewModel){
 private fun V241MoreMenu(onOpen:(String)->Unit){
     val menuItems=listOf(
         Triple("🙂","Me / Profile","Photo, account and sign out") to "me", // V3 profile-first
+        Triple("✦","Creators","Discover creators, posts and paid inbox") to "creators-home",
         Triple("🔔","Notifications","Unread alerts and recent LEMMIQ activity") to "notifications",
         Triple("🛡","Trust / Fact Check","Saved checks and scam/fact verification") to "trust",
         Triple("💼","Business Agent","Business knowledge and customer replies") to "business",

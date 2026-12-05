@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,12 +48,21 @@ class LemmiqCallActivity:ComponentActivity(){
     private var pip306 by mutableStateOf(false)
     private fun supportsPip306()=Build.VERSION.SDK_INT>=26 && packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
     private fun minimise306(){
-        if(Build.VERSION.SDK_INT>=26 && supportsPip306())runCatching{enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16,9)).build())}
+        if(Build.VERSION.SDK_INT>=26 && supportsPip306()){
+            val ratio=if(isVideoCall()) android.util.Rational(9,16) else android.util.Rational(16,9)
+            runCatching{enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().setAspectRatio(ratio).build())}
+        }
+    }
+    override fun onUserLeaveHint(){
+        super.onUserLeaveHint()
+        if(!closing && !incomingControlsVisible.value && !pip306 && supportsPip306()){
+            minimise306()
+        }
     }
     override fun onPictureInPictureModeChanged(inPictureInPictureMode:Boolean,newConfig:android.content.res.Configuration){
         super.onPictureInPictureModeChanged(inPictureInPictureMode,newConfig);pip306=inPictureInPictureMode
     }
-    @Composable private fun Minimise306(){if(supportsPip306()&&status.value=="Connected"&&!pip306)TextButton({minimise306()}){Text("Minimise call",color=Color.White)}}
+    @Composable private fun Minimise306(){if(supportsPip306()&&!incomingControlsVisible.value&&!pip306)TextButton({minimise306()}){Text("‹ Minimise call",color=Color.White)}}
     private var room:Room?=null
     private var callId=""
     private var wsUrl=""
@@ -176,6 +186,7 @@ class LemmiqCallActivity:ComponentActivity(){
         val resolvedAvatar=avatarUrl?.let{if(it.startsWith("http"))it else "${BuildConfig.API_BASE_URL.trimEnd('/')}$it"}
         if(resolvedAvatar!=null){
             AsyncImage(model=resolvedAvatar,contentDescription=person,
+                contentScale=ContentScale.Crop,
                 modifier=Modifier.size(size.dp).clip(CircleShape).background(Color(0xFF6C4DFF)))
         }else{
             Box(Modifier.size(size.dp).clip(CircleShape).background(Color(0xFF6C4DFF)),contentAlignment=Alignment.Center){
