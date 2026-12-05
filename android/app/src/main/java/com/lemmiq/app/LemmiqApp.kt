@@ -264,6 +264,7 @@ private fun Home(vm:LemmiqViewModel){
             else->{if(r.type.isNotBlank()){showMore=true;morePage="notifications";qFullScreen=false;LemmiqLaunchRouterV2103.consume()}}
         }
     }
+    var qInitialPrompt315 by remember{mutableStateOf("")}
     val nav=listOf(
         Triple(0,"💬","Chats"),
         Triple(2,"Q+","Q Economy"),
@@ -326,7 +327,16 @@ private fun Home(vm:LemmiqViewModel){
                 qThreadOpen->ActionCentre310(vm,onBack={qThreadOpen=false;vm.refreshQThread(markRead=true)},onAsk={prompt->qThreadOpen=false;qFullScreen=true;vm.qMode="ASK";vm.askAgent(prompt)},onChat={id->val ch=vm.chats.firstOrNull{it.id==id};if(ch!=null){qThreadOpen=false;tab=0;showMore=false;vm.open(ch)}else vm.refreshChats()},onSection={target->qThreadOpen=false;showMore=false;tab=target})
                 qFullScreen->Column(Modifier.fillMaxSize()){
                     Surface(shadowElevation=1.dp){Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically){TextButton({qFullScreen=false}){Text("‹ Back")};Text("Q · Personal Assistant",fontWeight=FontWeight.Bold)}}
-                    Box(Modifier.weight(1f)){ChatAgent(vm)}
+                    Box(Modifier.weight(1f)){
+                        ChatAgent(
+                            vm=vm,
+                            initialPrompt315=qInitialPrompt315,
+                            onPromptConsumed315={qInitialPrompt315=""},
+                            onOpenChat315={cid->val ch=vm.chats.firstOrNull{it.id==cid};qFullScreen=false;showMore=false;tab=0;if(ch!=null)vm.open(ch) else vm.refreshChats()},
+                            onOpenTab315={t->qFullScreen=false;showMore=false;morePage=null;tab=t},
+                            onOpenTrust315={qFullScreen=false;showMore=true;morePage="trust"}
+                        )
+                    }
                 }
                 showMore->when(morePage){
                     "updates"->V241MoreSubPage("Updates",{morePage=null}){V24Updates(vm)}
@@ -341,6 +351,7 @@ private fun Home(vm:LemmiqViewModel){
                     "settings"->V241MoreSubPage("Settings",{morePage=null}){V2102SettingsScreen(vm)}
                     "privacy"->V241MoreSubPage("Privacy & Security",{morePage=null}){V2102PrivacyScreen(vm)}
                     "notifications"->V241MoreSubPage("Notifications",{morePage=null}){LemmiqNotificationCenterV2103()}
+                    "admin-command"->V241MoreSubPage("Q Admin Command Centre",{morePage=null}){V315AdminCommandScreen()}
                     "communication"->V241MoreSubPage("Communication Centre",{morePage=null}){V301CommunicationScreen()}
                     else->V241MoreMenu{morePage=it}
                 }
@@ -369,8 +380,12 @@ private fun Home(vm:LemmiqViewModel){
         ModalBottomSheet(onDismissRequest={qSheet=false}){
             Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=6.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
                 Row(verticalAlignment=Alignment.CenterVertically){Surface(color=Purple,shape=CircleShape){Text("Q",Modifier.padding(horizontal=15.dp,vertical=10.dp),color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Black)};Spacer(Modifier.width(12.dp));Column{Text("Your LEMMIQ assistant",fontSize=21.sp,fontWeight=FontWeight.Black);Text("Available wherever you are in LEMMIQ.",fontSize=11.sp,color=Muted)}}
-                listOf("Catch me up","What did I promise?","Which chats need a reply?").forEach{prompt->
-                    OutlinedButton(onClick={qSheet=false;qFullScreen=true;vm.askAgent(prompt)},modifier=Modifier.fillMaxWidth()){Text(prompt)}
+                listOf(
+                    "Catch me up on my unread chats and suggest replies",
+                    "Show my wallets, Q Predict positions and AI Pool summary",
+                    "What are the top live Q Predict markets right now?"
+                ).forEach{prompt->
+                    OutlinedButton(onClick={qSheet=false;qInitialPrompt315=prompt;qFullScreen=true},modifier=Modifier.fillMaxWidth()){Text(prompt,maxLines=1)}
                 }
                 Button(onClick={qSheet=false;qFullScreen=true},modifier=Modifier.fillMaxWidth()){Text("Open full Q workspace")}
                 OutlinedButton(onClick={qSheet=false;qThreadOpen=true;qFullScreen=false;vm.refreshQThread(markRead=true)},modifier=Modifier.fillMaxWidth()){Text("Open Q Thread") }
@@ -428,7 +443,7 @@ private fun V241MoreMenu(onOpen:(String)->Unit){
                 }
             }
         }
-        item{V301AdminMoreEntry(onOpen={onOpen("communication")})}
+        item{V301AdminMoreEntry(onOpen={onOpen("communication")},onOpenCommand={onOpen("admin-command")})}
     }
 }
 
@@ -1145,7 +1160,14 @@ private fun Moments(vm:LemmiqViewModel){
 }
 
 @Composable
-private fun ChatAgent(vm:LemmiqViewModel){
+private fun ChatAgent(
+    vm:LemmiqViewModel,
+    initialPrompt315:String="",
+    onPromptConsumed315:()->Unit={},
+    onOpenChat315:(Int)->Unit={},
+    onOpenTab315:(Int)->Unit={},
+    onOpenTrust315:()->Unit={}
+){
     var q by remember{mutableStateOf("")}
     var showCoord by remember{mutableStateOf(false)}
     var showQImageV212 by remember{mutableStateOf(false)}
@@ -1199,6 +1221,16 @@ private fun ChatAgent(vm:LemmiqViewModel){
                 Text("Q",fontSize=34.sp,fontWeight=FontWeight.Black,color=Ink)
                 Text("Your personal LEMMIQ agent",fontSize=13.sp,color=Muted)
             }
+        }
+
+        item{
+            V315SmartQCard(
+                initialPrompt=initialPrompt315,
+                onPromptConsumed=onPromptConsumed315,
+                onOpenChat=onOpenChat315,
+                onOpenTab=onOpenTab315,
+                onOpenTrust=onOpenTrust315
+            )
         }
 
         item{

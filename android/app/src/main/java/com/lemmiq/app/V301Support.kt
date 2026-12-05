@@ -34,7 +34,7 @@ fun V301GuestSupportLinks(){
     Text("No login, email or phone needed. Opens secure web support.",style=MaterialTheme.typography.bodySmall)
 }
 @Composable
-fun V301AdminMoreEntry(onOpen:()->Unit){
+fun V301AdminMoreEntry(onOpen:()->Unit, onOpenCommand:(()->Unit)?=null){
     val ctx=LocalContext.current
     val token=SessionStore(ctx).token
     var allowed by remember(token){mutableStateOf(false)}
@@ -47,6 +47,22 @@ fun V301AdminMoreEntry(onOpen:()->Unit){
     if(allowed){
         Column(Modifier.fillMaxWidth().padding(top=10.dp)){
             Text("ADMIN",fontSize=11.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary,modifier=Modifier.padding(horizontal=20.dp,vertical=4.dp))
+            if(onOpenCommand!=null){
+                Card(
+                    Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp).clickable(onClick=onOpenCommand),
+                    shape=RoundedCornerShape(12.dp)
+                ){
+                    Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){
+                        Text("✨",fontSize=24.sp)
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)){
+                            Text("Q Admin · AI Command Centre",fontWeight=FontWeight.Bold,fontSize=15.sp)
+                            Text("All LEMMIQ notifications, AI Brief, Ask Q Admin & drafts",color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=11.sp)
+                        }
+                        Text("›",fontSize=28.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
             Card(
                 Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp).clickable(onClick=onOpen),
                 shape=RoundedCornerShape(12.dp)
