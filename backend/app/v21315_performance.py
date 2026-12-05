@@ -28,7 +28,8 @@ def _user_json(u: User):
 
 
 def _legacy_paid_chat_ids(db: Session, chat_ids: list[int]) -> set[int]:
-    if not chat_ids or not inspect(db.get_bind()).has_table('v2133_creator_chat_passes'):
+    from .v2134_professional import has_legacy_paid_table
+    if not chat_ids or not has_legacy_paid_table(db):
         return set()
     stmt = text('SELECT DISTINCT chat_id FROM v2133_creator_chat_passes WHERE chat_id IN :ids')
     stmt = stmt.bindparams(bindparam('ids', expanding=True))

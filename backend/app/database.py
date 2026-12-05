@@ -17,9 +17,9 @@ elif DATABASE_URL.startswith("postgresql://"):
 connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {"connect_timeout": 10}
 kwargs = {"pool_pre_ping": True, "connect_args": connect_args}
 if not DATABASE_URL.startswith("sqlite"):
-    kwargs.update(pool_size=max(1,min(int(os.getenv("LEMMIQ_DB_POOL_SIZE","5")),10)),
-                  max_overflow=max(0,min(int(os.getenv("LEMMIQ_DB_MAX_OVERFLOW","3")),10)),
-                  pool_timeout=10, pool_recycle=1800)
+    kwargs.update(pool_size=max(1,min(int(os.getenv("LEMMIQ_DB_POOL_SIZE","8")),15)),
+                  max_overflow=max(0,min(int(os.getenv("LEMMIQ_DB_MAX_OVERFLOW","7")),15)),
+                  pool_timeout=15, pool_recycle=1800)
 engine = create_engine(DATABASE_URL, **kwargs)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 

@@ -444,7 +444,7 @@ def register_v21310_predict_q(app,current_user,get_db):
     def public_treasury(u:User=Depends(current_user),db:Session=Depends(get_db)):
         # The addresses are shown only to eligible internal team testers to prevent
         # unsolicited payments before the wallet service has been authorized.
-        active=u.id in _team_ids() and os.getenv('LEMMIQ_PREDICT_Q_PAYMENTS_ENABLED','false').lower()=='true'
+        active=u.id in _team_ids(db) and os.getenv('LEMMIQ_PREDICT_Q_PAYMENTS_ENABLED','false').lower()=='true'
         rows=db.scalars(select(Treasury).where(Treasury.active.is_(True))).all() if active else []
         return {'payments_enabled':active,'networks':[{'network':x.network,'address':x.address} for x in rows],
                 'available_networks':['TRC20','BEP20']}
@@ -455,7 +455,7 @@ def register_v21310_predict_q(app,current_user,get_db):
 
     @router.post('/buy/orders')
     def create(body:QuoteIn,u:User=Depends(current_user),db:Session=Depends(get_db)):
-        _team_gate(u,'PAYMENTS')
+        _team_gate(u,'PAYMENTS',db)
         vault=db.get(Treasury,body.network)
         if not vault or not vault.active:raise HTTPException(409,'Admin receiving wallet not configured for this network')
         price=_reference(db);q_units=_num(body.q_amount)
@@ -474,7 +474,7 @@ def register_v21310_predict_q(app,current_user,get_db):
     def submit(order_id:int,body:BuySubmit,u:User=Depends(current_user),db:Session=Depends(get_db)):
         # Users normally submit no proof fields. Payment settlement still requires
         # a confirmed, uniquely attributed, on-chain USDT receipt.
-        _team_gate(u,'PAYMENTS')
+        _team_gate(u,'PAYMENTS',db)
         order=db.scalar(select(Order).where(Order.id==order_id).with_for_update())
         if not order or order.user_id!=u.id:raise HTTPException(404,'Purchase order not found')
         if order.status not in ('CREATED','PENDING'):raise HTTPException(409,'Order already processed')
@@ -500,7 +500,7 @@ def register_v21310_predict_q(app,current_user,get_db):
 
     @router.post('/buy/orders/{order_id}/sender')
     def sender_address(order_id:int,body:TreasuryIn,u:User=Depends(current_user),db:Session=Depends(get_db)):
-        _team_gate(u,'PAYMENTS')
+        _team_gate(u,'PAYMENTS',db)
         order=db.scalar(select(Order).where(Order.id==order_id).with_for_update())
         if not order or order.user_id!=u.id:raise HTTPException(404,'Purchase order not found')
         if order.status!='CREATED':raise HTTPException(409,'Set sender before submitting payment proof')
@@ -510,7 +510,7 @@ def register_v21310_predict_q(app,current_user,get_db):
 
     @router.post('/stake')
     def stake(body:StakeIn,u:User=Depends(current_user),db:Session=Depends(get_db)):
-        _team_gate(u,'WAGERING')
+        _team_gate(u,'WAGERING',db)
         amount=_num(body.amount_q,1000)
         key=db.scalar(select(RequestId).where(RequestId.user_id==u.id,RequestId.request_key==body.request_key))
         if key:

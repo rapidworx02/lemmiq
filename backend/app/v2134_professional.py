@@ -141,10 +141,26 @@ def professional_card(db,x,fan=None):
             'chat_q':q(p.chat_micros),'voice_q':q(p.voice_micros),'video_q':q(p.video_micros),
             'followers':follows,'following':following}
 
+_LEGACY_PAID_TABLE_EXISTS: dict[int, bool] = {}
+
+
+def has_legacy_paid_table(db) -> bool:
+    """Check once per bind using the session's active connection (never opens a second pool connection)."""
+    bind = db.get_bind()
+    key = id(bind)
+    cached = _LEGACY_PAID_TABLE_EXISTS.get(key)
+    if cached is not None:
+        return cached
+    from sqlalchemy import inspect
+    exists = bool(inspect(db.connection()).has_table('v2133_creator_chat_passes'))
+    _LEGACY_PAID_TABLE_EXISTS[key] = exists
+    return exists
+
+
 def is_legacy_paid_thread(db, chat_id):
     """Old V2.13.3 paid direct chats must not appear in personal inboxes."""
-    from sqlalchemy import inspect, text
-    if not inspect(db.get_bind()).has_table('v2133_creator_chat_passes'):
+    from sqlalchemy import text
+    if not has_legacy_paid_table(db):
         return False
     return bool(db.execute(text('SELECT 1 FROM v2133_creator_chat_passes WHERE chat_id=:c LIMIT 1'), {'c':chat_id}).first())
 
