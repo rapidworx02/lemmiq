@@ -7,20 +7,21 @@
 /* V21360_CREATOR_UX */
 /* V21356_STUDIO_DELETE */
 /* V21354_CREATOR_AUTOPUBLISH */
-const CACHE = "lemmiq-v315-smart-r1";
+const CACHE = "lemmiq-v316-r1";
 const SHELL = [
+  "/web/v316_auth_premium.css?v=3.1.6-r1",
   "/web/v315_smart_ui.css?v=3.1.5-r1",
   "/web/v315_smart_ui.js?v=3.1.5-r1",
-  "/web/v314_ui_polish.css?v=3.1.4-r3",
+  "/web/v314_ui_polish.css?v=3.1.6-r1",
   "/web/v314_ui_polish.js?v=3.1.4-r2",
   "/web/v313_trading.css?v=3.1.3-r3",
-  "/web/v313_trading.js?v=3.1.3-r4",
+  "/web/v313_trading.js?v=3.1.6-r1",
   "/web/v2136_creator_ux.js?v=3.0.4",
   "/web/v2134_professional.js?v=3.0.4",
   "/web/v213_creators.css?v=3.0.4",
   "/web/v213_creators.js?v=3.0.4",
   "/web/",
-  "/web/app.js?v=3.1.5-r1",
+  "/web/app.js?v=3.1.6-r1",
   "/web/v310_action.css?v=3.1.0",
   "/web/v311_predict.css?v=3.1.2-r2",
   "/web/v308_business.css?v=3.0.9",
@@ -36,7 +37,7 @@ const SHELL = [
   "/web/v301_admin.js?v=3.0.1",
   "/web/v21311_upgrade.js?v=3.0.7",
   "/web/v300.css?v=3.0.5",
-  "/web/v300.js?v=3.0.9",
+  "/web/v300.js?v=3.1.6-r1",
   "/web/v21318_media.css?v=2.13.18",
   "/web/v21318_media.js?v=2.13.18",
   "/web/v21317_ui.js?v=3.0.0",

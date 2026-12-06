@@ -32,7 +32,7 @@ def _mock_publish_provider(url: str, params=None, timeout: int = 10):
         return {"bitcoin": {"usd": 90000.0}, "ethereum": {"usd": 3200.0}, "solana": {"usd": 180.0}}
     if "api.open-meteo.com" in url:
         return {"daily": {"temperature_2m_max": [24.0]}}
-    if "api.frankfurter.app" in url:
+    if "api.frankfurter." in url:
         return {"date": "2026-12-05", "rates": {"AUD": 1.5400, "EUR": 0.9200}}
     if "site.api.espn.com" in url:
         kickoff = (datetime.now(timezone.utc) + timedelta(hours=12)).isoformat().replace("+00:00", "Z")
@@ -55,7 +55,7 @@ def _mock_publish_provider(url: str, params=None, timeout: int = 10):
         }
     if "api.github.com/repos/" in url:
         return {"stargazers_count": 100000}
-    if "rss.applemarketingtools.com" in url:
+    if "rss.marketingtools.apple.com" in url or "rss.applemarketingtools.com" in url:
         return {"feed": {"results": [{"id": "track-777", "name": "Starlight", "artistName": "LEMMIQ Band"}]}}
     raise AssertionError(f"Unexpected URL in publish mock: {url}")
 

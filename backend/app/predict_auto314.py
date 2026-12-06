@@ -114,17 +114,32 @@ def _ensure_configs(db: Session) -> dict[str, PredictAutoCategory314]:
 
 
 def _http_get_json(url: str, params: dict | None = None, timeout: int = 10) -> Any:
-    r = requests.get(
-        url,
-        params=params,
-        headers={"User-Agent": "LEMMIQ-PredictAuto/3.1.4"},
-        timeout=timeout,
-        allow_redirects=False,
-    )
-    r.raise_for_status()
-    if len(r.content) > 2_500_000:
-        raise ValueError("Provider payload exceeds 2.5 MB limit")
-    return r.json()
+    current_url = url
+    current_params = params
+    for _ in range(3):
+        r = requests.get(
+            current_url,
+            params=current_params,
+            headers={"User-Agent": "LEMMIQ-PredictAuto/3.1.6", "Accept": "application/json"},
+            timeout=timeout,
+            allow_redirects=False,
+        )
+        if r.status_code in (301, 302, 303, 307, 308):
+            loc = (r.headers.get("location") or "").strip()
+            if not loc.startswith("https://"):
+                raise ValueError(f"Blocked non-HTTPS redirect ({r.status_code})")
+            current_url = loc
+            current_params = None
+            continue
+        r.raise_for_status()
+        if r.status_code != 200:
+            raise ValueError(f"Unexpected HTTP {r.status_code}")
+        if len(r.content) > 2_500_000:
+            raise ValueError("Provider payload exceeds 2.5 MB limit")
+        if not r.content.strip():
+            raise ValueError("Empty provider response body")
+        return r.json()
+    raise ValueError("Too many redirects from provider")
 
 
 def _exists_key(db: Session, template_code: str, unique_tag: str) -> bool:
@@ -264,7 +279,7 @@ def _generate_economy(db: Session, remaining: int) -> list[PredictMarketIn]:
     if remaining <= 0:
         return []
     day = now().date().isoformat()
-    data = _http_get_json("https://api.frankfurter.app/latest", {"from": "USD", "to": "AUD,EUR"})
+    data = _http_get_json("https://api.frankfurter.dev/v1/latest", {"base": "USD", "symbols": "AUD,EUR"})
     rates = data.get("rates") or {}
     specs: list[PredictMarketIn] = []
     close_at = (now() + timedelta(days=1)).replace(hour=14, minute=0, second=0, microsecond=0)
@@ -409,37 +424,46 @@ def _generate_entertainment(db: Session, remaining: int) -> list[PredictMarketIn
     if remaining <= 0:
         return []
     day = now().date().isoformat()
-    tag = f"ent:itunes_songs:{day}"
-    if _exists_key(db, f"{TEMPLATE_PREFIX}ENTERTAINMENT", tag):
-        return []
-    data = _http_get_json("https://rss.applemarketingtools.com/api/v2/us/music/most-played/5/songs.json")
-    results = ((data.get("feed") or {}).get("results")) or []
-    if not results:
-        return []
-    top = results[0]
-    track_id = str(top.get("id") or "").strip()
-    title = str(top.get("name") or "").strip()[:80]
-    artist = str(top.get("artistName") or "").strip()[:60]
-    if not track_id or not title:
-        return []
     close_at = (now() + timedelta(hours=24)).replace(minute=0, second=0, microsecond=0)
-    return [
-        PredictMarketIn(
-            question=f"Will '{title}' by {artist} remain #1 on Apple Music US Top Songs at {close_at.strftime('%d %b %H:%M')} UTC?",
-            category="ENTERTAINMENT",
-            template_code=f"{TEMPLATE_PREFIX}ENTERTAINMENT",
-            close_at=close_at - timedelta(minutes=30),
-            resolve_after=close_at,
-            resolution_source_name="Apple Music Official Chart RSS",
-            resolution_source_url="https://music.apple.com/",
-            resolution_rule=f"YES if track ID {track_id} ('{title}') is ranked #1 on Apple Music US Most-Played Songs after {close_at.isoformat()}; otherwise NO.",
-            source_type="AUTO314_ENTERTAINMENT",
-            source_config={"unique_tag": tag, "track_id": track_id, "title": title},
-            trend_score=72,
-            resolution_confidence=95,
-            auto_resolve=True,
+    feeds = (
+        ("songs", "Apple Music US Top Songs", "https://rss.marketingtools.apple.com/api/v2/us/music/most-played/5/songs.json"),
+        ("albums", "Apple Music US Top Albums", "https://rss.marketingtools.apple.com/api/v2/us/music/most-played/5/albums.json"),
+    )
+    specs: list[PredictMarketIn] = []
+    for chart_kind, chart_label, feed_url in feeds:
+        if len(specs) >= remaining:
+            break
+        tag = f"ent:itunes_{chart_kind}:{day}"
+        if _exists_key(db, f"{TEMPLATE_PREFIX}ENTERTAINMENT", tag):
+            continue
+        data = _http_get_json(feed_url)
+        results = ((data.get("feed") or {}).get("results")) or []
+        if not results:
+            continue
+        top = results[0]
+        track_id = str(top.get("id") or "").strip()
+        title = str(top.get("name") or "").strip()[:80]
+        artist = str(top.get("artistName") or "").strip()[:60]
+        if not track_id or not title:
+            continue
+        specs.append(
+            PredictMarketIn(
+                question=f"Will '{title}' by {artist} remain #1 on {chart_label} at {close_at.strftime('%d %b %H:%M')} UTC?",
+                category="ENTERTAINMENT",
+                template_code=f"{TEMPLATE_PREFIX}ENTERTAINMENT",
+                close_at=close_at - timedelta(minutes=30),
+                resolve_after=close_at,
+                resolution_source_name="Apple Music Official Chart RSS",
+                resolution_source_url="https://music.apple.com/",
+                resolution_rule=f"YES if item ID {track_id} ('{title}') is ranked #1 on {chart_label} after {close_at.isoformat()}; otherwise NO.",
+                source_type="AUTO314_ENTERTAINMENT",
+                source_config={"unique_tag": tag, "track_id": track_id, "title": title, "chart_kind": chart_kind, "feed_url": feed_url},
+                trend_score=72,
+                resolution_confidence=95,
+                auto_resolve=True,
+            )
         )
-    ]
+    return specs
 
 
 def _generate_lemmiq(db: Session, remaining: int) -> list[PredictMarketIn]:
@@ -536,7 +560,7 @@ def evaluate_market_source(db: Session, m: PredictMarket) -> tuple[str | None, s
         base = str(cfg.get("base") or "USD")
         quote = str(cfg.get("quote") or "AUD")
         target = float(cfg.get("target_rate") or 0)
-        data = _http_get_json("https://api.frankfurter.app/latest", {"from": base, "to": quote})
+        data = _http_get_json("https://api.frankfurter.dev/v1/latest", {"base": base, "symbols": quote})
         rate = float((data.get("rates") or {}).get(quote) or 0)
         if rate <= 0:
             return None, "missing_fx_rate"
@@ -580,7 +604,8 @@ def evaluate_market_source(db: Session, m: PredictMarket) -> tuple[str | None, s
 
     if st == "AUTO314_ENTERTAINMENT":
         track_id = str(cfg.get("track_id") or "")
-        data = _http_get_json("https://rss.applemarketingtools.com/api/v2/us/music/most-played/5/songs.json")
+        feed_url = str(cfg.get("feed_url") or "https://rss.marketingtools.apple.com/api/v2/us/music/most-played/5/songs.json")
+        data = _http_get_json(feed_url)
         results = ((data.get("feed") or {}).get("results")) or []
         if not results:
             return None, "missing_chart_feed"

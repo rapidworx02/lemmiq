@@ -76,18 +76,33 @@ def test_full_weekly_lifecycle_hwm_and_option_a_unlocks():
             db.merge(Wallet(user_id=user_id, available=5000 * MICRO))
             db.commit()
 
-        # 1. Wednesday (Mon–Fri trading): entry MUST be rejected
+        # 1. Wednesday (Mon–Fri trading): Anyday Queue accepts QUEUED entry for NEXT week (2026-W51) & notifies Q Thread
         with _set_clock(datetime(2026, 12, 9, 12, 0, tzinfo=SYD)):
             home = client.get("/v313/trading/home", headers=h_user).json()
+            assert home["entry_mode"] == "QUEUE_FOR_SUNDAY"
             shield_id = next(p["id"] for p in home["pools"] if p["tier_code"] == "SHIELD")
-            blocked = client.post(
+            queued = client.post(
                 f"/v313/trading/pools/{shield_id}/enter",
                 headers=h_user,
-                json={"amount_q": "1000", "request_key": "req_wed_blocked_001"},
+                json={"amount_q": "1000", "request_key": "req_wed_queue_001"},
             )
-            assert blocked.status_code == 409
+            assert queued.status_code == 200, queued.text
+            qj = queued.json()
+            assert qj["queued_for_sunday"] is True
+            assert qj["allocation"]["status"] == "QUEUED"
+            assert qj["allocation"]["entry_week_key"] == "2026-W51"
+            assert qj["allocation"]["can_cancel_sunday"] is True
+            assert qj["available_q"] == 4000.0
 
-            # Mid-week settlement for 2026-W50 MUST also be rejected
+            # Q · LEMMIQ Assistant posted queue update inside Chats (Q Thread)
+            qthread = client.get("/v2106/q/thread", headers=h_user).json()
+            assert any("Queued in Q Shield AI #1" in (x.get("title") or "") for x in qthread.get("items", []))
+
+            # Queued entry can be cancelled free anytime before Sunday midnight Sydney
+            cancel_q = client.post(f"/v313/trading/allocations/{qj['allocation']['id']}/cancel", headers=h_user)
+            assert cancel_q.status_code == 200 and cancel_q.json()["available_q"] == 5000.0
+
+            # Mid-week settlement for 2026-W50 MUST still be rejected
             early = client.post(
                 f"/v313/trading/admin/pools/{shield_id}/preview-week",
                 headers=h_admin,

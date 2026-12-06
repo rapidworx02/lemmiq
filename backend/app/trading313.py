@@ -156,7 +156,8 @@ def schedule_state(at: datetime | None = None) -> dict:
         "phase_ends_at": ends.isoformat(),
         "seconds_remaining": seconds_remaining,
         "next_label": next_label,
-        "schedule_summary": "Entry: Sunday · Trading: Mon–Fri · Distribution: Saturday (Australia/Sydney)",
+        "entry_mode": "DIRECT_SUNDAY" if (entry_open or anyday_test_enabled()) else "QUEUE_FOR_SUNDAY",
+        "schedule_summary": "Join Queue anytime (Mon–Sat) · Activates Sunday · Trading Mon–Fri · Distribution Saturday (Australia/Sydney)",
     }
 
 
@@ -324,7 +325,60 @@ def _ensure_default_pools(db: Session) -> list[TradingPool313]:
     return created
 
 
-def _pool_json(p: TradingPool313, price_microusd: int | None, active_q: int = 0, participants: int = 0) -> dict:
+def _notify_q_pool(db: Session, user_id: int, event_key: str, title: str, detail: str) -> None:
+    """Post an AI Trading Pool update into the user's Q · LEMMIQ Assistant thread inside Chats."""
+    try:
+        emit(db, user_id, event_key, "PREDICT", title, detail)
+    except Exception:
+        pass
+
+
+def _activate_due_queued(db: Session, sched: dict, pool_name_map: dict[int, str] | None = None) -> int:
+    """Promote QUEUED entries to ACTIVE automatically once their Sunday activation window opens."""
+    cutoff_week = (
+        sched["upcoming_week_key"]
+        if sched["effective_entry_open"]
+        else (sched["active_week_key"] or sched["settlement_week_key"])
+    )
+    due = db.scalars(
+        select(TradingAllocation313)
+        .where(
+            TradingAllocation313.status == "QUEUED",
+            TradingAllocation313.entry_week_key <= cutoff_week,
+        )
+        .with_for_update()
+    ).all()
+    if not due:
+        return 0
+    names = dict(pool_name_map or {})
+    missing_pids = {a.pool_id for a in due if a.pool_id not in names}
+    if missing_pids:
+        for p in db.scalars(select(TradingPool313).where(TradingPool313.id.in_(missing_pids))).all():
+            names[p.id] = p.name
+    ts = now()
+    for a in due:
+        a.status = "ACTIVE"
+        a.updated_at = ts
+        pname = names.get(a.pool_id, f"Pool #{a.pool_id}")
+        _notify_q_pool(
+            db,
+            a.user_id,
+            f"trading:activated:{a.id}",
+            f"{pname} entry is now ACTIVE",
+            f"Your queued {value(a.initial_q_micros):,.2f} Q entry in {pname} is now ACTIVE for trading week {a.entry_week_key} (Mon–Fri, Australia/Sydney). Trading locks Mon 00:00 Sydney.",
+        )
+    db.flush()
+    return len(due)
+
+
+def _pool_json(
+    p: TradingPool313,
+    price_microusd: int | None,
+    active_q: int = 0,
+    participants: int = 0,
+    queued_q: int = 0,
+    queued_participants: int = 0,
+) -> dict:
     rem_usdt = max(0, p.capacity_usdt_micros - p.filled_usdt_micros)
     min_q = None
     cap_q = None
@@ -353,15 +407,17 @@ def _pool_json(p: TradingPool313, price_microusd: int | None, active_q: int = 0,
         "total_months": p.total_months,
         "active_q": value(active_q),
         "participants": participants,
+        "queued_q": value(queued_q),
+        "queued_participants": queued_participants,
     }
 
 
 def _alloc_json(a: TradingAllocation313, pool_name: str, sched: dict) -> dict:
+    is_queued = a.status == "QUEUED"
     can_cancel = (
-        a.status == "ACTIVE"
-        and a.weeks_completed == 0
+        a.weeks_completed == 0
         and a.entry_week_key == sched["upcoming_week_key"]
-        and sched["effective_entry_open"]
+        and (is_queued or (a.status == "ACTIVE" and sched["effective_entry_open"]))
     )
     return {
         "id": a.id,
@@ -380,6 +436,7 @@ def _alloc_json(a: TradingAllocation313, pool_name: str, sched: dict) -> dict:
         "total_fee_q": value(a.total_fee_q_micros),
         "total_unlocked_q": value(a.total_unlocked_q_micros),
         "status": a.status,
+        "queued_for_sunday": is_queued,
         "can_cancel_sunday": can_cancel,
         "created_at": a.created_at.isoformat(),
     }
@@ -512,6 +569,8 @@ def register_trading313(app, current_user, get_db):
     def home(u: User = Depends(current_user), db: Session = Depends(get_db)):
         pools = _ensure_default_pools(db)
         sched = schedule_state()
+        pool_name_map = {p.id: p.name for p in pools}
+        _activate_due_queued(db, sched, pool_name_map)
         try:
             price = _reference(db)
         except HTTPException:
@@ -519,7 +578,7 @@ def register_trading313(app, current_user, get_db):
         wallet = db.get(Wallet, u.id)
         avail_q = wallet.available if wallet else 0
 
-        # Aggregate active capital & unique participants per pool
+        # Aggregate active & queued capital + unique participants per pool
         pool_ids = [p.id for p in pools]
         stats_rows = (
             db.execute(
@@ -535,15 +594,29 @@ def register_trading313(app, current_user, get_db):
             else []
         )
         stats_map = {pid: (int(aq), int(cnt)) for pid, aq, cnt in stats_rows}
+        queued_rows = (
+            db.execute(
+                select(
+                    TradingAllocation313.pool_id,
+                    func.coalesce(func.sum(TradingAllocation313.active_q_micros), 0),
+                    func.count(func.distinct(TradingAllocation313.user_id)),
+                )
+                .where(TradingAllocation313.pool_id.in_(pool_ids), TradingAllocation313.status == "QUEUED")
+                .group_by(TradingAllocation313.pool_id)
+            ).all()
+            if pool_ids
+            else []
+        )
+        queued_map = {pid: (int(qq), int(qcnt)) for pid, qq, qcnt in queued_rows}
 
-        pool_name_map = {p.id: p.name for p in pools}
         my_allocs = db.scalars(
             select(TradingAllocation313)
             .where(TradingAllocation313.user_id == u.id)
             .order_by(TradingAllocation313.id.desc())
             .limit(60)
         ).all()
-        locked_q = sum(int(a.active_q_micros) for a in my_allocs if a.status == "ACTIVE")
+        locked_q = sum(int(a.active_q_micros) for a in my_allocs if a.status in ("ACTIVE", "QUEUED"))
+        queued_mine_q = sum(int(a.active_q_micros) for a in my_allocs if a.status == "QUEUED")
 
         my_payouts = db.scalars(
             select(TradingPayout313)
@@ -564,13 +637,15 @@ def register_trading313(app, current_user, get_db):
         return {
             "enabled": pools_enabled(),
             "verified_access": is_verified,
-            "can_enter_now": pools_enabled() and is_verified and sched["effective_entry_open"],
+            "can_enter_now": pools_enabled() and is_verified,
+            "entry_mode": sched["entry_mode"],
             "master_admin": is_master,
             "schedule": sched,
             "reference_usdt_per_q": value(price) if price else None,
             "available_q": value(avail_q),
             "locked_in_pools_q": value(locked_q),
-            "pools": [_pool_json(p, price, *stats_map.get(p.id, (0, 0))) for p in pools],
+            "queued_in_pools_q": value(queued_mine_q),
+            "pools": [_pool_json(p, price, *stats_map.get(p.id, (0, 0)), *queued_map.get(p.id, (0, 0))) for p in pools],
             "my_allocations": [_alloc_json(a, pool_name_map.get(a.pool_id, f"Pool #{a.pool_id}"), sched) for a in my_allocs],
             "my_payouts": [
                 {
@@ -648,11 +723,9 @@ def register_trading313(app, current_user, get_db):
             raise HTTPException(403, "AI Trading Pools require an approved, verified account")
 
         sched = schedule_state()
-        if not sched["effective_entry_open"]:
-            raise HTTPException(
-                409,
-                f"Pool entry is open on Sunday only (Australia/Sydney). Current status: {sched['phase']} ({sched['day_name']}).",
-            )
+        _activate_due_queued(db, sched)
+        is_sunday_direct = bool(sched["effective_entry_open"])
+        entry_status = "ACTIVE" if is_sunday_direct else "QUEUED"
 
         amount_q = _num(body.amount_q, max_value=100_000_000)
 
@@ -714,16 +787,40 @@ def register_trading313(app, current_user, get_db):
             hwm_q_micros=amount_q,
             weeks_completed=0,
             months_unlocked=0,
-            status="ACTIVE",
+            status=entry_status,
         )
         db.add(alloc)
         db.flush()
         _entry(db, f"USER:{u.id}", f"TRADING_POOL:{pool.id}", amount_q, "POOL_ALLOCATE", f"TP-{pool.id}-{alloc.id}")
+        if entry_status == "QUEUED":
+            _notify_q_pool(
+                db,
+                u.id,
+                f"trading:queued:{alloc.id}",
+                f"Queued in {pool.name} (Activates Sunday)",
+                (
+                    f"Reserved {value(amount_q):,.2f} Q (≈ ${value(usdt_equiv):,.2f} USDT) in {pool.name}. "
+                    f"Your entry activates automatically this Sunday for trading week {sched['upcoming_week_key']} (Mon–Fri, Sydney). "
+                    f"You can cancel free anytime before Sunday 11:59 PM Sydney."
+                ),
+            )
+        else:
+            _notify_q_pool(
+                db,
+                u.id,
+                f"trading:joined:{alloc.id}",
+                f"Joined {pool.name} (Week {sched['upcoming_week_key']})",
+                (
+                    f"Allocated {value(amount_q):,.2f} Q (≈ ${value(usdt_equiv):,.2f} USDT) into {pool.name} for trading week "
+                    f"{sched['upcoming_week_key']} (Mon–Fri, Sydney). Free cancellation closes Mon 00:00 Sydney."
+                ),
+            )
         db.commit()
         db.refresh(alloc)
         return {
             "accepted": True,
             "duplicate": False,
+            "queued_for_sunday": entry_status == "QUEUED",
             "available_q": value(wallet.available),
             "allocation": _alloc_json(alloc, pool.name, sched),
         }
@@ -735,16 +832,17 @@ def register_trading313(app, current_user, get_db):
         db: Session = Depends(get_db),
     ):
         sched = schedule_state()
-        if not sched["effective_entry_open"]:
-            raise HTTPException(409, "Pending entries can only be cancelled on Sunday before Monday trading locks")
+        _activate_due_queued(db, sched)
 
         alloc = db.scalar(
             select(TradingAllocation313).where(TradingAllocation313.id == allocation_id).with_for_update()
         )
         if not alloc or alloc.user_id != u.id:
             raise HTTPException(404, "Allocation not found")
-        if alloc.status != "ACTIVE":
+        if alloc.status not in ("QUEUED", "ACTIVE"):
             raise HTTPException(409, f"Allocation is already {alloc.status}")
+        if alloc.status == "ACTIVE" and not sched["effective_entry_open"]:
+            raise HTTPException(409, "Active entries are locked during Mon–Fri trading and can only be cancelled before Monday 00:00 Sydney")
         if alloc.weeks_completed > 0 or alloc.entry_week_key != sched["upcoming_week_key"]:
             raise HTTPException(409, "Allocation is already locked in trading and cannot be cancelled")
 
@@ -761,6 +859,14 @@ def register_trading313(app, current_user, get_db):
         alloc.status = "CANCELLED"
         alloc.updated_at = now()
         _entry(db, f"TRADING_POOL:{alloc.pool_id}", f"USER:{u.id}", refund_q, "POOL_CANCEL_REFUND", f"TP-{alloc.pool_id}-{alloc.id}")
+        pname = pool.name if pool else f"Pool #{alloc.pool_id}"
+        _notify_q_pool(
+            db,
+            u.id,
+            f"trading:cancelled:{alloc.id}",
+            f"{pname} entry cancelled & refunded",
+            f"Your entry in {pname} was cancelled before trading lock and {value(refund_q):,.2f} Q was refunded to your Q Predict Available wallet.",
+        )
         db.commit()
         return {"ok": True, "refunded_q": value(refund_q), "available_q": value(wallet.available)}
 
@@ -769,6 +875,8 @@ def register_trading313(app, current_user, get_db):
         _admin(db, u)
         pools = _ensure_default_pools(db)
         sched = schedule_state()
+        pool_map = {p.id: p for p in pools}
+        _activate_due_queued(db, sched, {p.id: p.name for p in pools})
         try:
             price = _reference(db)
         except HTTPException:
@@ -788,7 +896,20 @@ def register_trading313(app, current_user, get_db):
             else []
         )
         stats_map = {pid: (int(aq), int(cnt)) for pid, aq, cnt in stats_rows}
-        pool_map = {p.id: p for p in pools}
+        queued_rows = (
+            db.execute(
+                select(
+                    TradingAllocation313.pool_id,
+                    func.coalesce(func.sum(TradingAllocation313.active_q_micros), 0),
+                    func.count(func.distinct(TradingAllocation313.user_id)),
+                )
+                .where(TradingAllocation313.pool_id.in_(pool_ids), TradingAllocation313.status == "QUEUED")
+                .group_by(TradingAllocation313.pool_id)
+            ).all()
+            if pool_ids
+            else []
+        )
+        queued_map = {pid: (int(qq), int(qcnt)) for pid, qq, qcnt in queued_rows}
         recent_settlements = db.scalars(
             select(TradingWeekSettlement313).order_by(TradingWeekSettlement313.id.desc()).limit(30)
         ).all()
@@ -798,7 +919,7 @@ def register_trading313(app, current_user, get_db):
             "anyday_test_mode": anyday_test_enabled(),
             "schedule": sched,
             "reference_usdt_per_q": value(price) if price else None,
-            "pools": [_pool_json(p, price, *stats_map.get(p.id, (0, 0))) for p in pools],
+            "pools": [_pool_json(p, price, *stats_map.get(p.id, (0, 0)), *queued_map.get(p.id, (0, 0))) for p in pools],
             "recent_settlements": [
                 _settlement_json(
                     s,
@@ -880,6 +1001,7 @@ def register_trading313(app, current_user, get_db):
         db: Session = Depends(get_db),
     ):
         _admin(db, u)
+        _activate_due_queued(db, schedule_state())
         mon, fri = _check_settlement_window(body.week_key)
         gross_bps = _parse_percent_bps(body.gross_percent)
         pool = db.get(TradingPool313, pool_id)
@@ -941,6 +1063,7 @@ def register_trading313(app, current_user, get_db):
         db: Session = Depends(get_db),
     ):
         _admin(db, u)
+        _activate_due_queued(db, schedule_state())
         wk = body.week_key.strip().upper()
         mon, fri = _check_settlement_window(wk)
         gross_bps = _parse_percent_bps(body.gross_percent)
@@ -1036,19 +1159,25 @@ def register_trading313(app, current_user, get_db):
                     )
 
             if prefs(db, a.user_id).get("results", True):
+                hwm_note = " HWM protection active (0 Q fee)." if gross_bps <= 0 else ""
+                unlock_note = (
+                    f" Month {r['new_months_unlocked']}/{DEFAULT_TOTAL_MONTHS} principal unlocked: +{value(r['principal_unlock_q_micros']):,.2f} Q."
+                    if r["principal_unlock_q_micros"] > 0
+                    else ""
+                )
+                done_note = " Pool 12-month cycle COMPLETED!" if r["new_status"] == "COMPLETED" else ""
                 detail = (
                     f"{pool.name} ({wk}, {mon.isoformat()} to {fri.isoformat()}): "
                     f"Weekly result {gross_bps / 100:+.2f}%. "
-                    f"Net profit credited: {value(r['net_profit_q_micros']):.4f} Q; "
-                    f"Monthly unlock: {value(r['principal_unlock_q_micros']):.4f} Q; "
-                    f"Fee: {value(r['admin_fee_q_micros']):.4f} Q."
+                    f"Net profit credited: +{value(r['net_profit_q_micros']):,.2f} Q · "
+                    f"Fee: {value(r['admin_fee_q_micros']):,.2f} Q · "
+                    f"Active capital: {value(r['closing_active_q_micros']):,.2f} Q.{hwm_note}{unlock_note}{done_note}"
                 )
-                emit(
+                _notify_q_pool(
                     db,
                     a.user_id,
                     f"trading:{pool.id}:{wk}:{a.id}",
-                    "ECONOMY",
-                    f"{pool.name} weekly settlement",
+                    f"{pool.name} weekly update ({wk})",
                     detail,
                 )
 

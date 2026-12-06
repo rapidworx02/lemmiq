@@ -134,6 +134,7 @@ fun V300TradingPreview(reference: Double, available: Double = Double.NaN) {
     val upcomingWeek = sched?.optString("upcoming_week_key", "") ?: ""
     val activeWeek = sched?.optString("active_week_key", "") ?: ""
     val settlementWeek = sched?.optString("settlement_week_key", "") ?: ""
+    val isQueueMode = h?.optString("entry_mode") == "QUEUE_FOR_SUNDAY" || sched?.optBoolean("effective_entry_open", false) != true
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Shared Q Predict Wallet Header
@@ -168,16 +169,15 @@ fun V300TradingPreview(reference: Double, available: Double = Double.NaN) {
         // Sydney Weekly Schedule Banner
         if (sched != null) {
             val (pill, desc) = when (phase) {
-                "ENTRY_OPEN" -> "SUNDAY · ENTRY OPEN (SYDNEY)" to "Entries open for Mon–Fri trading week $upcomingWeek."
-                "SETTLEMENT_WINDOW" -> "SATURDAY · PROFIT DISTRIBUTION (SYDNEY)" to "Distributing week $settlementWeek. Pool entries reopen Sunday 00:00 Sydney."
-                else -> "MON–FRI · TRADING ACTIVE (ENTRY LOCKED)" to "Trading week $activeWeek is live. Users cannot enter while pools are trading."
+                "ENTRY_OPEN" -> "SUNDAY · DIRECT ENTRY OPEN (SYDNEY)" to "Direct entries open for Mon–Fri week $upcomingWeek. Queued entries are now ACTIVE."
+                "SETTLEMENT_WINDOW" -> "SATURDAY · PROFIT DISTRIBUTION (SYDNEY)" to "Distributing week $settlementWeek. Join the Sunday queue anytime for week $upcomingWeek."
+                else -> "MON–FRI · TRADING LIVE · QUEUE OPEN FOR SUNDAY" to "Week $activeWeek is actively trading. Join any pool queue today — your entry activates automatically Sunday for week $upcomingWeek."
             }
             Card(
                 Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(15.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = if (phase == "ENTRY_OPEN") MaterialTheme.colorScheme.secondaryContainer
-                    else MaterialTheme.colorScheme.surfaceVariant
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer
                 )
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -218,18 +218,18 @@ fun V300TradingPreview(reference: Double, available: Double = Double.NaN) {
                     val enabled = h.optBoolean("enabled", false)
                     val verified = h.optBoolean("verified_access", false)
                     val canEnterNow = h.optBoolean("can_enter_now", false)
-                    val entryOpen = sched?.optBoolean("effective_entry_open", false) == true
 
                     for (i in 0 until pools.length()) {
                         val p = pools.optJSONObject(i) ?: continue
                         val status = p.optString("status", "OPEN")
                         val fillPct = p.optDouble("fill_percent", 0.0).coerceIn(0.0, 100.0)
                         val remUsdt = p.optDouble("remaining_usdt", 0.0)
+                        val queuedQ = p.optDouble("queued_q", 0.0)
+                        val queuedCnt = p.optInt("queued_participants", 0)
                         val full = status != "OPEN" || remUsdt <= 0.0
                         val lockReason = when {
                             !enabled -> "Pools are currently in preview mode (disabled by admin)"
                             !verified -> "Approved verified account required to allocate"
-                            !entryOpen -> "Entries open on Sunday only (Australia/Sydney) · locked Mon–Fri"
                             status != "OPEN" -> "Pool status: $status"
                             remUsdt <= 0.0 -> "Pool capacity filled · wait for next sequential pool"
                             else -> ""
@@ -261,8 +261,9 @@ fun V300TradingPreview(reference: Double, available: Double = Double.NaN) {
                                     "Member ${tpFmt(p.optDouble("member_share_percent"), 0)}% · Admin fee ${tpFmt(p.optDouble("fee_percent"), 0)}% (HWM protected) · ${p.optInt("total_months", 12)} monthly unlocks",
                                     fontSize = 11.sp
                                 )
+                                val queuedSuffix = if (queuedQ > 0.0) " · ${tpFmt(queuedQ, 2)} Q queued ($queuedCnt)" else ""
                                 Text(
-                                    "Active: ${tpFmt(p.optDouble("active_q"), 2)} Q · ${p.optInt("participants", 0)} participants",
+                                    "Active: ${tpFmt(p.optDouble("active_q"), 2)} Q · ${p.optInt("participants", 0)} active$queuedSuffix",
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -275,7 +276,14 @@ fun V300TradingPreview(reference: Double, available: Double = Double.NaN) {
                                         },
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Text("Enter for $upcomingWeek")
+                                        Text(if (isQueueMode) "Join Queue · Activates Sun ($upcomingWeek)" else "Enter Pool · Starts Mon ($upcomingWeek)")
+                                    }
+                                    if (isQueueMode) {
+                                        Text(
+                                            "Reserves your Q now & activates automatically Sunday · Cancel free before Sun 11:59 PM Sydney.",
+                                            fontSize = 10.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
                                 } else {
                                     Text(lockReason, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
@@ -366,11 +374,17 @@ fun V300TradingPreview(reference: Double, available: Double = Double.NaN) {
                             val totalMonths = a.optInt("total_months", 12).coerceAtLeast(1)
                             Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    val stText = a.optString("status")
+                                    val isQueuedAlloc = stText == "QUEUED"
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text(a.optString("pool_name"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                        Text("${a.optString("status")} · starts ${a.optString("entry_week_key")}", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                                        Text(
+                                            if (isQueuedAlloc) "QUEUED · activates Sun (${a.optString("entry_week_key")})" else "$stText · starts ${a.optString("entry_week_key")}",
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
                                     }
-                                    Text("Active: ${tpFmt(a.optDouble("active_q"), 4)} Q · Initial: ${tpFmt(a.optDouble("initial_q"), 4)} Q", fontSize = 12.sp)
+                                    Text("${if (isQueuedAlloc) "Reserved" else "Active"}: ${tpFmt(a.optDouble("active_q"), 4)} Q · Initial: ${tpFmt(a.optDouble("initial_q"), 4)} Q", fontSize = 12.sp)
                                     Text(
                                         "Profit: ${tpFmt(a.optDouble("total_profit_q"), 4)} Q · Unlocked: ${tpFmt(a.optDouble("total_unlocked_q"), 4)} Q · $months/$totalMonths months (${a.optInt("weeks_completed", 0)} wks)",
                                         fontSize = 11.sp
@@ -381,7 +395,7 @@ fun V300TradingPreview(reference: Double, available: Double = Double.NaN) {
                                     )
                                     if (a.optBoolean("can_cancel_sunday", false)) {
                                         OutlinedButton(onClick = { cancelAlloc = a }, enabled = !busy) {
-                                            Text("Cancel Sunday Entry (100% Refund)", fontSize = 12.sp)
+                                            Text(if (isQueuedAlloc) "Cancel Queued Entry (100% Refund)" else "Cancel Sunday Entry (100% Refund)", fontSize = 12.sp)
                                         }
                                     }
                                 }
@@ -420,10 +434,14 @@ fun V300TradingPreview(reference: Double, available: Double = Double.NaN) {
     enterPool?.let { p ->
         AlertDialog(
             onDismissRequest = { if (!busy) enterPool = null },
-            title = { Text("Enter ${p.optString("name")}") },
+            title = { Text(if (isQueueMode) "Join Queue · ${p.optString("name")}" else "Enter ${p.optString("name")}") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Funds lock Mon–Fri (Australia/Sydney) for week $upcomingWeek. Profits distribute Saturday; principal unlocks 1/12 monthly (every 4 settled weeks).", fontSize = 12.sp)
+                    Text(
+                        if (isQueueMode) "Your Q is reserved now and activates automatically this Sunday for Mon–Fri trading week $upcomingWeek. Cancel free anytime before Sun 11:59 PM Sydney. Q Assistant will send pool updates in your Chats."
+                        else "Funds lock Mon–Fri (Australia/Sydney) for week $upcomingWeek. Profits distribute Saturday; principal unlocks 1/12 monthly (every 4 settled weeks).",
+                        fontSize = 12.sp
+                    )
                     Text("Available: ${tpFmt(availQ, 4)} Q · Min: ${tpFmt(p.optDouble("min_usdt"), 2)} USDT", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     OutlinedTextField(
                         value = enterAmount,
@@ -445,8 +463,13 @@ fun V300TradingPreview(reference: Double, available: Double = Double.NaN) {
                                 val payload = JSONObject()
                                     .put("amount_q", amt)
                                     .put("request_key", "tp313_" + UUID.randomUUID().toString().replace("-", "_"))
-                                tradingCall313(ctx, "/pools/${p.optInt("id")}/enter", payload, "POST")
-                                Toast.makeText(ctx, "Entered ${p.optString("name")} for $upcomingWeek", Toast.LENGTH_LONG).show()
+                                val res = tradingCall313(ctx, "/pools/${p.optInt("id")}/enter", payload, "POST")
+                                val queuedRes = res.optBoolean("queued_for_sunday", false)
+                                Toast.makeText(
+                                    ctx,
+                                    if (queuedRes) "Queued in ${p.optString("name")} for Sunday activation! Check Q Assistant in Chats." else "Entered ${p.optString("name")} for $upcomingWeek!",
+                                    Toast.LENGTH_LONG
+                                ).show()
                                 enterPool = null
                                 reloadKey++
                             } catch (e: Exception) {

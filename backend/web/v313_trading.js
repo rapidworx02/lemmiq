@@ -34,22 +34,24 @@
 
   function phaseMeta(sched){
     if(!sched)return {cls:'',pill:'Schedule unavailable',desc:''};
-    if(sched.phase==='ENTRY_OPEN')return {cls:'open',pill:'Sunday · Entry Open (Sydney)',desc:`Entries open for Mon–Fri week ${sched.upcoming_week_key}.`};
-    if(sched.phase==='SETTLEMENT_WINDOW')return {cls:'settle',pill:'Saturday · Profit Distribution (Sydney)',desc:`Distributing week ${sched.settlement_week_key}. Pool entries reopen Sunday 00:00 Sydney.`};
-    return {cls:'',pill:'Mon–Fri · Trading Active (Entry Locked)',desc:`Trading week ${sched.active_week_key} is live. Users cannot enter while pools are trading.`};
+    if(sched.phase==='ENTRY_OPEN')return {cls:'open',pill:'Sunday · Direct Entry Open (Sydney)',desc:`Direct entries open for Mon–Fri week ${sched.upcoming_week_key}. Queued entries are now ACTIVE.`};
+    if(sched.phase==='SETTLEMENT_WINDOW')return {cls:'settle',pill:'Saturday · Profit Distribution (Sydney)',desc:`Distributing week ${sched.settlement_week_key}. You can join the Sunday queue now for week ${sched.upcoming_week_key}.`};
+    return {cls:'open',pill:'Mon–Fri · Trading Live · Queue Open for Sunday',desc:`Week ${sched.active_week_key} is actively trading. Join any pool queue today — your entry activates automatically Sunday for week ${sched.upcoming_week_key}.`};
   }
 
   function renderPoolsTab(h){
     const sched=h.schedule||{};
     const canEnter=!!h.can_enter_now;
+    const isQueue=h.entry_mode==='QUEUE_FOR_SUNDAY'||!sched.effective_entry_open;
     const rate=h.reference_usdt_per_q;
     return (h.pools||[]).map(p=>{
       const full=p.remaining_usdt<=0||p.status!=='OPEN';
       const lockReason=!h.enabled?'Pools are currently in preview mode (disabled by admin)'
         :!h.verified_access?'Approved verified account required to allocate'
-        :!sched.effective_entry_open?'Entries open on Sunday only (Australia/Sydney) — locked during Mon–Fri trading'
         :p.status!=='OPEN'?`Pool status: ${p.status}`
         :p.remaining_usdt<=0?'Pool capacity filled — wait for next sequential pool':'';
+      const queuedInfo=Number(p.queued_q||0)>0?` · ${fmt(p.queued_q,2)} Q queued (${Number(p.queued_participants||0)})`:'';
+      const ctaLabel=isQueue?`Join Queue · Activates Sun (${esc(sched.upcoming_week_key||'next wk')})`:`Enter Pool · Starts Mon (${esc(sched.upcoming_week_key||'next wk')})`;
       return `<article class="v300-pool">
         <div class="tp313-row"><h3>${esc(p.name)}</h3><span class="tp313-pill">${esc(p.status)} · ${fmt(p.fill_percent,1)}% filled</span></div>
         <div class="tp313-bar"><span style="width:${Math.min(100,Number(p.fill_percent||0))}%"></span></div>
@@ -57,12 +59,12 @@
           <div><dt>Minimum allocation</dt><dd>${fmt(p.min_usdt,2)} USDT</dd><small>${p.min_q_approx!=null?`≈ ${fmt(p.min_q_approx,2)} Q`:'—'}</small></div>
           <div><dt>Pool capacity</dt><dd>${fmt(p.filled_usdt,2)} / ${fmt(p.capacity_usdt,2)} USDT</dd><small>${p.remaining_q_approx!=null?`Remaining ≈ ${fmt(p.remaining_q_approx,2)} Q`:'—'}</small></div>
           <div><dt>Member / Admin share</dt><dd>${fmt(p.member_share_percent,0)}% / ${fmt(p.fee_percent,0)}%</dd><small>HWM protected fee</small></div>
-          <div><dt>Active capital</dt><dd>${fmt(p.active_q,2)} Q</dd><small>${Number(p.participants||0)} participants · ${p.total_months} monthly unlocks</small></div>
+          <div><dt>Active capital</dt><dd>${fmt(p.active_q,2)} Q</dd><small>${Number(p.participants||0)} active${queuedInfo} · ${p.total_months} monthly unlocks</small></div>
         </dl>
         ${canEnter&&!full?`<form class="tp313-entry-row" data-tp313-enter="${p.id}">
           <input type="number" step="0.01" min="0.01" placeholder="Amount in Q${p.min_q_approx!=null?` (min ~${Math.ceil(p.min_q_approx)} Q)`:''}" required>
-          <button class="primary" type="submit">Enter for ${esc(sched.upcoming_week_key||'next week')}</button>
-        </form>`:`<div class="v300-soon">${esc(lockReason)}</div>`}
+          <button class="primary" type="submit">${ctaLabel}</button>
+        </form>${isQueue?'<div class="micro" style="margin-top:4px">Reserves your Q now &amp; activates automatically Sunday · Cancel free anytime before Sun 11:59 PM Sydney.</div>':''}`:`<div class="v300-soon">${esc(lockReason)}</div>`}
       </article>`;
     }).join('')+(rate?`<p class="v300-preview-note">Reference rate: ${fmt(rate,6)} USDT/Q · ${esc(h.disclosure||'')}</p>`:'');
   }
@@ -95,12 +97,13 @@
   function renderMineTab(h){
     const allocs=(h.my_allocations||[]).map(a=>{
       const pct=Math.min(100,Math.round((Number(a.months_unlocked||0)/Number(a.total_months||12))*100));
+      const statusLbl=a.status==='QUEUED'?`QUEUED · activates Sunday (${a.entry_week_key})`:`${a.status} · starts ${a.entry_week_key}`;
       return `<article class="tp313-alloc-card">
-        <div class="tp313-row"><strong>${esc(a.pool_name)}</strong><span class="tp313-pill">${esc(a.status)} · starts ${esc(a.entry_week_key)}</span></div>
-        <div class="tp313-row" style="margin-top:6px"><span>Active: <b>${fmt(a.active_q,4)} Q</b></span><span>Initial: ${fmt(a.initial_q,4)} Q</span></div>
+        <div class="tp313-row"><strong>${esc(a.pool_name)}</strong><span class="tp313-pill">${esc(statusLbl)}</span></div>
+        <div class="tp313-row" style="margin-top:6px"><span>${a.status==='QUEUED'?'Reserved':'Active'}: <b>${fmt(a.active_q,4)} Q</b></span><span>Initial: ${fmt(a.initial_q,4)} Q</span></div>
         <small>Profit earned: ${fmt(a.total_profit_q,4)} Q · Unlocked: ${fmt(a.total_unlocked_q,4)} Q · Unlocks: ${a.months_unlocked}/${a.total_months} months (${a.weeks_completed} wks)</small>
         <div class="tp313-bar"><span style="width:${pct}%"></span></div>
-        ${a.can_cancel_sunday?`<button type="button" class="ghost" data-tp313-cancel="${a.id}">Cancel Sunday Entry (100% Refund)</button>`:''}
+        ${a.can_cancel_sunday?`<button type="button" class="ghost" data-tp313-cancel="${a.id}">${a.status==='QUEUED'?'Cancel Queued Entry (100% Refund)':'Cancel Sunday Entry (100% Refund)'}</button>`:''}
       </article>`;
     }).join('')||'<p class="v300-preview-note">You have no pool allocations yet.</p>';
 
@@ -159,22 +162,28 @@
       const btn=form.querySelector('button');
       const amt=inp?.value?.trim();
       if(!amt||Number(amt)<=0)return toast('Enter a valid Q amount',true);
-      if(!confirm(`Confirm entering Pool #${pid} with ${amt} Q? Funds lock Monday–Friday (Australia/Sydney) with 12 monthly unit unlocks.`))return;
+      const isQ=h.entry_mode==='QUEUE_FOR_SUNDAY'||!sched.effective_entry_open;
+      const msg=isQ
+        ?`Join queue for Pool #${pid} with ${amt} Q? Your Q is reserved now, activates automatically Sunday for week ${sched.upcoming_week_key}, and can be cancelled free before Sun 11:59 PM Sydney.`
+        :`Confirm entering Pool #${pid} with ${amt} Q? Funds lock Monday–Friday (Australia/Sydney) with 12 monthly unit unlocks.`;
+      if(!confirm(msg))return;
       btn.disabled=true;
       try{
-        await tapi(`/pools/${pid}/enter`,{method:'POST',body:JSON.stringify({amount_q:amt,request_key:reqKey()})});
-        toast('Entered trading pool for upcoming week.');
+        const res=await tapi(`/pools/${pid}/enter`,{method:'POST',body:JSON.stringify({amount_q:amt,request_key:reqKey()})});
+        toast(res.queued_for_sunday?'Queued for Sunday activation! Q Assistant sent an update to your Chats.':'Entered trading pool! Q Assistant sent an update to your Chats.');
         await loadUser(true);
+        window.loadQThread?.().then(()=>window.renderChats?.()).catch(()=>{});
       }catch(err){toast(err.message||'Entry failed',true)}finally{btn.disabled=false}
     });
     host.querySelectorAll('[data-tp313-cancel]').forEach(b=>b.onclick=async()=>{
       const aid=Number(b.dataset.tp313Cancel);
-      if(!confirm('Cancel this pending Sunday entry and refund 100% to Q Predict wallet?'))return;
+      if(!confirm('Cancel this pending/queued entry and refund 100% to your Q Predict wallet?'))return;
       b.disabled=true;
       try{
         await tapi(`/allocations/${aid}/cancel`,{method:'POST',body:'{}'});
-        toast('Sunday entry cancelled and refunded.');
+        toast('Entry cancelled and 100% refunded.');
         await loadUser(true);
+        window.loadQThread?.().then(()=>window.renderChats?.()).catch(()=>{});
       }catch(err){toast(err.message||'Cancel failed',true);b.disabled=false}
     });
   }

@@ -1,0 +1,249 @@
+/* LEMMIQ V3.1.6 — Premium Login & Create Account Experience (Mobile + Desktop) */
+
+#authView:not(.hidden){
+  position:relative !important;
+  display:grid !important;
+  grid-template-columns:minmax(0,1.08fr) minmax(360px,.92fr) !important;
+  gap:44px !important;
+  align-items:center !important;
+  max-width:1120px !important;
+  min-height:100dvh !important;
+  height:auto !important;
+  margin:0 auto !important;
+  padding:32px 24px calc(44px + env(safe-area-inset-bottom, 0px)) !important;
+  overflow:visible !important;
+}
+
+/* Seamless premium brand header (no boxy white square logo) */
+#authView .v316-auth-logo-row{
+  display:flex;
+  align-items:center;
+  gap:13px;
+  margin-bottom:18px;
+}
+#authView .v316-auth-icon{
+  width:52px !important;
+  height:52px !important;
+  border-radius:16px !important;
+  object-fit:cover !important;
+  box-shadow:0 10px 28px rgba(108,76,255,.35) !important;
+  flex-shrink:0;
+}
+#authView .v316-auth-wordmark{
+  display:flex;
+  flex-direction:column;
+  line-height:1.05;
+}
+#authView .v316-auth-wordmark strong{
+  font-size:28px;
+  font-weight:900;
+  letter-spacing:-.03em;
+  background:linear-gradient(90deg,#6c4cff,#a855f7,#ec4899);
+  -webkit-background-clip:text;
+  background-clip:text;
+  color:transparent;
+}
+#authView .v316-auth-wordmark span{
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  opacity:.68;
+  margin-top:3px;
+}
+#authView .auth-brand h1{
+  font-size:clamp(32px,4.8vw,58px) !important;
+  line-height:1.04 !important;
+  letter-spacing:-.03em !important;
+  margin:0 0 12px !important;
+  font-weight:900 !important;
+}
+#authView .auth-brand p{
+  font-size:15px !important;
+  line-height:1.55 !important;
+  margin:0 0 18px !important;
+  max-width:500px !important;
+  opacity:.82;
+}
+#authView .hero-pills{
+  display:flex !important;
+  flex-wrap:wrap !important;
+  gap:8px !important;
+  margin-top:0 !important;
+}
+#authView .hero-pills span{
+  padding:7px 12px !important;
+  font-size:12px !important;
+  font-weight:600 !important;
+  border-radius:999px !important;
+  border:1px solid rgba(108,76,255,.24) !important;
+  background:rgba(108,76,255,.08) !important;
+}
+
+/* Elevated Auth Card */
+#authView .auth-card{
+  border-radius:26px !important;
+  padding:24px 22px !important;
+  border:1px solid rgba(108,76,255,.22) !important;
+  box-shadow:0 20px 60px rgba(24,18,58,.14), 0 4px 16px rgba(108,76,255,.08) !important;
+}
+#authView .segmented{
+  display:grid !important;
+  grid-template-columns:1fr 1fr !important;
+  padding:4px !important;
+  border-radius:14px !important;
+  background:rgba(108,76,255,.10) !important;
+  border:1px solid rgba(108,76,255,.16) !important;
+  margin-bottom:18px !important;
+  gap:4px !important;
+}
+#authView .segmented button{
+  padding:11px 12px !important;
+  border-radius:11px !important;
+  font-size:14px !important;
+  font-weight:700 !important;
+  transition:all .15s ease;
+}
+#authView .segmented button.active{
+  background:linear-gradient(135deg,#6c4cff,#9333ea) !important;
+  color:#ffffff !important;
+  box-shadow:0 6px 18px rgba(108,76,255,.35) !important;
+}
+#authView .auth-card form{
+  gap:13px !important;
+}
+#authView .auth-card label{
+  font-size:12px !important;
+  font-weight:700 !important;
+  gap:6px !important;
+}
+#authView .auth-card input{
+  min-height:46px !important;
+  border-radius:13px !important;
+  padding:11px 14px !important;
+  font-size:16px !important;
+  border:1.5px solid rgba(120,112,160,.28) !important;
+  transition:border-color .15s ease, box-shadow .15s ease;
+}
+#authView .auth-card input:focus{
+  border-color:#6c4cff !important;
+  box-shadow:0 0 0 3px rgba(108,76,255,.18) !important;
+}
+#authView .v316-pw-wrap{
+  position:relative;
+  display:flex;
+  align-items:center;
+}
+#authView .v316-pw-wrap input{
+  padding-right:48px !important;
+}
+#authView .v316-pw-toggle{
+  position:absolute;
+  right:6px;
+  top:50%;
+  transform:translateY(-50%);
+  width:38px;
+  height:36px;
+  border:0;
+  border-radius:10px;
+  background:transparent;
+  color:inherit;
+  opacity:.72;
+  font-size:16px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:0;
+}
+#authView .auth-card button[type="submit"]{
+  min-height:48px !important;
+  border-radius:14px !important;
+  font-size:15px !important;
+  font-weight:800 !important;
+  letter-spacing:.01em;
+  background:linear-gradient(135deg,#6c4cff 0%,#9333ea 58%,#ec4899 100%) !important;
+  color:#ffffff !important;
+  box-shadow:0 10px 26px rgba(108,76,255,.32) !important;
+  margin-top:4px;
+}
+#authView .v301-support-links{
+  display:grid !important;
+  grid-template-columns:1fr 1fr !important;
+  gap:8px !important;
+  margin:14px 0 10px !important;
+}
+#authView .v301-support-links a{
+  font-size:12px !important;
+  font-weight:600 !important;
+  padding:9px 10px !important;
+  border-radius:12px !important;
+  border:1px solid rgba(120,112,160,.24) !important;
+}
+#authView .auth-download{
+  margin-top:8px !important;
+}
+#authView .auth-download button{
+  min-height:44px !important;
+  border-radius:13px !important;
+  font-weight:700 !important;
+  font-size:13px !important;
+}
+#authView .v316-auth-foot{
+  text-align:center;
+  margin:12px 0 0 !important;
+  font-size:11px !important;
+  opacity:.7;
+}
+
+/* Mobile-first: Auth card immediately visible above the fold & effortlessly scrollable */
+@media (max-width: 860px){
+  #authView:not(.hidden){
+    grid-template-columns:1fr !important;
+    gap:14px !important;
+    align-items:start !important;
+    padding:calc(16px + env(safe-area-inset-top, 0px)) 16px calc(48px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #authView .auth-brand{
+    text-align:center;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+  }
+  #authView .v316-auth-logo-row{
+    margin-bottom:8px;
+  }
+  #authView .v316-auth-icon{
+    width:44px !important;
+    height:44px !important;
+    border-radius:14px !important;
+  }
+  #authView .v316-auth-wordmark{
+    text-align:left;
+  }
+  #authView .v316-auth-wordmark strong{
+    font-size:24px;
+  }
+  #authView .auth-brand h1{
+    font-size:26px !important;
+    margin:0 0 6px !important;
+  }
+  #authView .auth-brand p{
+    font-size:13px !important;
+    margin:0 0 10px !important;
+  }
+  #authView .hero-pills{
+    justify-content:center !important;
+    gap:6px !important;
+  }
+  #authView .hero-pills span{
+    padding:5px 10px !important;
+    font-size:11px !important;
+  }
+  #authView .auth-card{
+    padding:18px 16px !important;
+    border-radius:22px !important;
+  }
+  #authView .v301-support-links{
+    grid-template-columns:1fr !important;
+  }
+}

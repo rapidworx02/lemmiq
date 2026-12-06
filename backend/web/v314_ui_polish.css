@@ -15,12 +15,16 @@ body{
   min-height:100dvh;
   -webkit-overflow-scrolling:touch;
 }
-/* Only lock document scroll when mobile chat-list or an active conversation owns its own inner scroller */
+/* Only lock document scroll when logged-in mobile chat-list or active conversation owns its own inner scroller */
 @media (max-width: 900px){
-  body.v300-conversation,
-  body.v305-chat-list{
+  body:has(#appView:not(.hidden)).v300-conversation,
+  body:has(#appView:not(.hidden)).v305-chat-list{
     overflow:hidden !important;
     height:var(--v300-vh,100dvh) !important;
+  }
+  body:has(#authView:not(.hidden)){
+    overflow-y:auto !important;
+    height:auto !important;
   }
   body:not(.v300-conversation):not(.v305-chat-list) #appView:not(.hidden){
     position:static !important;
