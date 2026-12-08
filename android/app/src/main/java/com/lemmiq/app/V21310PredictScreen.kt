@@ -163,7 +163,7 @@ fun V21310PredictScreen(){
                 FilterChip(!demoMode,{demoMode=false;target311=null;historyOffset311=0;selected=null;buyOpen=false;showHistory=false},label={Text("Q Wallet")},modifier=Modifier.weight(1f))
             }
         }}
-        if(!accessible311){item{Card{Column(Modifier.padding(16.dp)){Text(if(home==null)"Loading Q Wallet…" else "Verification required",fontWeight=FontWeight.Bold);Text("Real Q services require approved eligibility and applicable authorisation. Contact LEMMIQ Support.",fontSize=12.sp);TextButton({demoMode=true}){Text("Continue in Demo")};TextButton({refresh()}){Text("Refresh")};V21312PredictStatusCard()}}}}
+        if(!accessible311){item{V317ZeroPiiVerifyCard(home,onRefresh={refresh()},onDemo={demoMode=true})}}
         if(accessible311){
         item{
             Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF29215F)),shape=RoundedCornerShape(21.dp)){

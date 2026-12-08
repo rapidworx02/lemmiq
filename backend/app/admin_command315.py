@@ -34,6 +34,7 @@ from .v213_creators import CreatorProfile
 from .v21310_predict_q import (
     MICRO,
     Order as PredictBuyOrder,
+    VerificationRequest317,
     Wallet as PredictQWallet,
     _admin,
     _team_ids,
@@ -182,6 +183,16 @@ def collect_command_center(db: Session, admin_id: int) -> dict[str, Any]:
     for rep in recent_reports:
         user_ids.add(rep.reporter_id)
         user_ids.add(rep.reported_user_id)
+
+    # 6b. V3.1.7 Zero-PII Q Predict Verification Requests (PENDING)
+    verify_reqs = db.scalars(
+        select(VerificationRequest317)
+        .where(VerificationRequest317.status == "PENDING")
+        .order_by(VerificationRequest317.updated_at.desc())
+        .limit(30)
+    ).all()
+    for vr in verify_reqs:
+        user_ids.add(vr.user_id)
 
     users = _user_map(db, user_ids)
 
@@ -358,6 +369,21 @@ def collect_command_center(db: Session, admin_id: int) -> dict[str, Any]:
             "created_at": (_aware(cp.created_at) or current).isoformat(),
             "action_label": "Review creator",
             "meta": {"user_id": cp.user_id},
+        })
+
+    # 12b. V3.1.7 Zero-PII Q Predict Verification Requests
+    for vr in verify_reqs:
+        ref_txt = f" · Ref: {vr.invite_ref}" if vr.invite_ref else ""
+        items.append({
+            "key": f"verify_req:{vr.user_id}",
+            "priority": "HIGH",
+            "category": "PREDICT",
+            "section": "users",
+            "title": f"Q Predict verification request · {uname(vr.user_id)}",
+            "detail": f"Zero-PII 4/4 declarations accepted{ref_txt}",
+            "created_at": (_aware(vr.updated_at) or current).isoformat(),
+            "action_label": "Review request",
+            "meta": {"user_id": vr.user_id, "request_id": vr.id},
         })
 
     # 13. Q Market Disputes

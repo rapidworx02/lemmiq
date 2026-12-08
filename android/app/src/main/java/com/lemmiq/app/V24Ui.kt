@@ -280,6 +280,20 @@ fun V24GroupChat(vm:LemmiqViewModel){
         if(ok)runCatching{recorder.start()}.onSuccess{recording=true}.onFailure{vm.error=it.message}
     }
     val filePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null)vm.uploadGroupUri(uri)}
+    var pendingGroupCamUri by remember{mutableStateOf<android.net.Uri?>(null)}
+    val groupTakePic=rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()){ok->
+        val u=pendingGroupCamUri; pendingGroupCamUri=null
+        if(ok && u!=null) vm.uploadGroupUri(u)
+    }
+    val groupCamPerm=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ok->
+        if(ok){runCatching{val u=createCameraPhotoUri317(ctx); pendingGroupCamUri=u; groupTakePic.launch(u)}.onFailure{vm.error="Unable to open camera"}}
+        else vm.error="Camera permission is required to take a photo."
+    }
+    val openGroupCam317:()->Unit={
+        if(ContextCompat.checkSelfPermission(ctx,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED){
+            runCatching{val u=createCameraPhotoUri317(ctx); pendingGroupCamUri=u; groupTakePic.launch(u)}.onFailure{vm.error="Unable to open camera"}
+        }else groupCamPerm.launch(Manifest.permission.CAMERA)
+    }
 
     Scaffold(containerColor=V24Bg,
         topBar={Surface(Modifier.fillMaxWidth().statusBarsPadding(),shadowElevation=1.dp){
@@ -307,7 +321,7 @@ fun V24GroupChat(vm:LemmiqViewModel){
                     else mic.launch(Manifest.permission.RECORD_AUDIO)
                 },shape=CircleShape,color=if(recording)Color(0xFFFFE7EA) else V24Soft){Box(contentAlignment=Alignment.Center){Text(if(recording)"■" else "🎙")}}
                 Spacer(Modifier.width(7.dp))
-                OutlinedTextField(draft,{draft=it},Modifier.weight(1f),singleLine=false,minLines=1,maxLines=6,placeholder={Text("Message group")})
+                OutlinedTextField(draft,{draft=it},Modifier.weight(1f),singleLine=false,minLines=1,maxLines=6,placeholder={Text("Message group")},trailingIcon={Text("📷",fontSize=18.sp,modifier=Modifier.clickable{openGroupCam317()}.padding(horizontal=8.dp,vertical=6.dp))})
                 Spacer(Modifier.width(6.dp));Button({if(draft.isNotBlank()){vm.sendGroup(draft);draft=""}}){Text("➤")}
             }
         }}

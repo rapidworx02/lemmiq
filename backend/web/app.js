@@ -1906,10 +1906,20 @@ document.addEventListener("DOMContentLoaded",()=>{
   $("loginForm").onsubmit=async e=>{e.preventDefault();try{const r=await api("/login",{method:"POST",body:JSON.stringify({username:$("loginUsername").value,password:$("loginPassword").value})});saveSession(r);showApp()}catch(err){toast(err.message,true)}};
   $("registerForm").onsubmit=async e=>{e.preventDefault();try{
     const referral=($("regReferral")?.value||"").trim();
-    const payload={display_name:$("regName").value,username:$("regUsername").value,password:$("regPassword").value};
+    const rawPass=$("regPassword").value;
+    const payload={display_name:$("regName").value,username:$("regUsername").value,password:rawPass};
     if(referral)payload.referral_code=referral;
     const r=await api("/register",{method:"POST",body:JSON.stringify(payload)});
-    saveSession(r);showApp()
+    saveSession(r);
+    if(typeof window.v317ShowCredentialBackup==="function"){
+      window.v317ShowCredentialBackup(
+        {username:r?.user?.username||payload.username,displayName:r?.user?.display_name||payload.display_name,password:rawPass},
+        ()=>{if($("regPassword"))$("regPassword").value="";showApp()}
+      );
+    }else{
+      if($("regPassword"))$("regPassword").value="";
+      showApp();
+    }
   }catch(err){toast(err.message,true)}};
 
   qsa("#nav button").forEach(b=>b.onclick=()=>{
@@ -1937,13 +1947,16 @@ document.addEventListener("DOMContentLoaded",()=>{
   $("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage()}});
   $("messageInput").addEventListener("input",()=>{clearTimeout(window.__draftTimer);const cid=state.activeChat?.id,token=state.token,draft=$("messageInput").value;window.__draftTimer=setTimeout(()=>{if(token===state.token&&state.activeChat?.id===cid)saveDraft(draft)},500)});
   $("fileInput").onchange=e=>{uploadAttachment(e.target.files[0]);e.target.value=""};
+  if($("cameraInput"))$("cameraInput").onchange=e=>{if(e.target.files[0])uploadAttachment(e.target.files[0]);e.target.value=""};
   v306Listen($("messageList"),false);v306Listen($("groupMessageList"),true);
   $("voiceBtn").onclick=()=>toggleVoice("direct");$("callBtn").onclick=startVoiceCall;$("videoCallBtn").onclick=startVideoCall;$("chatSearchBtn").onclick=openChatSearch;$("chatMoreBtn").onclick=openChatMore;
   $("chatAiBtn").onclick=personalChatSettings;$("summaryBtn").onclick=chatSummary;$("businessChatBtn").onclick=businessChatSettings;
 
   $("groupVoiceBtn").onclick=()=>toggleVoice("group");$("groupSendBtn").onclick=sendGroupMessage;
   $("groupMessageInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendGroupMessage()}});
-  $("groupFileInput").onchange=async e=>{const f=e.target.files[0];if(f&&state.activeGroup){const fd=new FormData();fd.append("file",f);try{const sent=await api(`/v24/groups/${state.activeGroup.id}/attachments`,{method:"POST",body:fd});if(sent?.id&&!state.groupMessages.some(x=>x.id===sent.id))state.groupMessages.push(sent);renderGroupMessages();scheduleChatListRefresh()}catch(err){toast(err.message,true)}}e.target.value=""};
+  const sendGroupFile317=async f=>{if(f&&state.activeGroup){const fd=new FormData();fd.append("file",f);try{const sent=await api(`/v24/groups/${state.activeGroup.id}/attachments`,{method:"POST",body:fd});if(sent?.id&&!state.groupMessages.some(x=>x.id===sent.id))state.groupMessages.push(sent);renderGroupMessages();scheduleChatListRefresh()}catch(err){toast(err.message,true)}}};
+  $("groupFileInput").onchange=async e=>{await sendGroupFile317(e.target.files[0]);e.target.value=""};
+  if($("groupCameraInput"))$("groupCameraInput").onchange=async e=>{await sendGroupFile317(e.target.files[0]);e.target.value=""};
   $("groupSuggestBtn").onclick=groupSuggestReply;$("groupSuggestTop").onclick=groupSuggestReply;$("groupCatchupBtn").onclick=groupCatchup;$("groupQBtn").onclick=groupAsk;$("groupSettingsBtn").onclick=groupSettings;
 
   $("muteCallBtn").onclick=toggleCallMute;$("cameraCallBtn").onclick=toggleCallCamera;$("flipCameraBtn").onclick=flipCallCamera;$("endCallBtn").onclick=()=>endVoiceCall(true);$("speakerCallBtn").onclick=()=>toast("Browser speaker routing follows your device/browser audio output.");

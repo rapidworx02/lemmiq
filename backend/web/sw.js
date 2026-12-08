@@ -7,8 +7,10 @@
 /* V21360_CREATOR_UX */
 /* V21356_STUDIO_DELETE */
 /* V21354_CREATOR_AUTOPUBLISH */
-const CACHE = "lemmiq-v316-r1";
+const CACHE = "lemmiq-v317-r1";
 const SHELL = [
+  "/web/v317_features.css?v=3.1.7-r1",
+  "/web/v317_features.js?v=3.1.7-r1",
   "/web/v316_auth_premium.css?v=3.1.6-r1",
   "/web/v315_smart_ui.css?v=3.1.5-r1",
   "/web/v315_smart_ui.js?v=3.1.5-r1",
@@ -21,7 +23,7 @@ const SHELL = [
   "/web/v213_creators.css?v=3.0.4",
   "/web/v213_creators.js?v=3.0.4",
   "/web/",
-  "/web/app.js?v=3.1.6-r1",
+  "/web/app.js?v=3.1.7-r1",
   "/web/v310_action.css?v=3.1.0",
   "/web/v311_predict.css?v=3.1.2-r2",
   "/web/v308_business.css?v=3.0.9",
@@ -30,7 +32,7 @@ const SHELL = [
   "/web/v306.css?v=3.0.6",
   "/web/v306.js?v=3.0.7",
   "/web/v21310_predict_q.css?v=3.0.4",
-  "/web/v21310_predict_q.js?v=3.1.3-r3",
+  "/web/v21310_predict_q.js?v=3.1.7-r1",
   "/web/v21312_predict_q.js?v=3.1.2-qr-r5",
   "/web/v21312_predict_q.css?v=3.1.2-lock-r6",
   "/web/v301.css?v=3.0.1",

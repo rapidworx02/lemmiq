@@ -67,6 +67,7 @@
   <link rel="stylesheet" href="/web/v314_ui_polish.css?v=3.1.6-r1">
   <link rel="stylesheet" href="/web/v315_smart_ui.css?v=3.1.5-r1">
   <link rel="stylesheet" href="/web/v316_auth_premium.css?v=3.1.6-r1">
+  <link rel="stylesheet" href="/web/v317_features.css?v=3.1.7-r1">
 </head>
 <body>
   <div class="orb orb-a"></div>
@@ -172,7 +173,7 @@
               <div id="assistBar" class="assist-bar hidden"><button id="assistBarBtn" class="ghost">✨ Suggest reply</button><span>ASSIST drafts only — you choose what to send.</span></div>
               <div id="bizStatus309" hidden><button type="button" class="ghost" id="bizTools309">Business settings</button><button type="button" class="ghost" id="bizDiag309">AUTO diagnostics</button></div><div id="suggestionCard" class="suggestion hidden"></div>
               <div id="replyPreview" class="reply-preview hidden"></div>
-              <div class="composer"><label class="attach-btn">＋<input id="fileInput" type="file" hidden></label><button id="voiceBtn" class="ghost voice-btn">🎙</button><textarea id="messageInput" rows="1" placeholder="Message"></textarea><button id="suggestBtn" class="ghost qbtn">Q</button><button id="sendBtn" class="primary send">➤</button></div>
+              <div class="composer"><label class="attach-btn">＋<input id="fileInput" type="file" hidden></label><label class="attach-btn camera-btn" title="Take photo with camera">📷<input id="cameraInput" type="file" accept="image/*" capture="environment" hidden></label><button id="voiceBtn" class="ghost voice-btn">🎙</button><textarea id="messageInput" rows="1" placeholder="Message"></textarea><button id="suggestBtn" class="ghost qbtn">Q</button><button id="sendBtn" class="primary send">➤</button></div>
             </div>
             <div id="activeGroup" class="hidden chat-inner">
               <div class="chat-head"><div class="chat-person"><div id="groupAvatar" class="avatar big"></div><div><strong id="groupName">Group</strong><small id="groupMeta">LEMMIQ group</small></div></div>
@@ -180,7 +181,7 @@
               <div id="groupMessageList" class="messages"></div>
               <div id="groupAssistBar" class="assist-bar hidden"><button id="groupSuggestBtn" class="ghost">✨ Suggest reply</button><span>Group ASSIST drafts only.</span></div>
               <div id="groupSuggestionCard" class="suggestion hidden"></div>
-              <div class="composer"><label class="attach-btn">＋<input id="groupFileInput" type="file" hidden></label><button id="groupVoiceBtn" class="ghost voice-btn">🎙</button><textarea id="groupMessageInput" rows="1" placeholder="Message group"></textarea><button id="groupSendBtn" class="primary send">➤</button></div>
+              <div class="composer"><label class="attach-btn">＋<input id="groupFileInput" type="file" hidden></label><label class="attach-btn camera-btn" title="Take photo with camera">📷<input id="groupCameraInput" type="file" accept="image/*" capture="environment" hidden></label><button id="groupVoiceBtn" class="ghost voice-btn">🎙</button><textarea id="groupMessageInput" rows="1" placeholder="Message group"></textarea><button id="groupSendBtn" class="primary send">➤</button></div>
             </div>
           </div>
         </div>
@@ -639,7 +640,7 @@
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script>
-  <script src="/web/app.js?v=3.1.6-r1" defer></script>
+  <script src="/web/app.js?v=3.1.7-r1" defer></script>
   <script src="/web/v28.js?v=3.1.3-r3" defer></script>
   <script src="/web/v29.js?v=3.0.7" defer></script>
   <script src="/web/v2104.js?v=2.10.7" defer></script>
@@ -656,7 +657,7 @@
   <!-- V301: legacy height observer removed; compact viewport owns conversation geometry. -->
   <script src="/web/v2122_image_edit.js?v=2.13.18" defer></script>
   <script src="/web/v2123_support.js?v=2.12.3" defer></script>
-  <script src="/web/v2124_admin_layout.js?v=3.1.5-r1" defer></script>
+  <script src="/web/v2124_admin_layout.js?v=3.1.7-r1" defer></script>
   <script src="/web/v213_creators.js?v=3.0.4" defer></script>
   <script src="/web/v213_creators_admin.js?v=2.13.5.4" defer></script>
   <script src="/web/v2131_exclusives.js?v=2.13.5.6" defer></script>
@@ -670,7 +671,7 @@
   <script src="/web/v2137_notifications.js?v=2.13.7" defer></script>
   <script src="/web/v2138_messenger.js?v=2.13.8" defer></script>
   <!-- V21310_PREDICT_Q: updated Q Predict wallet replaces old flat Demo screen -->
-  <script src="/web/v21310_predict_q.js?v=3.1.3-r3" defer></script>
+  <script src="/web/v21310_predict_q.js?v=3.1.7-r1" defer></script>
   <script src="/web/v21310_nav_fix.js?v=2.13.10" defer></script>
   <!-- V21311_RELEASE -->
   <script src="/web/v21311_upgrade.js?v=3.0.7" defer></script>
@@ -687,6 +688,7 @@
   <script src="/web/v313_trading.js?v=3.1.6-r1" defer></script>
   <script src="/web/v314_ui_polish.js?v=3.1.4-r2" defer></script>
   <script src="/web/v315_smart_ui.js?v=3.1.5-r1" defer></script>
+  <script src="/web/v317_features.js?v=3.1.7-r1" defer></script>
 </body>
 </html>
 <!-- V21318_MEDIA_INSTALLED -->

@@ -201,9 +201,42 @@
 
   async function loadVerifiedUsersCard(){
     const list=byId('v313VerifiedList');if(!list||!isMaster)return;
+    const reqBox=byId('v317PendingVerifyRequests');
     list.textContent='Loading verified users…';
+    if(reqBox)reqBox.textContent='Loading pending requests…';
     try{
-      const data=await api('/v21310/predict/admin/verified-users');
+      const [data,reqData]=await Promise.all([
+        api('/v21310/predict/admin/verified-users'),
+        api('/v21310/predict/admin/verification-requests?status=PENDING').catch(()=>({pending_count:0,items:[]}))
+      ]);
+      if(reqBox){
+        const reqs=reqData?.items||[];
+        if(!reqs.length){
+          reqBox.innerHTML='<p class="micro">No pending zero-PII verification requests.</p>';
+        }else{
+          reqBox.innerHTML=reqs.map(r=>`<div class="v317-admin-req-row"><div><strong>User #${Number(r.user_id)} · ${esc(r.display_name||'')} · @${esc(r.username||'')}</strong><div class="micro">🔒 Zero-PII 4/4 declarations accepted${r.invite_ref?` · Ref: <strong>${esc(r.invite_ref)}</strong>`:''}${r.updated_at?` · ${esc(new Date(r.updated_at).toLocaleString())}`:''}</div></div><div class="v317-admin-req-actions"><button type="button" class="primary" data-v317-approve="${Number(r.user_id)}">✓ Approve</button><button type="button" class="ghost" data-v317-reject="${Number(r.user_id)}">✕ Decline</button></div></div>`).join('');
+          reqBox.querySelectorAll('[data-v317-approve]').forEach(b=>b.onclick=async()=>{
+            const uid=Number(b.dataset.v317Approve);
+            b.disabled=true;
+            try{
+              await api(`/v21310/predict/admin/verification-requests/${uid}/review`,{method:'POST',body:JSON.stringify({decision:'APPROVE',note:'Approved via Q Admin'})});
+              if(typeof toast==='function')toast(`User #${uid} approved for Q Predict & AI Trading Pools`);
+              await loadVerifiedUsersCard();
+              window.v307LoadCore?.('users');
+            }catch(e){if(typeof toast==='function')toast(e.message||'Approve failed',true)}finally{b.disabled=false}
+          });
+          reqBox.querySelectorAll('[data-v317-reject]').forEach(b=>b.onclick=async()=>{
+            const uid=Number(b.dataset.v317Reject);
+            const reason=window.prompt('Optional short reason for declining (do not include personal info):','') ?? '';
+            b.disabled=true;
+            try{
+              await api(`/v21310/predict/admin/verification-requests/${uid}/review`,{method:'POST',body:JSON.stringify({decision:'REJECT',note:reason.trim()})});
+              if(typeof toast==='function')toast(`Request for User #${uid} declined`);
+              await loadVerifiedUsersCard();
+            }catch(e){if(typeof toast==='function')toast(e.message||'Decline failed',true)}finally{b.disabled=false}
+          });
+        }
+      }
       const users=data?.users||[];
       if(!users.length){list.innerHTML='<p class="micro">No verified users yet. Use the form above or click Manage on any user below.</p>';return;}
       list.innerHTML=users.map(u=>`<div class="tp313-verified-row"><div><strong>User #${Number(u.user_id)} · ${esc(u.display_name)} · @${esc(u.username)}</strong><div class="micro"><span class="tp313-badge-verified">✓ Verified</span> · Source: ${esc(u.source)}${u.note?` · ${esc(u.note)}`:''}</div></div>${u.env_pinned?'<span class="micro">Pinned in Render env</span>':`<button type="button" class="ghost" data-v313-unverify="${Number(u.user_id)}">Revoke</button>`}</div>`).join('');
@@ -240,7 +273,10 @@
             <button type="button" class="ghost" id="v313VerifiedReload">↻ Refresh</button>
           </form>
           <p id="v313VerifyStatus" class="micro" role="status"></p>
-          <div id="v313VerifiedList" style="margin-top:10px"></div>
+          <h4 style="margin:12px 0 6px;font-size:13px">⏳ Pending Zero-PII Verification Requests</h4>
+          <div id="v317PendingVerifyRequests" style="margin-bottom:12px"></div>
+          <h4 style="margin:10px 0 6px;font-size:13px">✓ Currently Verified Users</h4>
+          <div id="v313VerifiedList" style="margin-top:6px"></div>
         </article>
       </div>`;
     const rec=byId('v2124RecoveryCard');

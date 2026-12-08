@@ -109,9 +109,11 @@ fun LemmiqApp(vm:LemmiqViewModel= viewModel()){
             }
         }
     }
-    BackHandler(enabled=vm.authenticated && (vm.active!=null || vm.activeGroup!=null)){vm.close()}
+    BackHandler(enabled=vm.authenticated && vm.pendingCredentialBackup==null && (vm.active!=null || vm.activeGroup!=null)){vm.close()}
+    val backup317=vm.pendingCredentialBackup
     when{
         !vm.authenticated->Auth(vm)
+        backup317!=null->V317CredentialBackupScreen(backup317){vm.clearPendingCredentialBackup()}
         vm.activeGroup!=null->V24GroupChat(vm)
         vm.active!=null->Chat(vm)
         else->Home(vm)
@@ -471,7 +473,6 @@ private fun V2102SettingsScreen(vm:LemmiqViewModel){
             Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 Text("LEMMIQ app",fontWeight=FontWeight.Bold,fontSize=18.sp)
                 Text("Version ${BuildConfig.VERSION_NAME}",color=Muted,fontSize=12.sp)
-                Text("Server: ${vm.serverUrl}",color=Muted,fontSize=11.sp)
             }
         }
         Card(Modifier.fillMaxWidth().padding(horizontal=18.dp),shape=RoundedCornerShape(20.dp)){
@@ -556,6 +557,33 @@ private fun Chat(vm:LemmiqViewModel){
         if(granted){runCatching{voiceRecorder.start()}.onSuccess{voiceRecording=true}.onFailure{vm.error=it.message}}
     }
     var pendingContact by remember{mutableStateOf<Pair<String,String>?>(null)}
+    var pendingCameraUri by remember{mutableStateOf<android.net.Uri?>(null)}
+    val takePictureLauncher=rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()){success->
+        val uri=pendingCameraUri; pendingCameraUri=null
+        if(success && uri!=null) vm.uploadUri(uri)
+    }
+    val cameraPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
+        if(granted){
+            runCatching{val u=createCameraPhotoUri317(ctx); pendingCameraUri=u; takePictureLauncher.launch(u)}
+                .onFailure{vm.error="Unable to open camera"}
+        }else{
+            vm.error="Camera permission is required to take a photo."
+        }
+    }
+    val openCamera317:()->Unit={
+        if(ContextCompat.checkSelfPermission(ctx,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED){
+            runCatching{val u=createCameraPhotoUri317(ctx); pendingCameraUri=u; takePictureLauncher.launch(u)}
+                .onFailure{vm.error="Unable to open camera"}
+        }else{
+            cameraPermission.launch(Manifest.permission.CAMERA)
+        }
+    }
+    LaunchedEffect(vm.error){
+        if(vm.error!=null){
+            kotlinx.coroutines.delay(5000L)
+            vm.error=null
+        }
+    }
     val photoPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){
         uri->if(uri!=null)vm.uploadUri(uri)
     }
@@ -687,8 +715,12 @@ private fun Chat(vm:LemmiqViewModel){
                     }
                 }
                 if(vm.busy || vm.attachmentBusy)LinearProgressIndicator(Modifier.fillMaxWidth(),color=Purple)
-                vm.error?.let{Text(it,color=MaterialTheme.colorScheme.error,fontSize=11.sp,
-                    modifier=Modifier.padding(horizontal=14.dp))}
+                vm.error?.takeIf{it.isNotBlank()}?.let{errMsg->
+                    Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=2.dp),verticalAlignment=Alignment.CenterVertically){
+                        Text(errMsg,color=MaterialTheme.colorScheme.error,fontSize=11.sp,modifier=Modifier.weight(1f))
+                        Text("×",color=Muted,fontSize=16.sp,modifier=Modifier.clickable{vm.error=null}.padding(horizontal=6.dp))
+                    }
+                }
                 if(showAttach){
                     Card(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),
                         colors=CardDefaults.cardColors(containerColor=Soft)){
@@ -698,11 +730,12 @@ private fun Chat(vm:LemmiqViewModel){
                                 Text("🔒 Send PPV photo / video from Creator Studio")
                             }
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
+                                TextButton({showAttach=false;openCamera317()}){Text("📷 Camera")}
                                 TextButton({photoPicker.launch("image/*");showAttach=false}){Text("🖼 Photo")}
-                                TextButton({showAiImageV212=true;showAttach=false}){Text("🎨 Q Image")}
                                 TextButton({videoPicker.launch("video/*");showAttach=false}){Text("🎬 Video")}
                             }
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
+                                TextButton({showAiImageV212=true;showAttach=false}){Text("🎨 Q Image")}
                                 TextButton({filePicker.launch("*/*");showAttach=false}){Text("📄 File")}
                                 TextButton({
                                     contactPicker.launch(Intent(Intent.ACTION_PICK,
@@ -720,6 +753,9 @@ private fun Chat(vm:LemmiqViewModel){
                     OutlinedTextField(
                         draft,{draft=it},Modifier.weight(1f),placeholder={Text("Message ${c.other_user.display_name}…")},
                         singleLine=false,minLines=1,maxLines=6,shape=RoundedCornerShape(24.dp),
+                        trailingIcon={
+                            Text("📷",fontSize=18.sp,modifier=Modifier.clickable{openCamera317()}.padding(horizontal=8.dp,vertical=6.dp))
+                        },
                         keyboardOptions=KeyboardOptions(imeAction=ImeAction.Default),
                         keyboardActions=KeyboardActions(onSend={if(draft.isNotBlank()){vm.send(draft);draft=""}})
                     )

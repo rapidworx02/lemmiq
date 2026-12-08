@@ -169,6 +169,18 @@ class LemmiqViewModel(app:Application):AndroidViewModel(app){
     var chatSearch by mutableStateOf("")
     var privacy by mutableStateOf(PrivacyDto())
     var currentUser by mutableStateOf<UserDto?>(null)
+    var pendingCredentialBackup by mutableStateOf<PendingCredentialBackup317?>(null)
+
+    fun clearPendingCredentialBackup(){ pendingCredentialBackup = null }
+
+    private fun friendlyError317(t:Throwable):String{
+        val msg=(t.message?:"").trim()
+        return when{
+            t is java.net.SocketTimeoutException || msg.equals("timeout",ignoreCase=true) -> "Connection timed out — please try again."
+            msg.isBlank() -> "Something went wrong — please try again."
+            else -> msg
+        }
+    }
 
     val listenerGranted:Boolean get()=NotificationControl.hasSystemAccess(appCtx)
     val detectedSpendingCents:Long get()=localEvents.filter{it.category=="MONEY"&&it.direction=="OUT"}.sumOf{it.amount_cents?:0L}
@@ -184,8 +196,12 @@ class LemmiqViewModel(app:Application):AndroidViewModel(app){
         currentUser=a.user;predictAnalysisHistory=PredictAnalysisHistoryV2104.list(appCtx,store.userId);authenticated=true
         connect();refreshChats();refreshGroups();refreshBusiness();refreshPrivacy();registerPush()
     }
-    fun register(u:String,n:String,p:String,referralCode:String="")=viewModelScope.launch{action{auth(api.register(u.trim().lowercase(),n.trim(),p,referralCode.trim()))}}
-    fun login(u:String,p:String)=viewModelScope.launch{action{auth(api.login(u.trim().lowercase(),p))}}
+    fun register(u:String,n:String,p:String,referralCode:String="")=viewModelScope.launch{action{
+        val resp=api.register(u.trim().lowercase(),n.trim(),p,referralCode.trim())
+        pendingCredentialBackup=PendingCredentialBackup317(resp.user.username,resp.user.display_name,p)
+        auth(resp)
+    }}
+    fun login(u:String,p:String)=viewModelScope.launch{action{pendingCredentialBackup=null;auth(api.login(u.trim().lowercase(),p))}}
     private var conversationGeneration300=0
     fun logout(){
         ++conversationGeneration300; ++wsSerial; viewModelScope.coroutineContext.cancelChildren(); messages=emptyList();activeCalls=emptyList();replyTo=null;insideSearchResults=emptyList()
@@ -201,7 +217,7 @@ class LemmiqViewModel(app:Application):AndroidViewModel(app){
         NotificationControl.setSync(appCtx,false)
         reloadNotificationSettings()
         PushControl.clearAll(appCtx)
-        ws?.close(1000,"logout");store.clear();authenticated=false;active=null;activeGroup=null;chats=emptyList();groups=emptyList();groupMessages=emptyList();statuses=emptyList();trustHistory=emptyList();socialBrief=null;currentUser=null
+        ws?.close(1000,"logout");store.clear();pendingCredentialBackup=null;authenticated=false;active=null;activeGroup=null;chats=emptyList();groups=emptyList();groupMessages=emptyList();statuses=emptyList();trustHistory=emptyList();socialBrief=null;currentUser=null
         localEvents=emptyList();externalMessages=emptyList();agentAnswer=null;qDoAnswer=null;qDailyBrief=null;qCoordination=QCoordinationListDto();qThread=QThreadDto();actionItems310=emptyList();actionPrefs310=null;actionError310="";actionBusy310=false;qHome=null;qWallet=null;qLedger=emptyList();qReferrals=null;qPaymentOrders=emptyList();activeQPaymentOrder=null;qMarketListings=emptyList();qMyListings=emptyList();qMarketOrders=emptyList();qEarningCycles=QEarningCyclesDto();qWeeklyActive=QWeeklyActiveDto();qRebuyOptions=QRebuyOptionsDto();qRebuyOrders=emptyList();qWithdrawalConfig=QWithdrawalConfigDto();qWithdrawals=emptyList();qFeatureCatalog=emptyList();visionHistory=emptyList();activeVision=null;agentBrief=null;remoteInsightBrief=null;businessProfile=BusinessProfileDto();businessDiagnostics309=emptyList();businessDiagnosticsStatus309="";businessLoaded308=false;businessLoading308=false;businessStatus308="";businessCustomers308=emptyList();businessCustomersStatus308="";businessKnowledge=emptyList();businessSuggestion=null;predictHome=null;predictSelected=null;predictCategory="TRENDING";predictBusy=false;predictAnalysis=null;predictAnalysisBusy=false;predictAnalysisMarketId=null;predictLeaderboard=emptyList();predictAnalysisHistory=emptyList()
     }
     fun refreshMe()=viewModelScope.launch{runCatching{api.me()}.onSuccess{currentUser=it}}
@@ -219,7 +235,7 @@ class LemmiqViewModel(app:Application):AndroidViewModel(app){
         // Keep an open conversation header in sync when its contact changes avatar.
         val existing=active
         if(existing!=null)active=updated.firstOrNull{it.id==existing.id}?:existing
-    }.onFailure{error=it.message}}
+    }.onFailure{if(chats.isEmpty())error=friendlyError317(it)}}
     fun search(q:String)=viewModelScope.launch{
         if(q.length<2){users=emptyList();return@launch}
         runCatching{api.search(q)}.onSuccess{users=it.filter{x->x.id!=store.userId}}.onFailure{error=it.message}
@@ -231,7 +247,7 @@ class LemmiqViewModel(app:Application):AndroidViewModel(app){
     }}
     fun open(c:ChatDto)=viewModelScope.launch{
         val gen=++conversationGeneration300;val token=store.token
-        activeGroup=null;groupMessages=emptyList();active=c;messages=emptyList();activeCalls=emptyList();replyTo=null;suggestion=null;businessSuggestion=null;businessLearnCandidates=emptyList();activeBusinessSetting=BusinessChatSettingDto();activeBusinessMemory=BusinessMemoryDto();businessDiagnostics309=emptyList();businessDiagnosticsStatus309="";groupBusy=false;canLoadOlderDirectMessages=false;loadingOlderDirectMessages=false
+        error=null;activeGroup=null;groupMessages=emptyList();active=c;messages=emptyList();activeCalls=emptyList();replyTo=null;suggestion=null;businessSuggestion=null;businessLearnCandidates=emptyList();activeBusinessSetting=BusinessChatSettingDto();activeBusinessMemory=BusinessMemoryDto();businessDiagnostics309=emptyList();businessDiagnosticsStatus309="";groupBusy=false;canLoadOlderDirectMessages=false;loadingOlderDirectMessages=false
         fun valid()=authenticated&&token==store.token&&gen==conversationGeneration300&&active?.id==c.id
         try{
             val page=api.messages(c.id);if(!valid())return@launch
@@ -239,10 +255,10 @@ class LemmiqViewModel(app:Application):AndroidViewModel(app){
             api.read(c.id);if(!valid())return@launch;PushControl.cancelChat(appCtx,c.id)
             val calls=runCatching{api.chatCalls(c.id)}.getOrDefault(emptyList());if(valid())activeCalls=calls
             val bundle=runCatching{api.businessChat(c.id)}.getOrNull();if(valid()&&bundle!=null){activeBusinessSetting=bundle.setting;activeBusinessMemory=bundle.memory}
-        }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){if(valid())error=e.message}
+        }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){if(valid())error=friendlyError317(e)}
         if(valid())refreshChats()
     }
-    fun close(){++conversationGeneration300;active=null;activeGroup=null;canLoadOlderDirectMessages=false;messages=emptyList();groupMessages=emptyList();activeCalls=emptyList();replyTo=null;suggestion=null;businessSuggestion=null;businessLearnCandidates=emptyList();refreshChats();refreshGroups()}
+    fun close(){++conversationGeneration300;error=null;active=null;activeGroup=null;canLoadOlderDirectMessages=false;messages=emptyList();groupMessages=emptyList();activeCalls=emptyList();replyTo=null;suggestion=null;businessSuggestion=null;businessLearnCandidates=emptyList();refreshChats();refreshGroups()}
     fun loadOlderDirectMessages()=viewModelScope.launch{
         val chat=active?:return@launch
         val gen306=conversationGeneration300;val token306=store.token
@@ -1372,7 +1388,7 @@ class LemmiqViewModel(app:Application):AndroidViewModel(app){
         }catch(e:Exception){error=e.message}finally{businessBusy=false}
     }
 
-    private suspend fun action(block:suspend()->Unit){busy=true;error=null;try{block()}catch(e:Exception){error=e.message}finally{busy=false}}
+    private suspend fun action(block:suspend()->Unit){busy=true;error=null;try{block()}catch(e:Exception){error=friendlyError317(e)}finally{busy=false}}
     // V21316: WebSocket tickets, bounded reconnect with exponential backoff.
     private var wsAttempt=0
     private var wsSerial=0

@@ -201,9 +201,58 @@ class VerifiedUser(Base):
     updated_by_admin_id:Mapped[int|None]=mapped_column(Integer,nullable=True)
     updated_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now)
 
+class VerificationRequest317(Base):
+    """V3.1.7 Zero-PII Q Predict & AI Trading Pools access request (no personal data collected)."""
+    __tablename__='v317_predict_verify_requests'
+    id:Mapped[int]=mapped_column(Integer,primary_key=True,autoincrement=True)
+    user_id:Mapped[int]=mapped_column(ForeignKey('users.id'),unique=True,index=True)
+    status:Mapped[str]=mapped_column(String(20),default='PENDING',index=True)
+    confirm_adult:Mapped[bool]=mapped_column(Boolean,default=False,nullable=False)
+    confirm_jurisdiction:Mapped[bool]=mapped_column(Boolean,default=False,nullable=False)
+    confirm_risk:Mapped[bool]=mapped_column(Boolean,default=False,nullable=False)
+    confirm_backup:Mapped[bool]=mapped_column(Boolean,default=False,nullable=False)
+    invite_ref:Mapped[str]=mapped_column(String(120),default='')
+    admin_note:Mapped[str]=mapped_column(String(240),default='')
+    reviewed_by_admin_id:Mapped[int|None]=mapped_column(Integer,nullable=True)
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now)
+    updated_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now)
+    reviewed_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
+
 class VerifyUserIn(BaseModel):
     verified:bool
     note:str=Field(default='',max_length=240)
+
+class VerifyRequestIn(BaseModel):
+    confirm_adult:bool
+    confirm_jurisdiction:bool
+    confirm_risk:bool
+    confirm_backup:bool
+    invite_ref:str=Field(default='',max_length=120)
+
+class ReviewVerifyRequestIn(BaseModel):
+    decision:Literal['APPROVE','REJECT']
+    note:str=Field(default='',max_length=240)
+
+def _verify_req_json(r:VerificationRequest317|None,usr:User|None=None)->dict|None:
+    if not r:return None
+    out={
+        'id':r.id,'user_id':r.user_id,'status':r.status,
+        'confirm_adult':bool(r.confirm_adult),
+        'confirm_jurisdiction':bool(r.confirm_jurisdiction),
+        'confirm_risk':bool(r.confirm_risk),
+        'confirm_backup':bool(r.confirm_backup),
+        'declarations_accepted':bool(r.confirm_adult and r.confirm_jurisdiction and r.confirm_risk and r.confirm_backup),
+        'invite_ref':r.invite_ref or '',
+        'admin_note':r.admin_note or '',
+        'created_at':r.created_at.isoformat() if r.created_at else None,
+        'updated_at':r.updated_at.isoformat() if r.updated_at else None,
+        'reviewed_at':r.reviewed_at.isoformat() if r.reviewed_at else None,
+    }
+    if usr is not None:
+        out['username']=usr.username
+        out['display_name']=usr.display_name
+        out['account_created_at']=usr.created_at.isoformat() if getattr(usr,'created_at',None) else None
+    return out
 
 class QuoteIn(BaseModel):
     q_amount:Decimal=Field(gt=0,le=100000)
@@ -428,9 +477,10 @@ def register_v21310_predict_q(app,current_user,get_db):
         from .predict311 import enrich
         verified_ids=_team_ids(db)
         is_verified=u.id in verified_ids
+        vreq=None if is_verified else db.scalar(select(VerificationRequest317).where(VerificationRequest317.user_id==u.id))
         cards=enrich(db,[{'id':m.id,'category':m.category,'subcategory':_classification(m),'question':m.question,'status':m.status,'close_at':m.close_at.isoformat(),'rule':m.resolution_rule} for m in markets[:100]],False) if is_verified else []
         db.commit()
-        return {'verified_access':is_verified,'mode':'PREDICT_Q','available_q':value(w.available),'locked_q':value(locked),'reference_usdt_per_q':value(price),
+        return {'verified_access':is_verified,'verification_request':_verify_req_json(vreq),'mode':'PREDICT_Q','available_q':value(w.available),'locked_q':value(locked),'reference_usdt_per_q':value(price),
             'buy_usdt_per_q':value(price)*1.05,'sell_usdt_per_q':value(price)*0.95,
             'payments_enabled':os.getenv('LEMMIQ_PREDICT_Q_PAYMENTS_ENABLED','false').lower()=='true' and is_verified,
             'wagering_enabled':os.getenv('LEMMIQ_PREDICT_Q_WAGERING_ENABLED','false').lower()=='true' and is_verified,
@@ -707,6 +757,13 @@ def register_v21310_predict_q(app,current_user,get_db):
         _audit(db,u.id,'VERIFY_USER' if body.verified else 'UNVERIFY_USER',{
             'target_user_id':user_id,'username':target.username,'verified':bool(body.verified),'note':note
         })
+        pending_req=db.scalar(select(VerificationRequest317).where(VerificationRequest317.user_id==user_id))
+        if pending_req and body.verified and pending_req.status=='PENDING':
+            pending_req.status='APPROVED'
+            pending_req.admin_note=note or 'Approved via Q Admin'
+            pending_req.reviewed_by_admin_id=u.id
+            pending_req.reviewed_at=now()
+            pending_req.updated_at=now()
         db.commit()
         return {
             'ok':True,
@@ -717,6 +774,117 @@ def register_v21310_predict_q(app,current_user,get_db):
             'env_pinned':target.id in env_ids,
             'note':note,
         }
+
+    @router.get('/verification-request')
+    def get_my_verification_request(u:User=Depends(current_user),db:Session=Depends(get_db)):
+        is_verified=u.id in _team_ids(db)
+        req=db.scalar(select(VerificationRequest317).where(VerificationRequest317.user_id==u.id))
+        return {'verified':is_verified,'request':_verify_req_json(req)}
+
+    @router.post('/verification-request')
+    def submit_verification_request(body:VerifyRequestIn,u:User=Depends(current_user),db:Session=Depends(get_db)):
+        if u.id in _team_ids(db):
+            req=db.scalar(select(VerificationRequest317).where(VerificationRequest317.user_id==u.id))
+            return {'ok':True,'verified':True,'status':'APPROVED','request':_verify_req_json(req)}
+        if not (body.confirm_adult and body.confirm_jurisdiction and body.confirm_risk and body.confirm_backup):
+            raise HTTPException(422,'Please confirm all 4 eligibility, risk, and credential-backup declarations')
+        ref=body.invite_ref.strip()[:120]
+        if ref and re.search(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}',ref):
+            raise HTTPException(422,'Privacy protection: do not enter an email address — use an invite code or @handle only')
+        digits_only=re.sub(r'\D','',ref)
+        if len(digits_only)>=10:
+            raise HTTPException(422,'Privacy protection: do not enter a phone or ID number — use an invite code or @handle only')
+        req=db.scalar(select(VerificationRequest317).where(VerificationRequest317.user_id==u.id).with_for_update())
+        ts=now()
+        if not req:
+            req=VerificationRequest317(
+                user_id=u.id,status='PENDING',
+                confirm_adult=True,confirm_jurisdiction=True,confirm_risk=True,confirm_backup=True,
+                invite_ref=ref,admin_note='',created_at=ts,updated_at=ts
+            )
+            db.add(req)
+        else:
+            req.status='PENDING'
+            req.confirm_adult=True
+            req.confirm_jurisdiction=True
+            req.confirm_risk=True
+            req.confirm_backup=True
+            req.invite_ref=ref
+            req.admin_note=''
+            req.reviewed_by_admin_id=None
+            req.reviewed_at=None
+            req.updated_at=ts
+        db.commit()
+        db.refresh(req)
+        return {'ok':True,'verified':False,'status':req.status,'request':_verify_req_json(req)}
+
+    @router.get('/admin/verification-requests')
+    def list_verification_requests(status:str='PENDING',u:User=Depends(current_user),db:Session=Depends(get_db)):
+        _admin(db,u)
+        q=select(VerificationRequest317).order_by(VerificationRequest317.updated_at.desc())
+        st_upper=str(status or 'PENDING').strip().upper()
+        if st_upper in ('PENDING','APPROVED','REJECTED'):
+            q=q.where(VerificationRequest317.status==st_upper)
+        rows=db.scalars(q.limit(120)).all()
+        pending_count=int(db.scalar(select(func.count()).select_from(VerificationRequest317).where(VerificationRequest317.status=='PENDING')) or 0)
+        uids=[r.user_id for r in rows]
+        umap={x.id:x for x in db.scalars(select(User).where(User.id.in_(uids))).all()} if uids else {}
+        verified_ids=_team_ids(db)
+        items=[]
+        for r in rows:
+            d=_verify_req_json(r,umap.get(r.user_id))
+            d['currently_verified']=r.user_id in verified_ids
+            items.append(d)
+        return {'pending_count':pending_count,'items':items}
+
+    @router.post('/admin/verification-requests/{user_id}/review')
+    def review_verification_request(user_id:int,body:ReviewVerifyRequestIn,u:User=Depends(current_user),db:Session=Depends(get_db)):
+        _admin(db,u)
+        target=db.get(User,user_id)
+        if not target:raise HTTPException(404,'User not found')
+        req=db.scalar(select(VerificationRequest317).where(VerificationRequest317.user_id==user_id).with_for_update())
+        if not req:raise HTTPException(404,'Verification request not found for this user')
+        note=body.note.strip()[:240]
+        ts=now()
+        if body.decision=='APPROVE':
+            row=db.get(VerifiedUser,user_id)
+            if not row:
+                row=VerifiedUser(user_id=user_id,verified=True,note=note or 'Approved zero-PII verification request',updated_by_admin_id=u.id,updated_at=ts)
+                db.add(row)
+            else:
+                row.verified=True
+                row.note=note or row.note or 'Approved zero-PII verification request'
+                row.updated_by_admin_id=u.id
+                row.updated_at=ts
+            req.status='APPROVED'
+            req.admin_note=note or 'Approved'
+            req.reviewed_by_admin_id=u.id
+            req.reviewed_at=ts
+            req.updated_at=ts
+            _audit(db,u.id,'APPROVE_VERIFY_REQUEST',{'target_user_id':user_id,'username':target.username,'note':note})
+            try:
+                from .action310 import emit
+                emit(db,user_id,f'predict:verify:approved:{user_id}:{int(ts.timestamp())}','PREDICT',
+                     'Q Predict access approved',
+                     'Your zero-PII Q Predict & AI Trading Pools access has been approved. Open Q Predict → Q Wallet to get started.')
+            except Exception:
+                pass
+        else:
+            req.status='REJECTED'
+            req.admin_note=note or 'Not approved at this time'
+            req.reviewed_by_admin_id=u.id
+            req.reviewed_at=ts
+            req.updated_at=ts
+            _audit(db,u.id,'REJECT_VERIFY_REQUEST',{'target_user_id':user_id,'username':target.username,'note':note})
+            try:
+                from .action310 import emit
+                msg=f'Your Q Predict verification request was not approved at this time.{(" Reason: "+note) if note else ""} You may re-apply from Q Predict.'
+                emit(db,user_id,f'predict:verify:rejected:{user_id}:{int(ts.timestamp())}','PREDICT',
+                     'Q Predict verification update',msg)
+            except Exception:
+                pass
+        db.commit()
+        return {'ok':True,'user_id':user_id,'verified':user_id in _team_ids(db),'request':_verify_req_json(req,target)}
 
     @router.post('/sell')
     def sell_locked(u:User=Depends(current_user)):
