@@ -32,7 +32,7 @@ from .action310 import emit, prefs
 from .database import Base, SessionLocal
 from .models import User
 from .v28 import QMarketListing
-from .v29 import PredictMarket, PredictMarketIn, _create_market, _require_admin
+from .v29 import PredictMarket, PredictMarketIn, PredictResolution, _create_market, _require_admin
 from .v2138_predict import DemoPool, DemoPosition, DemoResolution, _settle_due as settle_demo, aware
 from .v21310_predict_q import (
     Pool as QPool,
@@ -282,7 +282,11 @@ def _generate_economy(db: Session, remaining: int) -> list[PredictMarketIn]:
     data = _http_get_json("https://api.frankfurter.dev/v1/latest", {"base": "USD", "symbols": "AUD,EUR"})
     rates = data.get("rates") or {}
     specs: list[PredictMarketIn] = []
+    # ECB only publishes FX reference rates Mon-Fri; roll weekend target dates to Monday.
     close_at = (now() + timedelta(days=1)).replace(hour=14, minute=0, second=0, microsecond=0)
+    while close_at.weekday() >= 5:
+        close_at += timedelta(days=1)
+    target_date = close_at.date().isoformat()
     for cur in ("AUD", "EUR"):
         if len(specs) >= remaining:
             break
@@ -302,9 +306,9 @@ def _generate_economy(db: Session, remaining: int) -> list[PredictMarketIn]:
                 resolve_after=close_at + timedelta(hours=2),
                 resolution_source_name="European Central Bank via Frankfurter",
                 resolution_source_url="https://www.frankfurter.app/",
-                resolution_rule=f"YES if official ECB USD/{cur} rate on/after {close_at.date().isoformat()} is >= {target:.4f}; otherwise NO.",
+                resolution_rule=f"YES if official ECB USD/{cur} rate on/after {target_date} is >= {target:.4f}; otherwise NO.",
                 source_type="AUTO314_ECONOMY",
-                source_config={"unique_tag": tag, "base": "USD", "quote": cur, "target_rate": target},
+                source_config={"unique_tag": tag, "base": "USD", "quote": cur, "target_rate": target, "target_date": target_date},
                 trend_score=76,
                 resolution_confidence=95,
                 auto_resolve=True,
@@ -371,6 +375,7 @@ def _generate_sports(db: Session, remaining: int) -> list[PredictMarketIn]:
                         "sport": sport,
                         "league": league,
                         "event_id": ev_id,
+                        "event_date": start_dt.strftime("%Y%m%d"),
                         "home_team": home_name,
                         "away_team": away_name,
                     },
@@ -517,6 +522,60 @@ GENERATORS = {
 
 # ---------------- Deterministic Fail-Closed Resolvers ----------------
 
+_CRYPTO_SYMBOLS = {"bitcoin": "BTC", "ethereum": "ETH", "solana": "SOL"}
+
+
+def fetch_crypto_spot_usd(coin_id: str, symbol: str = "") -> tuple[float, str]:
+    """Fetch USD spot price from CoinGecko with Binance & Coinbase fail-safe fallbacks."""
+    cid = str(coin_id or "").strip().lower()
+    sym = (str(symbol or "").strip().upper() or _CRYPTO_SYMBOLS.get(cid, "")).upper()
+    last_err: Exception | None = None
+    try:
+        data = _http_get_json("https://api.coingecko.com/api/v3/simple/price", {"ids": cid, "vs_currencies": "usd"})
+        px = float((data.get(cid) or {}).get("usd") or 0)
+        if px > 0:
+            return px, "CoinGecko"
+    except Exception as exc:
+        last_err = exc
+    if sym:
+        try:
+            b = _http_get_json("https://api.binance.com/api/v3/ticker/price", {"symbol": f"{sym}USDT"})
+            px = float(b.get("price") or 0)
+            if px > 0:
+                return px, "Binance"
+        except Exception as exc:
+            last_err = exc
+        try:
+            cb = _http_get_json(f"https://api.coinbase.com/v2/prices/{sym}-USD/spot")
+            px = float(((cb.get("data") or {}).get("amount")) or 0)
+            if px > 0:
+                return px, "Coinbase"
+        except Exception as exc:
+            last_err = exc
+    if last_err:
+        raise last_err
+    return 0.0, ""
+
+
+def _resolve_espn_competition(comp: dict, cfg: dict) -> tuple[str | None, str]:
+    st_type = (comp.get("status") or {}).get("type") or {}
+    if st_type.get("completed") is not True:
+        name = str(st_type.get("name") or "").upper()
+        if any(w in name for w in ("POSTPONED", "CANCELED", "CANCELLED")):
+            return "VOID", f"ESPN status: {name}"
+        return None, "match_not_final"
+    comps = comp.get("competitors") or []
+    home = next((c for c in comps if c.get("homeAway") == "home"), None)
+    away = next((c for c in comps if c.get("homeAway") == "away"), None)
+    if not home or not away:
+        return None, "competitors_missing"
+    if home.get("winner") is True and away.get("winner") is not True:
+        return "YES", f"ESPN final: {cfg.get('home_team')} {home.get('score')} - {away.get('score')} {cfg.get('away_team')}"
+    if away.get("winner") is True and home.get("winner") is not True:
+        return "NO", f"ESPN final: {cfg.get('home_team')} {home.get('score')} - {away.get('score')} {cfg.get('away_team')}"
+    return "VOID", f"ESPN draw/no winner: {home.get('score')} - {away.get('score')}"
+
+
 def evaluate_market_source(db: Session, m: PredictMarket) -> tuple[str | None, str]:
     """Return (YES|NO|VOID, evidence) or (None, reason) if not ready / ambiguous."""
     try:
@@ -525,31 +584,51 @@ def evaluate_market_source(db: Session, m: PredictMarket) -> tuple[str | None, s
         return None, "invalid_source_config"
     st = str(m.source_type or "")
 
-    if st == "AUTO314_CRYPTO":
-        cid = str(cfg.get("coin_id") or "")
-        target = float(cfg.get("target_usd") or 0)
-        data = _http_get_json("https://api.coingecko.com/api/v3/simple/price", {"ids": cid, "vs_currencies": "usd"})
-        px = float((data.get(cid) or {}).get("usd") or 0)
+    if st in ("AUTO314_CRYPTO", "COINGECKO_PRICE"):
+        cid = str(cfg.get("coin_id") or "bitcoin")
+        sym = str(cfg.get("symbol") or _CRYPTO_SYMBOLS.get(cid, cid.upper()))
+        target = float(cfg.get("target_usd") if "target_usd" in cfg else (cfg.get("target") or 0))
+        op = str(cfg.get("operator") or ">=")
+        px, provider = fetch_crypto_spot_usd(cid, sym)
         if px <= 0:
             return None, "missing_crypto_price"
-        out = "YES" if px >= target else "NO"
-        return out, f"CoinGecko {cfg.get('symbol', cid)} spot = ${px:,.2f} vs target ${target:,.2f} at {now().isoformat()}"
+        yes = px >= target if op == ">=" else px > target if op == ">" else px <= target if op == "<=" else px < target
+        out = "YES" if yes else "NO"
+        return out, f"{provider} {sym}/USD spot = ${px:,.2f} vs target {op} ${target:,.2f} at {now().isoformat()}"
 
     if st == "AUTO314_WEATHER":
         day_str = str(cfg.get("date") or "")
         target_c = float(cfg.get("target_c") or 0)
-        data = _http_get_json(
-            "https://api.open-meteo.com/v1/forecast",
-            {
-                "latitude": cfg.get("lat"),
-                "longitude": cfg.get("lon"),
-                "daily": "temperature_2m_max",
-                "timezone": "UTC",
-                "start_date": day_str,
-                "end_date": day_str,
-            },
-        )
-        temps = (data.get("daily") or {}).get("temperature_2m_max") or []
+        temps: list[Any] = []
+        try:
+            data = _http_get_json(
+                "https://api.open-meteo.com/v1/forecast",
+                {
+                    "latitude": cfg.get("lat"),
+                    "longitude": cfg.get("lon"),
+                    "daily": "temperature_2m_max",
+                    "timezone": "UTC",
+                    "start_date": day_str,
+                    "end_date": day_str,
+                    "past_days": 5,
+                },
+            )
+            temps = (data.get("daily") or {}).get("temperature_2m_max") or []
+        except Exception:
+            temps = []
+        if not temps or temps[0] is None:
+            arch = _http_get_json(
+                "https://archive-api.open-meteo.com/v1/archive",
+                {
+                    "latitude": cfg.get("lat"),
+                    "longitude": cfg.get("lon"),
+                    "daily": "temperature_2m_max",
+                    "timezone": "UTC",
+                    "start_date": day_str,
+                    "end_date": day_str,
+                },
+            )
+            temps = (arch.get("daily") or {}).get("temperature_2m_max") or []
         if not temps or temps[0] is None:
             return None, "missing_weather_observation"
         actual = float(temps[0])
@@ -560,37 +639,44 @@ def evaluate_market_source(db: Session, m: PredictMarket) -> tuple[str | None, s
         base = str(cfg.get("base") or "USD")
         quote = str(cfg.get("quote") or "AUD")
         target = float(cfg.get("target_rate") or 0)
+        target_date = str(cfg.get("target_date") or "").strip()
         data = _http_get_json("https://api.frankfurter.dev/v1/latest", {"base": base, "symbols": quote})
+        obs_date = str(data.get("date") or "").strip()
+        if target_date and obs_date and obs_date < target_date:
+            # ECB publishes Mon-Fri ~16:00 CET; wait rather than resolving early on yesterday's rate.
+            return None, "fx_rate_not_published_yet"
         rate = float((data.get("rates") or {}).get(quote) or 0)
         if rate <= 0:
             return None, "missing_fx_rate"
         out = "YES" if rate >= target else "NO"
-        return out, f"ECB/Frankfurter {base}/{quote} = {rate:.4f} (date {data.get('date')}) vs target {target:.4f}"
+        return out, f"ECB/Frankfurter {base}/{quote} = {rate:.4f} (date {obs_date}) vs target {target:.4f}"
 
     if st == "AUTO314_SPORTS":
         sport = str(cfg.get("sport") or "")
         league = str(cfg.get("league") or "")
         ev_id = str(cfg.get("event_id") or "")
-        data = _http_get_json(f"https://site.api.espn.com/apis/site/v2/sports/{sport}/{league}/scoreboard")
+        ev_date = str(cfg.get("event_date") or "").strip()
+        # 1. Query ESPN's direct event summary first (works reliably days after match completion)
+        try:
+            summ = _http_get_json(
+                f"https://site.api.espn.com/apis/site/v2/sports/{sport}/{league}/summary",
+                {"event": ev_id},
+            )
+            header_comps = ((summ.get("header") or {}).get("competitions")) or []
+            if header_comps:
+                return _resolve_espn_competition(header_comps[0], cfg)
+        except Exception:
+            pass
+        # 2. Fallback to scoreboard (dated if event_date was recorded)
+        sb_params = {"dates": ev_date} if ev_date else None
+        data = _http_get_json(f"https://site.api.espn.com/apis/site/v2/sports/{sport}/{league}/scoreboard", sb_params)
         ev = next((e for e in (data.get("events") or []) if str(e.get("id")) == ev_id), None)
         if not ev:
             return None, "event_not_in_scoreboard"
-        st_type = (ev.get("status") or {}).get("type") or {}
-        if st_type.get("completed") is not True:
-            name = str(st_type.get("name") or "").upper()
-            if any(w in name for w in ("POSTPONED", "CANCELED", "CANCELLED")):
-                return "VOID", f"ESPN status: {name}"
-            return None, "match_not_final"
-        comps = (ev.get("competitions") or [{}])[0].get("competitors") or []
-        home = next((c for c in comps if c.get("homeAway") == "home"), None)
-        away = next((c for c in comps if c.get("homeAway") == "away"), None)
-        if not home or not away:
-            return None, "competitors_missing"
-        if home.get("winner") is True and away.get("winner") is not True:
-            return "YES", f"ESPN final: {cfg.get('home_team')} {home.get('score')} - {away.get('score')} {cfg.get('away_team')}"
-        if away.get("winner") is True and home.get("winner") is not True:
-            return "NO", f"ESPN final: {cfg.get('home_team')} {home.get('score')} - {away.get('score')} {cfg.get('away_team')}"
-        return "VOID", f"ESPN draw/no winner: {home.get('score')} - {away.get('score')}"
+        comp = (ev.get("competitions") or [{}])[0]
+        if "status" not in comp and "status" in ev:
+            comp = {**comp, "status": ev["status"]}
+        return _resolve_espn_competition(comp, cfg)
 
     if st == "AUTO314_TECH_AI":
         repo = str(cfg.get("repo") or "")
@@ -614,17 +700,25 @@ def evaluate_market_source(db: Session, m: PredictMarket) -> tuple[str | None, s
         out = "YES" if cur_id == track_id else "NO"
         return out, f"Apple Music US #1 = '{cur_top.get('name')}' (ID {cur_id}) vs target ID {track_id}"
 
-    if st == "AUTO314_LEMMIQ":
+    if st in ("AUTO314_LEMMIQ", "LEMMIQ_METRIC"):
         metric = str(cfg.get("metric") or "")
         target = int(cfg.get("target") or 0)
+        op = str(cfg.get("operator") or ">=")
         if metric == "registered_users":
             actual = int(db.scalar(select(func.count()).select_from(User)) or 0)
         elif metric == "q_market_listings":
             actual = int(db.scalar(select(func.count()).select_from(QMarketListing)) or 0)
+        elif metric in ("q_market_orders", "q_market_completed"):
+            from .v28 import QMarketOrder
+            q = select(func.count()).select_from(QMarketOrder)
+            if metric == "q_market_completed":
+                q = q.where(QMarketOrder.status == "COMPLETED")
+            actual = int(db.scalar(q) or 0)
         else:
             return None, "unknown_lemmiq_metric"
-        out = "YES" if actual >= target else "NO"
-        return out, f"LEMMIQ {metric} = {actual:,} vs target {target:,} at {now().isoformat()}"
+        yes = actual >= target if op == ">=" else actual > target if op == ">" else actual <= target if op == "<=" else actual < target
+        out = "YES" if yes else "NO"
+        return out, f"LEMMIQ {metric} = {actual:,} vs target {op} {target:,} at {now().isoformat()}"
 
     return None, "unsupported_source_type"
 
@@ -649,37 +743,129 @@ def _notify_participants(db: Session, market_id: int, outcome: str, evidence: st
             emit(db, p.user_id, f"predict:{key_unit}:{market_id}:settled", "PREDICT", "Market auto-settled", detail)
 
 
-def settle_dual_wallet_market(db: Session, m: PredictMarket, outcome: str, evidence: str, actor_id: int) -> bool:
-    """Atomically settle Demo USDT + Q Predict Q pools for an AUTO314 market."""
+def _resolve_actor_id(db: Session, actor_id: int | None = None) -> int:
+    resolved = actor_id or int(os.getenv("LEMMIQ_CRICKET_SERVICE_USER_ID", "0") or 0)
+    if resolved <= 0 or db.get(User, resolved) is None:
+        first_user = db.scalar(select(User.id).order_by(User.id).limit(1))
+        resolved = int(first_user or 0)
+    return resolved
+
+
+def settle_dual_wallet_market(
+    db: Session,
+    m: PredictMarket,
+    outcome: str,
+    evidence: str,
+    actor_id: int,
+    *,
+    allow_already_resolved: bool = False,
+) -> bool:
+    """Atomically settle Demo USDT (v2138) + Q Predict Q (v21310) pools for any market."""
     if outcome not in ("YES", "NO", "VOID"):
         return False
     locked_m = db.scalar(select(PredictMarket).where(PredictMarket.id == m.id).with_for_update())
-    if not locked_m or locked_m.status in ("RESOLVED", "VOID", "SUSPENDED"):
+    if not locked_m or locked_m.status == "SUSPENDED":
         return False
-    if db.get(DemoResolution, locked_m.id):
+    if not allow_already_resolved and locked_m.status in ("RESOLVED", "VOID"):
         return False
+
     qpool = db.scalar(select(QPool).where(QPool.market_id == locked_m.id).with_for_update())
-    if db.get(QResolution, locked_m.id) or (qpool and qpool.settled_at):
-        _record_issue(db, locked_m.id, locked_m.category, "Separate Q result already exists; manual reconciliation required")
-        return False
+    dpool = db.scalar(select(DemoPool).where(DemoPool.market_id == locked_m.id).with_for_update())
+    has_demo_res = db.get(DemoResolution, locked_m.id) is not None
+    has_q_res = db.get(QResolution, locked_m.id) is not None
+
+    if not allow_already_resolved:
+        if has_demo_res:
+            return False
+        if has_q_res or (qpool and qpool.settled_at):
+            _record_issue(db, locked_m.id, locked_m.category, "Separate Q result already exists; manual reconciliation required")
+            return False
 
     ev_clean = str(evidence)[:500]
-    db.add(DemoResolution(market_id=locked_m.id, outcome=outcome, evidence=ev_clean, resolved_by=actor_id))
-    db.flush()
-    settle_demo(db)
+    did_work = False
 
-    if qpool is not None:
-        qr = QResolution(market_id=locked_m.id, outcome=outcome, evidence=ev_clean, admin_id=actor_id)
-        db.add(qr)
+    if not has_demo_res:
+        db.add(DemoResolution(market_id=locked_m.id, outcome=outcome, evidence=ev_clean, resolved_by=actor_id))
         db.flush()
-        settle_q(db, locked_m, qpool, qr)
+        did_work = True
+    if dpool is not None and dpool.settled_at is None:
+        settle_demo(db)
+        did_work = True
+    elif not allow_already_resolved:
+        settle_demo(db)
 
-    locked_m.status = "RESOLVED" if outcome != "VOID" else "VOID"
-    locked_m.result = outcome
-    locked_m.resolved_at = now()
-    locked_m.updated_at = now()
-    _notify_participants(db, locked_m.id, outcome, ev_clean)
-    return True
+    if qpool is not None and qpool.settled_at is None:
+        qr = db.get(QResolution, locked_m.id)
+        if qr is None:
+            qr = QResolution(market_id=locked_m.id, outcome=outcome, evidence=ev_clean, admin_id=actor_id)
+            db.add(qr)
+            db.flush()
+        settle_q(db, locked_m, qpool, qr)
+        did_work = True
+
+    if not allow_already_resolved or did_work:
+        locked_m.status = "RESOLVED" if outcome != "VOID" else "VOID"
+        locked_m.result = outcome
+        if locked_m.resolved_at is None:
+            locked_m.resolved_at = now()
+        locked_m.updated_at = now()
+        _notify_participants(db, locked_m.id, outcome, ev_clean)
+        return True
+    return False
+
+
+def _recover_true_outcome_from_v29(db: Session, m: PredictMarket) -> tuple[str | None, str]:
+    """Recover the true outcome from v29 PredictResolution evidence_json when v29 falsely VOIDed due to 0 legacy stakes."""
+    res = db.scalar(select(PredictResolution).where(PredictResolution.market_id == m.id))
+    if res and res.evidence_json:
+        try:
+            ev = json.loads(res.evidence_json)
+            if isinstance(ev, dict) and "value" in ev and "target" in ev:
+                val = float(ev["value"])
+                target = float(ev["target"])
+                op = str(ev.get("operator") or ">=")
+                yes = val >= target if op == ">=" else val > target if op == ">" else val <= target if op == "<=" else val < target
+                outcome = "YES" if yes else "NO"
+                detail = f"Reconciled from recorded source snapshot ({res.source_value or val}) vs target {op} {target}"
+                return outcome, detail
+        except Exception:
+            pass
+    if m.result in ("YES", "NO", "VOID"):
+        note = (res.note if res and res.note else m.result) or m.result
+        return m.result, f"Reconciled from recorded market outcome {m.result} ({note})"
+    return None, "missing_outcome"
+
+
+def reconcile_orphaned_pools(db: Session, actor_id: int | None = None) -> int:
+    """Settle any v21310 QPool or v2138 DemoPool still open on markets already marked RESOLVED/VOID by legacy v29."""
+    open_q_ids = set(db.scalars(select(QPool.market_id).where(QPool.settled_at.is_(None))).all())
+    open_d_ids = set(db.scalars(select(DemoPool.market_id).where(DemoPool.settled_at.is_(None))).all())
+    candidate_ids = sorted(open_q_ids | open_d_ids)
+    if not candidate_ids:
+        return 0
+    resolved_actor = _resolve_actor_id(db, actor_id)
+    if resolved_actor <= 0:
+        return 0
+    markets = db.scalars(
+        select(PredictMarket).where(
+            PredictMarket.id.in_(candidate_ids),
+            PredictMarket.status.in_(("RESOLVED", "VOID")),
+            PredictMarket.template_code != "CRICKET_V312_INTL_WIN",
+        )
+    ).all()
+    fixed = 0
+    for m in markets:
+        outcome, evidence = _recover_true_outcome_from_v29(db, m)
+        if outcome is None:
+            continue
+        try:
+            with db.begin_nested():
+                ok = settle_dual_wallet_market(db, m, outcome, evidence, resolved_actor, allow_already_resolved=True)
+            if ok:
+                fixed += 1
+        except Exception:
+            LOG.exception("Failed reconciling orphaned pool for market #%s", m.id)
+    return fixed
 
 
 def run_auto_publish(db: Session, categories: list[str] | None = None) -> dict[str, Any]:
@@ -722,15 +908,32 @@ def run_auto_publish(db: Session, categories: list[str] | None = None) -> dict[s
     return {"published": sum(created_by_cat.values()), "by_category": created_by_cat, "errors": errors}
 
 
+_AUTO_SETTLE_SOURCES = (
+    "AUTO314_CRYPTO",
+    "AUTO314_WEATHER",
+    "AUTO314_ECONOMY",
+    "AUTO314_SPORTS",
+    "AUTO314_TECH_AI",
+    "AUTO314_ENTERTAINMENT",
+    "AUTO314_LEMMIQ",
+    "COINGECKO_PRICE",
+    "LEMMIQ_METRIC",
+)
+
+
 def run_auto_settle(db: Session, actor_id: int | None = None, categories: list[str] | None = None) -> dict[str, Any]:
     configs = _ensure_configs(db)
     targets = {c for c in (categories or list(VALID_CATS)) if c in VALID_CATS}
     current = now()
+    resolved_actor = _resolve_actor_id(db, actor_id)
 
-    # Close expired LIVE AUTO314 markets cleanly first
+    # 1. Reconcile any orphaned Demo/Q pools left unsettled on already-RESOLVED/VOID legacy markets
+    reconciled = reconcile_orphaned_pools(db, actor_id=resolved_actor)
+
+    # 2. Close expired LIVE auto-resolvable markets cleanly first
     expired = db.scalars(
         select(PredictMarket).where(
-            PredictMarket.template_code.like(f"{TEMPLATE_PREFIX}%"),
+            PredictMarket.source_type.in_(_AUTO_SETTLE_SOURCES),
             PredictMarket.status == "LIVE",
             PredictMarket.close_at <= current,
         )
@@ -741,22 +944,17 @@ def run_auto_settle(db: Session, actor_id: int | None = None, categories: list[s
     if expired:
         db.flush()
 
-    # Resolve due AUTO314 markets whose resolve_after has passed
+    # 3. Resolve due auto-resolvable markets (V3.1.4 + legacy CoinGecko/LEMMIQ) whose resolve_after has passed
     due = db.scalars(
         select(PredictMarket)
         .where(
-            PredictMarket.template_code.like(f"{TEMPLATE_PREFIX}%"),
+            PredictMarket.source_type.in_(_AUTO_SETTLE_SOURCES),
             PredictMarket.status.in_(("CLOSED", "RESOLVING")),
             PredictMarket.resolve_after <= current,
         )
         .order_by(PredictMarket.resolve_after)
-        .limit(40)
+        .limit(50)
     ).all()
-
-    resolved_actor = actor_id or int(os.getenv("LEMMIQ_CRICKET_SERVICE_USER_ID", "0") or 0)
-    if resolved_actor <= 0 or db.get(User, resolved_actor) is None:
-        first_user = db.scalar(select(User.id).order_by(User.id).limit(1))
-        resolved_actor = int(first_user or 0)
 
     settled = 0
     issues = 0
@@ -773,7 +971,7 @@ def run_auto_settle(db: Session, actor_id: int | None = None, categories: list[s
         try:
             outcome, evidence = evaluate_market_source(db, m)
             if outcome is None:
-                if evidence not in ("match_not_final",):
+                if evidence not in ("match_not_final", "fx_rate_not_published_yet"):
                     _record_issue(db, m.id, m.category, f"Unresolved source: {evidence}")
                     issues += 1
                 continue
@@ -790,7 +988,7 @@ def run_auto_settle(db: Session, actor_id: int | None = None, categories: list[s
             cfg.updated_at = now()
             issues += 1
 
-    return {"closed": len(expired), "settled": settled, "issues": issues}
+    return {"closed": len(expired), "settled": settled, "reconciled": reconciled, "issues": issues}
 
 
 def _tick_once() -> dict[str, Any]:
@@ -921,6 +1119,19 @@ def register_predict_auto314(app, current_user, get_db):
 
     @app.on_event("startup")
     async def start_predict_auto314():
+        # Always reconcile any orphaned Demo/Q pools left unsettled on startup
+        try:
+            with SessionLocal() as db:
+                got = True
+                if db.bind.dialect.name == "postgresql":
+                    got = bool(db.scalar(text("SELECT pg_try_advisory_xact_lock(:id)").bindparams(id=ADVISORY_LOCK)))
+                if got:
+                    fixed = reconcile_orphaned_pools(db)
+                    db.commit()
+                    if fixed:
+                        LOG.info("Reconciled %d orphaned Q Predict pool(s) on startup", fixed)
+        except Exception:
+            LOG.exception("Startup orphan Q Predict pool reconciliation failed")
         if auto_loop_enabled() and (holder["task"] is None or holder["task"].done()):
             holder["task"] = asyncio.create_task(_bg_loop())
 

@@ -651,6 +651,14 @@ def _settle_market(db: Session, m: PredictMarket, outcome: str, source_value: st
 
 
 def _coingecko_price(coin_id: str, currency: str = "usd") -> float:
+    if currency.lower() == "usd":
+        try:
+            from .predict_auto314 import fetch_crypto_spot_usd
+            px, _ = fetch_crypto_spot_usd(coin_id)
+            if px > 0:
+                return px
+        except Exception:
+            pass
     r = requests.get(
         "https://api.coingecko.com/api/v3/simple/price",
         params={"ids": coin_id, "vs_currencies": currency}, timeout=12,
@@ -765,22 +773,27 @@ def _auto_candidates(db: Session) -> list[PredictMarket]:
     return created
 
 
-def _settle_due(db: Session) -> dict[str, int]:
-    cfg = _config(db); now = utcnow(); closed = resolved = failed = 0
+def _settle_due(db: Session, *, allow_external: bool = True) -> dict[str, int]:
+    cfg = _config(db); now = utcnow(); closed = resolved = failed = reconciled = 0
     for m in db.scalars(select(PredictMarket).where(PredictMarket.status.in_(["LIVE", "SUSPENDED"]), PredictMarket.close_at <= now)).all():
         m.status = "CLOSED"; m.updated_at = now; closed += 1
+    if closed:
+        db.flush()
     if cfg.auto_settlement:
-        rows = db.scalars(select(PredictMarket).where(PredictMarket.status.in_(["CLOSED", "RESOLVING"]), PredictMarket.resolve_after <= now, PredictMarket.auto_resolve == True)).all()
-        for m in rows:
-            try:
-                m.status = "RESOLVING"; db.flush()
-                outcome, value, evidence = _resolve_from_source(db, m)
-                _settle_market(db, m, outcome, value, "Automatically resolved from the configured source.", None, evidence)
-                resolved += 1
-            except Exception as e:
-                m.status = "CLOSED"; m.updated_at = now; failed += 1
-                log.warning("Q Predict auto resolution failed for %s: %s", m.id, e)
-    return {"closed": closed, "resolved": resolved, "failed": failed}
+        try:
+            from .predict_auto314 import reconcile_orphaned_pools, run_auto_settle
+            if allow_external:
+                res = run_auto_settle(db)
+                closed += int(res.get("closed", 0))
+                resolved += int(res.get("settled", 0))
+                reconciled += int(res.get("reconciled", 0))
+                failed += int(res.get("issues", 0))
+            else:
+                reconciled += int(reconcile_orphaned_pools(db))
+        except Exception as e:
+            failed += 1
+            log.warning("Q Predict unified dual-wallet auto settlement failed: %s", e)
+    return {"closed": closed, "resolved": resolved, "reconciled": reconciled, "failed": failed}
 
 
 def _range_start(period: str) -> datetime:
@@ -842,25 +855,41 @@ def _retire_legacy_pc_markets(db: Session) -> dict[str, int]:
 _scheduler_task: asyncio.Task | None = None
 
 
+_SCHEDULER_ADVISORY_LOCK = 290202612
+
+
+def _scheduler_iteration(last_agent: datetime | None) -> datetime | None:
+    with SessionLocal() as db:
+        if db.bind.dialect.name == "postgresql":
+            from sqlalchemy import text as _sqlt
+            got = db.scalar(_sqlt("SELECT pg_try_advisory_xact_lock(:id)").bindparams(id=_SCHEDULER_ADVISORY_LOCK))
+            if not got:
+                return last_agent
+        _settle_due(db, allow_external=True)
+        cfg = _config(db)
+        now = utcnow()
+        if cfg.discovery_enabled and cfg.auto_drafting and (last_agent is None or now - last_agent >= timedelta(hours=6)):
+            _auto_candidates(db)
+            last_agent = now
+            if os.getenv('LEMMIQ_CRICKET_AUTO_DRAFT', 'false').lower() == 'true':
+                try:
+                    from .v2137_cricket import draft_fixture_markets
+                    draft_fixture_markets(db)
+                except Exception:
+                    log.exception('Cricket draft sync failed (other Q markets unaffected)')
+        _supply_demand_snapshot(db, persist=True)
+        db.commit()
+    return last_agent
+
+
 async def _scheduler():
-    # Lightweight single-process beta scheduler. It never auto-publishes unless Master Admin enables that switch.
+    # Lightweight background scheduler (runs in worker thread so HTTP handlers never block).
     last_agent: datetime | None = None
     while True:
         try:
-            with SessionLocal() as db:
-                _settle_due(db)
-                cfg = _config(db)
-                now = utcnow()
-                if cfg.discovery_enabled and cfg.auto_drafting and (last_agent is None or now-last_agent >= timedelta(hours=6)):
-                    _auto_candidates(db); last_agent=now
-                    if os.getenv('LEMMIQ_CRICKET_AUTO_DRAFT', 'false').lower()=='true':
-                        try:
-                            from .v2137_cricket import draft_fixture_markets
-                            draft_fixture_markets(db)
-                        except Exception:
-                            log.exception('Cricket draft sync failed (other Q markets unaffected)')
-                _supply_demand_snapshot(db, persist=True)
-                db.commit()
+            last_agent = await asyncio.to_thread(_scheduler_iteration, last_agent)
+        except asyncio.CancelledError:
+            raise
         except Exception:
             log.exception("Q Predict scheduler iteration failed")
         await asyncio.sleep(300)
@@ -885,7 +914,7 @@ def register_v29(app, current_user, get_db):
 
     @router.get("/predict/home")
     def home(category: str = "", u: User = Depends(current_user), db: Session = Depends(get_db)):
-        _settle_due(db)
+        _settle_due(db, allow_external=False)
         _ensure_user_wallet(db, u.id)
         qw = _raw_user_wallet(db, u.id); cfg = _config(db)
         stmt = select(PredictMarket).where(
@@ -1042,6 +1071,9 @@ def register_v29(app, current_user, get_db):
         _require_admin(db,u,"FULL");m=db.get(PredictMarket,market_id)
         if not m:raise HTTPException(404,"Market not found")
         if m.template_code=="CRICKET_V312_INTL_WIN":raise HTTPException(409,"Shared cricket markets require coordinated two-wallet settlement")
+        from .predict_auto314 import settle_dual_wallet_market
+        ev=f"{body.source_value} {body.note}".strip() or f"Manual admin resolution: {body.outcome}"
+        settle_dual_wallet_market(db,m,body.outcome.upper(),ev,u.id,allow_already_resolved=True)
         _settle_market(db,m,body.outcome,body.source_value,body.note,u.id,{"manual":True});db.commit();return _market_json(db,m,None)
 
     @router.post("/predict/admin/markets/{market_id}/void")
@@ -1049,6 +1081,8 @@ def register_v29(app, current_user, get_db):
         _require_admin(db,u,"FULL");m=db.get(PredictMarket,market_id)
         if not m:raise HTTPException(404,"Market not found")
         if m.template_code=="CRICKET_V312_INTL_WIN":raise HTTPException(409,"Shared cricket markets require coordinated two-wallet settlement")
+        from .predict_auto314 import settle_dual_wallet_market
+        settle_dual_wallet_market(db,m,"VOID","Voided by Q Predict Admin",u.id,allow_already_resolved=True)
         _settle_market(db,m,"VOID","","Voided by Q Predict Admin",u.id,{"manual":True});db.commit();return _market_json(db,m,None)
 
     @router.post("/predict/admin/agent/run")

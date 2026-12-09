@@ -203,3 +203,142 @@ def test_predict_auto314_all_7_categories_publish_settle_and_fail_closed(monkeyp
         assert len(sports_issues) == 1
         close_res = client.post(f"/v314/predict/auto/admin/issues/{sports_issues[0]['id']}/close", headers=h_admin)
         assert close_res.status_code == 200
+
+
+def test_legacy_v29_dual_wallet_orphan_reconcile_and_fallbacks(monkeypatch):
+    import json
+    from app import v29
+    from app.v29 import PredictMarketIn, PredictResolution, _create_market
+
+    with TestClient(main_mod.app) as client:
+        r_admin = client.post("/register", json={"username": "rec_admin", "display_name": "Rec Admin", "password": "password123"})
+        r_user = client.post("/register", json={"username": "rec_user", "display_name": "Rec User", "password": "password123"})
+        assert r_admin.status_code == 200 and r_user.status_code == 200
+        admin_id = r_admin.json()["user"]["id"]
+        user_id = r_user.json()["user"]["id"]
+        h_user = {"Authorization": "Bearer " + r_user.json()["token"]}
+
+        monkeypatch.setenv("LEMMIQ_PREDICT_Q_WAGERING_ENABLED", "true")
+        monkeypatch.setenv("LEMMIQ_PREDICT_Q_TEAM_IDS", f"{admin_id},{user_id}")
+
+        past = datetime.now(timezone.utc) - timedelta(hours=2)
+        future = datetime.now(timezone.utc) + timedelta(hours=2)
+
+        with SessionLocal() as db:
+            db.merge(QAdminRole(user_id=admin_id, role="MASTER_ADMIN", active=True))
+            db.merge(QWallet(user_id=user_id, available=500 * MICRO))
+            # 1. Reproduce exact stuck ETH market: LIVE first so user stakes 100 Q, then simulate old v29 VOID bug
+            eth_m = _create_market(
+                db,
+                PredictMarketIn(
+                    question="Will ETH be at or above US$1,400 at 09 Dec 2026 01:00 UTC?",
+                    category="CRYPTO",
+                    template_code="CRYPTO_PRICE_ABOVE_24H",
+                    close_at=future,
+                    resolve_after=future,
+                    resolution_source_name="CoinGecko",
+                    resolution_rule="YES if ETH >= 1400",
+                    source_type="COINGECKO_PRICE",
+                    source_config={"coin_id": "ethereum", "currency": "usd", "operator": ">=", "target": 1400},
+                    auto_resolve=True,
+                ),
+                generated_by="Q_PREDICT_AGENT",
+                status="LIVE",
+            )
+            # 2. Live legacy BTC market due for settlement (will resolve via Binance fallback when CoinGecko 429s)
+            btc_m = _create_market(
+                db,
+                PredictMarketIn(
+                    question="Will BTC be at or above US$47,000 at 09 Dec 2026 01:00 UTC?",
+                    category="CRYPTO",
+                    template_code="CRYPTO_PRICE_ABOVE_24H",
+                    close_at=future,
+                    resolve_after=future,
+                    resolution_source_name="CoinGecko",
+                    resolution_rule="YES if BTC >= 47000",
+                    source_type="COINGECKO_PRICE",
+                    source_config={"coin_id": "bitcoin", "currency": "usd", "operator": ">=", "target": 47000},
+                    auto_resolve=True,
+                ),
+                generated_by="Q_PREDICT_AGENT",
+                status="LIVE",
+            )
+            db.commit()
+            eth_id, btc_id = eth_m.id, btc_m.id
+
+        # Stake 100 Q on BOTH markets
+        assert client.post("/v21310/predict/stake", headers=h_user, json={"market_id": eth_id, "outcome": "YES", "amount_q": "100", "request_key": "rec_eth_q_0001"}).status_code == 200
+        assert client.post("/v21310/predict/stake", headers=h_user, json={"market_id": btc_id, "outcome": "YES", "amount_q": "100", "request_key": "rec_btc_q_0001"}).status_code == 200
+
+        with SessionLocal() as db:
+            # Simulate old v29 prematurely marking ETH VOID with snapshot evidence while QPool stayed open
+            em = db.get(PredictMarket, eth_id)
+            em.status = "VOID"
+            em.result = "VOID"
+            em.close_at = past
+            em.resolve_after = past
+            db.add(PredictResolution(
+                market_id=eth_id,
+                outcome="VOID",
+                source_value="ethereum USD 3120.5000",
+                evidence_json=json.dumps({"value": 3120.5, "target": 1400, "operator": ">="}),
+                note="Automatically resolved from the configured source.",
+            ))
+            # Advance BTC market past close_at & resolve_after
+            bm = db.get(PredictMarket, btc_id)
+            bm.close_at = past
+            bm.resolve_after = past
+            db.commit()
+
+        # Run v29._settle_due with CoinGecko failing (429) -> Binance fallback succeeds!
+        def _mock_fallback(url: str, params=None, timeout: int = 10):
+            if "api.coingecko.com" in url:
+                raise RuntimeError("429 Rate Limit")
+            if "api.binance.com" in url:
+                return {"symbol": "BTCUSDT", "price": "91500.00"}
+            if "site.api.espn.com" in url and "/summary" in url:
+                return {
+                    "header": {
+                        "competitions": [{
+                            "status": {"type": {"completed": True, "name": "STATUS_FINAL"}},
+                            "competitors": [
+                                {"homeAway": "home", "winner": True, "score": "112"},
+                                {"homeAway": "away", "winner": False, "score": "104"},
+                            ],
+                        }]
+                    }
+                }
+            if "archive-api.open-meteo.com" in url:
+                return {"daily": {"temperature_2m_max": [27.4]}}
+            if "api.open-meteo.com" in url:
+                return {"daily": {"temperature_2m_max": []}}
+            if "api.frankfurter.dev" in url:
+                return {"date": "2026-12-08", "rates": {"AUD": 1.5600}}
+            raise AssertionError(f"Unexpected URL: {url}")
+
+        with SessionLocal() as db:
+            with patch.object(pa, "_http_get_json", side_effect=_mock_fallback):
+                res = v29._settle_due(db, allow_external=True)
+                db.commit()
+                assert res["reconciled"] >= 1
+                assert res["resolved"] >= 1
+
+                # Verify BOTH ETH (reconciled) and BTC (resolved via Binance fallback) settled QPool cleanly
+                em2 = db.get(PredictMarket, eth_id)
+                bm2 = db.get(PredictMarket, btc_id)
+                assert em2.status == "RESOLVED" and em2.result == "YES"
+                assert bm2.status == "RESOLVED" and bm2.result == "YES"
+                assert db.get(QPool, eth_id).settled_at is not None
+                assert db.get(QPool, btc_id).settled_at is not None
+                # User staked 200 Q (500 -> 300) and both 1-sided YES wins returned full 200 Q -> 500 Q
+                assert db.get(QWallet, user_id).available == 500 * MICRO
+
+                # Verify ESPN summary, Weather archive fallback, and Economy fresh-date guard
+                sp_m = PredictMarket(source_type="AUTO314_SPORTS", source_config_json=json.dumps({"sport": "basketball", "league": "nba", "event_id": "999", "home_team": "Celtics", "away_team": "Lakers"}))
+                assert pa.evaluate_market_source(db, sp_m)[0] == "YES"
+
+                wx_m = PredictMarket(source_type="AUTO314_WEATHER", source_config_json=json.dumps({"city": "Sydney", "lat": -33.86, "lon": 151.2, "date": "2026-12-08", "target_c": 26.0}))
+                assert pa.evaluate_market_source(db, wx_m)[0] == "YES"
+
+                ec_m = PredictMarket(source_type="AUTO314_ECONOMY", source_config_json=json.dumps({"base": "USD", "quote": "AUD", "target_rate": 1.55, "target_date": "2026-12-09"}))
+                assert pa.evaluate_market_source(db, ec_m) == (None, "fx_rate_not_published_yet")
