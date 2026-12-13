@@ -7,10 +7,10 @@
 /* V21360_CREATOR_UX */
 /* V21356_STUDIO_DELETE */
 /* V21354_CREATOR_AUTOPUBLISH */
-const CACHE = "lemmiq-v318-r2";
+const CACHE = "lemmiq-v318-r3";
 const SHELL = [
   "/web/v318_networker.css?v=3.1.8-r1",
-  "/web/v318_networker.js?v=3.1.8-r2",
+  "/web/v318_networker.js?v=3.1.8-r3",
   "/web/v317_features.css?v=3.1.7-r1",
   "/web/v317_features.js?v=3.1.7-r1",
   "/web/v316_auth_premium.css?v=3.1.6-r1",

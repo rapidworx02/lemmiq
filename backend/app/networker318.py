@@ -339,6 +339,7 @@ class WithdrawalTransitionIn(BaseModel):
     status: Literal["UNDER_REVIEW", "APPROVED", "PROCESSING", "COMPLETED", "FAILED_HOLD", "REJECTED", "CANCELLED"]
     reason: str = Field(min_length=3, max_length=260)
     external_tx_ref: str = Field(default="", max_length=160)
+    manual_without_txid: bool = False
 
 
 class RankUpsertIn(BaseModel):
@@ -1841,7 +1842,11 @@ def register_networker318(app, current_user, get_db):
 
         if nxt == "COMPLETED":
             tx_ref = body.external_tx_ref.strip()
-            if len(tx_ref) < 6:
+            if body.manual_without_txid:
+                if len(body.reason.strip()) < 8:
+                    raise HTTPException(422, "Provide an audit reason (at least 8 characters) for manual approval without TXID")
+                tx_ref = tx_ref or "MANUAL_NO_TXID"
+            elif len(tx_ref) < 6:
                 raise HTTPException(422, "External payment transaction reference is required before marking Completed")
             if not req.reserve_held:
                 raise HTTPException(409, "Withdrawal reserve already consumed or released")

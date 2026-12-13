@@ -54,6 +54,9 @@ class CompleteIn(BaseModel):
 class RejectIn(BaseModel):
     reason:str=Field(min_length=8,max_length=240)
 
+class ManualCompleteIn(BaseModel):
+    reason:str=Field(min_length=8,max_length=240)
+
 NOTICE=("Verification Required\n\nQ Predict Q wallets are fully separate from Q Economy.\n\n"
  "Buying Q, staking, selling Q and withdrawing USDT are available only to approved, verified users, "
  "subject to applicable authorization.\n\nYour account is not currently enabled for these services. "
@@ -146,6 +149,30 @@ def register_v21311_redeem(app,current_user,get_db):
         row.status='PAID';row.tx_hash=h;row.reviewer_id=u.id;row.updated_at=now()
         _entry(db,f'REDEMPTION_ESCROW:{row.id}','Q_PREDICT_REDEMPTION',row.q_micros,'SELL_Q_COMPLETE',row.code)
         _audit(db,u.id,'COMPLETE_SELL',{'request_id':row.id,'tx_hash':h,'payout_usdt':value(row.payout_usdt_micros),**proof})
+        db.commit();return _json(row)
+
+    @router.post('/admin/requests/{request_id}/manual-complete')
+    def manual_complete(request_id:int,body:ManualCompleteIn,u:User=Depends(current_user),db:Session=Depends(get_db)):
+        _admin(db,u)
+        row=db.scalar(select(SellOrder).where(SellOrder.id==request_id).with_for_update())
+        if not row or row.status!='PENDING':raise HTTPException(409,'Only pending withdrawals can be manually approved')
+        reason=body.reason.strip()
+        row.status='PAID'
+        row.reviewer_id=u.id
+        row.notes=('MANUAL PAID (NO TXID) - '+reason)[:280]
+        row.updated_at=now()
+        _entry(db,f'REDEMPTION_ESCROW:{row.id}','Q_PREDICT_REDEMPTION',row.q_micros,'SELL_Q_MANUAL_COMPLETE',row.code)
+        _audit(db,u.id,'MANUAL_COMPLETE_SELL',{
+            'request_id':row.id,'code':row.code,'user_id':row.user_id,
+            'payout_usdt':value(row.payout_usdt_micros),'chain_verified':False,'reason':reason
+        })
+        try:
+            from .action310 import emit
+            emit(db,row.user_id,f'predict:sell:paid:{row.id}','PREDICT',
+                 f'Withdrawal paid · {row.code}',
+                 f'Your Q Predict withdrawal of {value(row.q_micros):,.2f} Q (${value(row.payout_usdt_micros):,.2f} USDT) has been approved and settled by Master Admin.')
+        except Exception:
+            pass
         db.commit();return _json(row)
 
     app.include_router(router)

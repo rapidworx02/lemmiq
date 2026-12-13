@@ -704,6 +704,7 @@
                     ${
                       o.status === "PENDING"
                         ? `<button type="button" class="primary" data-v318-pq-complete="${Number(o.id)}">✓ Verify TXID &amp; Pay</button>
+                           <button type="button" class="ghost" data-v318-pq-manual="${Number(o.id)}">✓ Manual Approve (No TXID)</button>
                            <button type="button" class="ghost" data-v318-pq-reject="${Number(o.id)}">✕ Reject &amp; Refund Q</button>`
                         : ""
                     }
@@ -761,6 +762,7 @@
                         ? `<button type="button" class="ghost" data-v318-wd-st="UNDER_REVIEW" data-id="${w.id}">Review</button>
                            <button type="button" class="ghost" data-v318-wd-st="PROCESSING" data-id="${w.id}">Processing</button>
                            <button type="button" class="primary" data-v318-wd-st="COMPLETED" data-id="${w.id}">✓ Complete</button>
+                           <button type="button" class="ghost" data-v318-wd-manual="${w.id}">✓ Manual (No TXID)</button>
                            <button type="button" class="ghost" data-v318-wd-st="FAILED_HOLD" data-id="${w.id}">Hold</button>
                            ${!["PROCESSING", "FAILED_HOLD"].includes(w.status) ? `<button type="button" class="ghost" data-v318-wd-st="REJECTED" data-id="${w.id}">✕ Reject</button>` : ""}`
                         : ""
@@ -788,6 +790,37 @@
             notify("Q Predict withdrawal verified on-chain & marked paid");
             renderAdminFinancialRequestsPanel(container);
           } catch (err) { notify(err.message || "Verification failed", true); b.disabled = false; }
+        };
+      });
+      container.querySelectorAll("[data-v318-pq-manual]").forEach((b) => {
+        b.onclick = async () => {
+          const id = Number(b.dataset.v318PqManual);
+          const reason = window.prompt("Audit reason for manual approval WITHOUT TXID (min 8 chars):", "Paid manually by Master Admin") || "";
+          if (reason.trim().length < 8) return notify("Please enter an audit reason (at least 8 characters)", true);
+          if (!window.confirm("Confirm manual approval WITHOUT blockchain TXID verification? This will be logged as MANUAL PAID.")) return;
+          b.disabled = true;
+          try {
+            await window.api(`/v21311/redeem/admin/requests/${id}/manual-complete`, { method: "POST", body: JSON.stringify({ reason: reason.trim() }) });
+            notify("Q Predict withdrawal manually approved & marked paid");
+            renderAdminFinancialRequestsPanel(container);
+          } catch (err) { notify(err.message || "Manual approval failed", true); b.disabled = false; }
+        };
+      });
+      container.querySelectorAll("[data-v318-wd-manual]").forEach((b) => {
+        b.onclick = async () => {
+          const id = Number(b.dataset.v318WdManual);
+          const reason = window.prompt("Audit reason for manual completion WITHOUT TXID (min 8 chars):", "Paid manually by Master Admin") || "";
+          if (reason.trim().length < 8) return notify("Please enter an audit reason (at least 8 characters)", true);
+          if (!window.confirm("Confirm manual completion WITHOUT TXID? Reserve will be consumed and logged as MANUAL_NO_TXID.")) return;
+          b.disabled = true;
+          try {
+            await window.api(`/v318/admin/withdrawals/${id}/transition`, {
+              method: "POST",
+              body: JSON.stringify({ status: "COMPLETED", reason: reason.trim(), external_tx_ref: "", manual_without_txid: true }),
+            });
+            notify("Networker withdrawal manually completed (No TXID)");
+            renderAdminFinancialRequestsPanel(container);
+          } catch (err) { notify(err.message || "Manual completion failed", true); b.disabled = false; }
         };
       });
       container.querySelectorAll("[data-v318-pq-reject]").forEach((b) => {
