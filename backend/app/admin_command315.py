@@ -45,6 +45,7 @@ from .networker318 import (
     NetworkerTransferRequest318,
     NetworkerWithdrawalRequest318,
 )
+from .v21311_redeem import SellOrder as PredictSellOrder
 
 LOG = logging.getLogger("lemmiq.admin_command315")
 _BRIEF_CACHE: dict[int, tuple[float, dict[str, Any]]] = {}
@@ -217,6 +218,16 @@ def collect_command_center(db: Session, admin_id: int) -> dict[str, Any]:
     ).all()
     for nw in net_withdrawals:
         user_ids.add(nw.requester_user_id)
+
+    # 6d. Q Predict Sell Q / USDT Withdrawal Requests (PQS-..., PENDING)
+    predict_sells = db.scalars(
+        select(PredictSellOrder)
+        .where(PredictSellOrder.status == "PENDING")
+        .order_by(PredictSellOrder.created_at.desc())
+        .limit(30)
+    ).all()
+    for ps in predict_sells:
+        user_ids.add(ps.user_id)
 
     users = _user_map(db, user_ids)
 
@@ -435,6 +446,20 @@ def collect_command_center(db: Session, admin_id: int) -> dict[str, Any]:
             "created_at": (_aware(nw.created_at) or current).isoformat(),
             "action_label": "Review withdrawal",
             "meta": {"withdrawal_id": nw.id, "user_id": nw.requester_user_id},
+        })
+
+    for ps in predict_sells:
+        usdt = ps.payout_usdt_micros / MICRO
+        items.append({
+            "key": f"predict_sell:{ps.id}",
+            "priority": "URGENT",
+            "category": "PAYMENTS",
+            "section": "financial_requests",
+            "title": f"Q Predict withdrawal · ${usdt:,.2f} USDT ({ps.network})",
+            "detail": f"{uname(ps.user_id)} selling {value(ps.q_micros):,.2f} Q → {ps.destination[:10]}…{ps.destination[-6:]} ({ps.code})",
+            "created_at": (_aware(ps.created_at) or current).isoformat(),
+            "action_label": "Review Q Predict payout",
+            "meta": {"sell_order_id": ps.id, "user_id": ps.user_id},
         })
 
     # 13. Q Market Disputes

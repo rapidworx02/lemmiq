@@ -670,9 +670,14 @@
     if (!container) return;
     container.innerHTML = '<div class="v318-card"><p class="micro">Loading Financial Requests…</p></div>';
     try {
-      const data = await window.api(`/v318/admin/requests?status=${encodeURIComponent(adminState.reqFilter)}`);
+      const [data, pqWdData] = await Promise.all([
+        window.api(`/v318/admin/requests?status=${encodeURIComponent(adminState.reqFilter)}`),
+        window.api("/v21311/redeem/admin/requests").catch(() => ({ requests: [] })),
+      ]);
       const trs = data.transfers || [];
       const wds = data.withdrawals || [];
+      const allPqWds = pqWdData?.requests || [];
+      const pqWds = adminState.reqFilter === "PENDING" ? allPqWds.filter((x) => x.status === "PENDING") : allPqWds;
       container.innerHTML = `
         <div class="v318-toolbar">
           <div class="v318-tabs" style="margin:0">
@@ -683,7 +688,35 @@
         </div>
 
         <div class="v318-card">
-          <h3 style="margin:0 0 8px">Q Transfer Requests (${trs.length})</h3>
+          <h3 style="margin:0 0 6px">Q Predict Sell Q · USDT Withdrawals (${pqWds.length})</h3>
+          <p class="micro" style="margin:0 0 8px">Independent Q Predict wallet redemptions (<code>PQS-...</code>). Separate from Q Economy.</p>
+          ${
+            pqWds.length
+              ? pqWds
+                  .map(
+                    (o) => `<div class="v318-row">
+                  <div>
+                    <strong>${esc(o.code)} · ${fmtQ(o.q_amount)} Q → ${Number(o.payout_usdt || 0).toFixed(2)} USDT (${esc(o.network)})</strong> · User #${Number(o.user_id)}
+                    <div class="micro">Recipient: <code>${esc(o.destination)}</code> ${o.tx_hash ? `· TX: ${esc(o.tx_hash)}` : ""} ${o.notes ? `· ${esc(o.notes)}` : ""}</div>
+                  </div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                    <span class="v318-pill ${pillCls(o.status)}">${esc(o.status)}</span>
+                    ${
+                      o.status === "PENDING"
+                        ? `<button type="button" class="primary" data-v318-pq-complete="${Number(o.id)}">✓ Verify TXID &amp; Pay</button>
+                           <button type="button" class="ghost" data-v318-pq-reject="${Number(o.id)}">✕ Reject &amp; Refund Q</button>`
+                        : ""
+                    }
+                  </div>
+                </div>`
+                  )
+                  .join("")
+              : '<p class="micro">No Q Predict withdrawal requests in this view.</p>'
+          }
+        </div>
+
+        <div class="v318-card">
+          <h3 style="margin:0 0 8px">Networker Q Transfer Requests (${trs.length})</h3>
           ${
             trs.length
               ? trs
@@ -744,6 +777,32 @@
         b.onclick = () => { adminState.reqFilter = b.dataset.v318Rf; renderAdminFinancialRequestsPanel(container); };
       });
       $("v318FinRefresh").onclick = () => renderAdminFinancialRequestsPanel(container);
+      container.querySelectorAll("[data-v318-pq-complete]").forEach((b) => {
+        b.onclick = async () => {
+          const id = Number(b.dataset.v318PqComplete);
+          const tx = window.prompt("Enter the outgoing USDT transaction hash (64-66 chars). On-chain verification is required:", "") || "";
+          if (tx.trim().length < 64) return notify("Enter a valid outgoing transaction hash (64-66 characters)", true);
+          b.disabled = true;
+          try {
+            await window.api(`/v21311/redeem/admin/requests/${id}/complete`, { method: "POST", body: JSON.stringify({ tx_hash: tx.trim() }) });
+            notify("Q Predict withdrawal verified on-chain & marked paid");
+            renderAdminFinancialRequestsPanel(container);
+          } catch (err) { notify(err.message || "Verification failed", true); b.disabled = false; }
+        };
+      });
+      container.querySelectorAll("[data-v318-pq-reject]").forEach((b) => {
+        b.onclick = async () => {
+          const id = Number(b.dataset.v318PqReject);
+          const reason = window.prompt("Reason for rejecting & refunding Q (min 8 chars):", "") || "";
+          if (reason.trim().length < 8) return notify("Please enter a reason (at least 8 characters)", true);
+          b.disabled = true;
+          try {
+            await window.api(`/v21311/redeem/admin/requests/${id}/reject`, { method: "POST", body: JSON.stringify({ reason: reason.trim() }) });
+            notify("Q Predict withdrawal rejected and Q refunded to user");
+            renderAdminFinancialRequestsPanel(container);
+          } catch (err) { notify(err.message || "Reject failed", true); b.disabled = false; }
+        };
+      });
       container.querySelectorAll("[data-v318-tr-act]").forEach((b) => {
         b.onclick = async () => {
           const dec = b.dataset.v318TrAct;
