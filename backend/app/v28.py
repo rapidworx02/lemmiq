@@ -45,6 +45,7 @@ SYSTEM_OPENING_Q = {
     "ESCROW": 0,
     "PREDICT_ESCROW": 0,
     "WITHDRAWAL_RESERVE": 0,
+    "NETWORKER_TRANSFER_RESERVE": 0,
     "REBUY_RESERVE": 0,
     "LOCKED_RESERVE": 990_000_000,
 }
@@ -1174,6 +1175,15 @@ def register_v28(app, current_user, get_db):
 
     @router.post("/wallet/transfer")
     def transfer(body: QTransferIn, u: User = Depends(current_user), db: Session = Depends(get_db)):
+        try:
+            from .networker318 import is_networker_transfer_restricted
+            restricted, reason = is_networker_transfer_restricted(db, u.id)
+            if restricted:
+                raise HTTPException(403, reason)
+        except HTTPException:
+            raise
+        except Exception:
+            pass
         target = db.scalar(select(User).where(User.username == body.username.strip().lower()))
         if not target:
             raise HTTPException(404, "LEMMIQ user not found")
@@ -2083,6 +2093,11 @@ def register_v28(app, current_user, get_db):
         except ImportError:
             pass
         _award_subscription_referral(db, row)
+        try:
+            from .networker318 import sync_sale_for_payment
+            sync_sale_for_payment(db, row, notify=True)
+        except Exception:
+            pass
         db.commit(); db.refresh(lot)
         return {"ok": True, "payment": _payment_order_json(db, row), "subscription": _subscription_json(lot, _config(db), db)}
 

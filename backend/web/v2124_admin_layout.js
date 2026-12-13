@@ -8,6 +8,9 @@
   const GROUPS=[
     ['overview','Overview','Dashboard and urgent actions'],
     ['users','Users & Support','Search, manage accounts and recovery'],
+    ['networkers','Networker Management','Assign networkers, ranks, leaderboards and daily summary'],
+    ['refer_earn','Refer & Earn Analytics','Referral performance, genuine sales, refunds and product policies'],
+    ['financial_requests','Financial Requests','Master Admin approvals for Networker Q transfers and withdrawals'],
     ['creators','Q Creators','Applications, post review, Q earnings and commission'],
     ['economy','Q Economy','Packages, rewards, treasury and ledger'],
     ['payments','Payments & USDT','Incoming, withdrawals and wallets'],

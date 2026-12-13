@@ -341,6 +341,7 @@
     return `<div class="q28-admin-package"><div class="q28-admin-package-head"><strong>${escapeHtml(p.package_name)} #${p.id}</strong>${status(p.status)}</div><div class="q28-package-metrics"><span>Daily <b>${p.daily_rate_percent}%</b>${p.daily_rate_override?' *':''}</span><span>Earned <b>${Number(p.earned_percent||0).toFixed(2)}%</b></span><span>Max <b>${Number(p.cap_percent||0).toFixed(2)}%</b>${p.cap_percent_override?' *':''}</span><span>Q earned <b>${fmtQ(p.accrued_q)}</b></span><span>Value <b>${fmtUsd(p.accrued_usd_reference)}</b></span><span>Remaining <b>${fmtUsd(p.remaining_cap_usd)}</b></span></div><small>* individual override</small><div class="q28-actions"><button class="primary" data-edit-user-package="${p.id}">Edit package</button></div></div>`;
   }
 
+  window.v28OpenAdminUser=openAdminUser;
   async function openAdminUser(userId){
     try{
       const d=await qApi(`/admin/users/${userId}`);
@@ -390,6 +391,7 @@
             };
             renderVerifyBox();
             recoveryHost.before(verifyBox);
+            if(typeof window.v318MountManageUser==="function")window.v318MountManageUser(d.user.id,verifyBox);
             recoveryHost.innerHTML=`<strong>🔐 Account Recovery</strong>
               <p class="micro">Issue a new temporary password after verifying the account owner. Existing passwords cannot be viewed.</p>
               <button type="button" class="ghost" data-reset-open>Reset user password</button>

@@ -354,6 +354,7 @@ private fun Home(vm:LemmiqViewModel){
                     "privacy"->V241MoreSubPage("Privacy & Security",{morePage=null}){V2102PrivacyScreen(vm)}
                     "notifications"->V241MoreSubPage("Notifications",{morePage=null}){LemmiqNotificationCenterV2103()}
                     "admin-command"->V241MoreSubPage("Q Admin Command Centre",{morePage=null}){V315AdminCommandScreen()}
+                    "networker"->V241MoreSubPage("My Network Business",{morePage=null}){V318NetworkerScreen()}
                     "communication"->V241MoreSubPage("Communication Centre",{morePage=null}){V301CommunicationScreen()}
                     else->V241MoreMenu{morePage=it}
                 }
@@ -419,6 +420,7 @@ private fun V241CallsScreen(vm:LemmiqViewModel){
 private fun V241MoreMenu(onOpen:(String)->Unit){
     val menuItems=listOf(
         Triple("🙂","Me / Profile","Photo, account and sign out") to "me", // V3 profile-first
+        Triple("🤝","My Network Business","Referrals, sales rank, leaderboards and Q requests") to "networker",
         Triple("✦","Creators","Discover creators, posts and paid inbox") to "creators-home",
         Triple("🔔","Notifications","Unread alerts and recent LEMMIQ activity") to "notifications",
         Triple("🛡","Trust / Fact Check","Saved checks and scam/fact verification") to "trust",

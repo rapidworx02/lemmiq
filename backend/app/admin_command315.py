@@ -41,6 +41,10 @@ from .v21310_predict_q import (
     value,
 )
 from .v301_support import Entry as SupportEntry, Ticket as SupportTicket
+from .networker318 import (
+    NetworkerTransferRequest318,
+    NetworkerWithdrawalRequest318,
+)
 
 LOG = logging.getLogger("lemmiq.admin_command315")
 _BRIEF_CACHE: dict[int, tuple[float, dict[str, Any]]] = {}
@@ -193,6 +197,26 @@ def collect_command_center(db: Session, admin_id: int) -> dict[str, Any]:
     ).all()
     for vr in verify_reqs:
         user_ids.add(vr.user_id)
+
+    # 6c. V3.1.8 Networker Q Transfer & Withdrawal Requests
+    net_transfers = db.scalars(
+        select(NetworkerTransferRequest318)
+        .where(NetworkerTransferRequest318.status.in_(("REQUESTED", "INFO_REQUIRED")))
+        .order_by(NetworkerTransferRequest318.created_at.desc())
+        .limit(30)
+    ).all()
+    for nt in net_transfers:
+        user_ids.add(nt.requester_user_id)
+        user_ids.add(nt.recipient_user_id)
+
+    net_withdrawals = db.scalars(
+        select(NetworkerWithdrawalRequest318)
+        .where(NetworkerWithdrawalRequest318.status.in_(("REQUESTED", "UNDER_REVIEW", "APPROVED", "PROCESSING", "FAILED_HOLD")))
+        .order_by(NetworkerWithdrawalRequest318.created_at.desc())
+        .limit(30)
+    ).all()
+    for nw in net_withdrawals:
+        user_ids.add(nw.requester_user_id)
 
     users = _user_map(db, user_ids)
 
@@ -384,6 +408,33 @@ def collect_command_center(db: Session, admin_id: int) -> dict[str, Any]:
             "created_at": (_aware(vr.updated_at) or current).isoformat(),
             "action_label": "Review request",
             "meta": {"user_id": vr.user_id, "request_id": vr.id},
+        })
+
+    # 12c. V3.1.8 Networker Transfer & Withdrawal Requests (Master Admin approval required)
+    for nt in net_transfers:
+        items.append({
+            "key": f"net_transfer:{nt.id}",
+            "priority": "URGENT",
+            "category": "PAYMENTS",
+            "section": "financial_requests",
+            "title": f"Networker Q transfer · {value(nt.amount_q_micros):,.2f} Q ({nt.request_code})",
+            "detail": f"{uname(nt.requester_user_id)} → {uname(nt.recipient_user_id)} · {nt.purpose}",
+            "created_at": (_aware(nt.created_at) or current).isoformat(),
+            "action_label": "Review transfer",
+            "meta": {"transfer_id": nt.id, "user_id": nt.requester_user_id},
+        })
+
+    for nw in net_withdrawals:
+        items.append({
+            "key": f"net_withdraw:{nw.id}",
+            "priority": "URGENT",
+            "category": "PAYMENTS",
+            "section": "financial_requests",
+            "title": f"Networker withdrawal · {value(nw.amount_q_micros):,.2f} Q ({nw.status})",
+            "detail": f"{uname(nw.requester_user_id)} · {nw.payout_method} · {nw.destination_masked} ({nw.request_code})",
+            "created_at": (_aware(nw.created_at) or current).isoformat(),
+            "action_label": "Review withdrawal",
+            "meta": {"withdrawal_id": nw.id, "user_id": nw.requester_user_id},
         })
 
     # 13. Q Market Disputes
