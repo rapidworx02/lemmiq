@@ -769,6 +769,13 @@ def _active_tier_for_user(db: Session, uid: int) -> str:
 
 
 def _award_subscription_referral(db: Session, payment: QPaymentOrder):
+    # V3.1.8 Only One Benefit (no double payout): when Networker % commission applies, skip fixed Refer & Earn package Q.
+    try:
+        from .networker318 import networker_commission_applies
+        if networker_commission_applies(db, payment):
+            return None
+    except Exception:
+        pass
     link = db.scalar(select(QReferral).where(QReferral.referred_user_id == payment.user_id))
     if not link:
         return None

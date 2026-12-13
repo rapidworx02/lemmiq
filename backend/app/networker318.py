@@ -513,6 +513,21 @@ def _period_bounds(period: str, start_date: str = "", end_date: str = "") -> tup
 
 # ---------------- Sales Sync, Historical Backfill & Rank Recalculation ----------------
 
+def networker_commission_applies(db: Session, payment: QPaymentOrder) -> bool:
+    """True when an ACTIVE Networker should receive the % Networker commission instead of fixed Refer & Earn package Q."""
+    if not payment:
+        return False
+    ensure_seed_data(db)
+    link = db.scalar(select(QReferral).where(QReferral.referred_user_id == payment.user_id))
+    if not link or link.referrer_user_id == payment.user_id:
+        return False
+    prof = db.get(NetworkerProfile318, link.referrer_user_id)
+    if not prof or prof.status != "ACTIVE" or int(prof.commission_bps or 0) <= 0:
+        return False
+    pol = db.get(NetworkerProductPolicy318, payment.package_code)
+    return bool(pol and pol.eligible_for_commission and not pol.is_return_generating)
+
+
 def sync_sale_for_payment(db: Session, payment: QPaymentOrder, *, notify: bool = True) -> NetworkerSaleRecord318 | None:
     """Record a verified completed payment (actual paid USDT, net of refunds) into v318_networker_sales & recalculate rank."""
     if not payment or payment.status != "APPROVED":
@@ -531,7 +546,9 @@ def sync_sale_for_payment(db: Session, payment: QPaymentOrder, *, notify: bool =
 
     pol = db.get(NetworkerProductPolicy318, payment.package_code)
     elig_rank = bool(pol.eligible_for_sales_rank) if pol else True
-    elig_comm = bool(pol.eligible_for_commission and not pol.is_return_generating) if pol else False
+    # Only One Benefit (no double payout): if fixed Refer & Earn package reward was already recorded for this order, do not add Networker % commission.
+    already_fixed_ref = bool(db.scalar(select(QReferralEarning.id).where(QReferralEarning.payment_order_id == payment.id)))
+    elig_comm = bool(pol.eligible_for_commission and not pol.is_return_generating and not already_fixed_ref) if pol else False
 
     prof = db.get(NetworkerProfile318, link.referrer_user_id)
     comm_bps = int(prof.commission_bps) if (prof and prof.status == "ACTIVE" and elig_comm) else 0

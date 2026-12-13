@@ -290,3 +290,68 @@ def test_v318_networker_end_to_end_financials_ranks_and_leaderboard(monkeypatch)
 
         daily = client.get("/v318/admin/daily-summary", headers=a_hdr)
         assert daily.status_code == 200 and "net_eligible_sales_usd" in daily.json()
+
+
+def test_only_one_benefit_no_double_payout():
+    """Verify mutually exclusive rule: Networker % commission OR fixed Refer & Earn package Q, never both."""
+    from app.v28 import QReferralEarning, _award_subscription_referral
+    from app.networker318 import sync_sale_for_payment
+
+    with TestClient(app) as client:
+        admin_tok, admin_id = _reg(client, "nodbl_admin", "Admin NoDbl")
+        net_tok, net_id = _reg(client, "nodbl_net", "Net NoDbl")
+        std_tok, std_id = _reg(client, "nodbl_std", "Std NoDbl")
+        c_net_tok, c_net_id = _reg(client, "nodbl_c1", "Cust Net")
+        c_std_tok, c_std_id = _reg(client, "nodbl_c2", "Cust Std")
+
+        a_hdr = {"Authorization": f"Bearer {admin_tok}"}
+
+        with SessionLocal() as db:
+            db.merge(QAdminRole(user_id=admin_id, role="MASTER_ADMIN", active=True))
+            db.add(QReferral(referrer_user_id=net_id, referred_user_id=c_net_id, code="NODBL_N"))
+            db.add(QReferral(referrer_user_id=std_id, referred_user_id=c_std_id, code="NODBL_S"))
+            pw = QPaymentWallet(network="TRC20", label="NoDbl", address="TNoDblAddress123456789012345678901", active=True)
+            db.add(pw)
+            db.commit()
+            pw_id = pw.id
+
+        # Assign ACTIVE networker with 20% commission and enable PRO_100 as an approved direct service product
+        assert client.post(
+            f"/v318/admin/users/{net_id}/networker",
+            headers=a_hdr,
+            json={"status": "ACTIVE", "commission_percent": "20", "reason": "Enable networker"},
+        ).status_code == 200
+        assert client.put(
+            "/v318/admin/product-policies/PRO_100",
+            headers=a_hdr,
+            json={"label": "Q Pro Service", "eligible_for_sales_rank": True, "eligible_for_commission": True, "is_return_generating": False, "reason": "Test direct service"},
+        ).status_code == 200
+
+        with SessionLocal() as db:
+            po_net = QPaymentOrder(
+                order_code="PO-NODBL-NET", user_id=c_net_id, package_code="PRO_100", network="TRC20",
+                wallet_id=pw_id, expected_usdt_micros=100 * USD_MICROS, submitted_tx_hash="tx_nodbl_net",
+                status="APPROVED",
+            )
+            po_std = QPaymentOrder(
+                order_code="PO-NODBL-STD", user_id=c_std_id, package_code="PRO_100", network="TRC20",
+                wallet_id=pw_id, expected_usdt_micros=100 * USD_MICROS, submitted_tx_hash="tx_nodbl_std",
+                status="APPROVED",
+            )
+            db.add_all([po_net, po_std])
+            db.flush()
+            po_net_id, po_std_id = po_net.id, po_std.id
+
+            # 1. ACTIVE Networker order -> gets ONLY 20% Networker commission, NO fixed Refer & Earn QReferralEarning
+            ref1 = _award_subscription_referral(db, po_net)
+            assert ref1 is None
+            sale1 = sync_sale_for_payment(db, po_net, notify=False)
+            assert sale1 is not None and sale1.commission_q_micros > 0 and sale1.commission_status == "PENDING"
+            assert db.query(QReferralEarning).filter_by(payment_order_id=po_net_id).first() is None
+
+            # 2. Standard (non-Networker) order -> gets ONLY fixed Refer & Earn QReferralEarning, NO Networker commission
+            ref2 = _award_subscription_referral(db, po_std)
+            assert ref2 is not None and ref2.reward_micros > 0
+            sale2 = sync_sale_for_payment(db, po_std, notify=False)
+            assert sale2 is not None and sale2.commission_q_micros == 0 and sale2.commission_status == "NONE"
+            db.commit()
