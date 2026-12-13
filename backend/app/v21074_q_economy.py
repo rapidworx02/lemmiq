@@ -706,6 +706,15 @@ def register_v21074_q_economy(app, current_user, get_db):
 
     @router.post("/withdrawals")
     def create_withdrawal(body: WithdrawalCreateIn, u: User = Depends(current_user), db: Session = Depends(get_db)):
+        try:
+            from .networker318 import is_networker_withdrawal_restricted
+            restricted, reason = is_networker_withdrawal_restricted(db, u.id)
+            if restricted:
+                raise HTTPException(403, reason)
+        except HTTPException:
+            raise
+        except Exception:
+            pass
         cfg = _cfg(db)
         if not cfg.withdrawal_enabled:
             raise HTTPException(409, "Q withdrawal is currently turned off")

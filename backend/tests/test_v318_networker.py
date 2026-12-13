@@ -234,7 +234,13 @@ def test_v318_networker_end_to_end_financials_ranks_and_leaderboard(monkeypatch)
             assert db.get(QUserWallet, net1_id).balance_micros == 2200 * Q_MICROS
             assert db.get(QUserWallet, recip_id).balance_micros >= 300 * Q_MICROS
 
-        # 5. Withdrawal Request: OFF by default (423), then full lifecycle when enabled
+        # 5. Withdrawal Request: OFF by default (423), standard /v21074/withdrawals blocked for Networkers (403)
+        std_wd_blk = client.post(
+            "/v21074/withdrawals",
+            headers=n1_hdr,
+            json={"amount_q": 200, "network": "TRC20", "destination_address": "TNetworkerDestAddress1234567890123"},
+        )
+        assert std_wd_blk.status_code == 403
         wd_off = client.post(
             "/v318/networker/withdrawals",
             headers=n1_hdr,

@@ -705,6 +705,16 @@ def is_networker_transfer_restricted(db: Session, user_id: int) -> tuple[bool, s
     return False, ""
 
 
+def is_networker_withdrawal_restricted(db: Session, user_id: int) -> tuple[bool, str]:
+    """Used by v21074 /q/withdrawals so assigned networkers cannot bypass Networker daily limits & controls."""
+    prof = db.get(NetworkerProfile318, user_id)
+    if not prof or prof.status == "INACTIVE":
+        return False, ""
+    if prof.status == "SUSPENDED":
+        return True, "Your Networker account is suspended; withdrawals are paused pending Master Admin review."
+    return True, "Networker Q Economy withdrawals must be submitted in More → My Network Business so your daily limits and approvals apply."
+
+
 # ---------------- Analytics & Leaderboard Builders ----------------
 
 def build_refer_earn_analytics(
