@@ -72,7 +72,7 @@ fun V21310PredictScreen(){
     var category by remember{mutableStateOf("ALL")}
     var sportsSub by remember{mutableStateOf("ALL")}
     var search304 by remember{mutableStateOf("")}
-    var newest304 by remember{mutableStateOf(false)}
+    var sortMode319 by remember{mutableStateOf("trending")}
     var selected by remember{mutableStateOf<JSONObject?>(null)}
     var stakeAmount by remember{mutableStateOf("10")}
     var buyOpen by remember{mutableStateOf(false)}
@@ -139,11 +139,15 @@ fun V21310PredictScreen(){
         }
     }
     val filtered=markets.filter{m->
-        (search304.isBlank() || (m.optString("question")+" "+m.optString("category")).contains(search304.trim(),ignoreCase=true)) &&
+        (search304.isBlank() || (m.optString("question")+" "+m.optString("category")+" "+m.optString("source_name")).contains(search304.trim(),ignoreCase=true)) &&
         (category=="ALL"||m.optString("category")==category) &&
         (category!="SPORTS"||sportsSub=="ALL"||demoMode||m.optString("subcategory")==sportsSub)
     }
-    val ordered304=if(newest304)filtered.sortedByDescending{it.optInt("id")} else filtered.sortedBy{it.optString("close_at")}
+    val ordered304=when(sortMode319){
+        "trending"->filtered.sortedWith(compareByDescending<JSONObject>{it.optInt("trend_score",50)+(if(it.optDouble("yes_pool",0.0)+it.optDouble("no_pool",0.0)>0)12 else 0)}.thenBy{it.optString("close_at")})
+        "newest"->filtered.sortedByDescending{it.optInt("id")}
+        else->filtered.sortedBy{it.optString("close_at")}
+    }
     val permitted=home?.optBoolean("payments_enabled",false)==true
     val verified311=home?.optBoolean("verified_access",false)==true
     val accessible311=demoMode||verified311
@@ -219,17 +223,31 @@ fun V21310PredictScreen(){
             else "International cricket match-winner markets: verified Q users only when operator licences and staking permissions are enabled. Separate pools from Demo.",
             Modifier.padding(12.dp),fontSize=12.sp)}}
         item{Text("Markets",fontSize=20.sp,fontWeight=FontWeight.Bold)}
-        item{OutlinedTextField(search304,{search304=it},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Search prediction markets")})}
+        item{OutlinedTextField(search304,{search304=it},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Search India Cricket, IPL, Polymarket, Crypto…")})}
         item{Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            FilterChip(!newest304,{newest304=false},label={Text("Closing soon",fontSize=11.sp)})
-            FilterChip(newest304,{newest304=true},label={Text("Newest listed",fontSize=11.sp)})
+            FilterChip(sortMode319=="trending",{sortMode319="trending"},label={Text("🔥 Trending",fontSize=11.sp)})
+            FilterChip(sortMode319=="closing",{sortMode319="closing"},label={Text("Closing soon",fontSize=11.sp)})
+            FilterChip(sortMode319=="newest",{sortMode319="newest"},label={Text("Newest",fontSize=11.sp)})
         }}
         item{Text("${ordered304.size} available markets · ${if(demoMode)"Demo USDT" else "Q Predict Q"}",fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)}
         item{
+            val cats319=listOf(
+                "ALL" to "All",
+                "POLYMARKET" to "🔥 Polymarket",
+                "INDIA_CRICKET" to "🇮🇳 India Cricket",
+                "IPL" to "🏏 IPL",
+                "CRYPTO" to "Crypto",
+                "ECONOMY" to "Economy",
+                "TECH_AI" to "Tech & AI",
+                "SPORTS" to "Sports",
+                "ENTERTAINMENT" to "Entertainment",
+                "WEATHER" to "Weather",
+                "LEMMIQ" to "LEMMIQ"
+            )
             Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
                 androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    items(listOf("ALL","SPORTS","CRYPTO","ECONOMY","TECH_AI","ENTERTAINMENT","WEATHER","LEMMIQ")){c->
-                        FilterChip(category==c,onClick={category=c;sportsSub="ALL"},label={Text(c.replace("_"," & "),fontSize=10.sp)})
+                    items(cats319){(code,lbl)->
+                        FilterChip(category==code,onClick={category=code;sportsSub="ALL"},label={Text(lbl,fontSize=11.sp)})
                     }
                 }
                 if(category=="SPORTS"&&!demoMode){
@@ -243,14 +261,27 @@ fun V21310PredictScreen(){
         }
         if(filtered.isEmpty())item{Card{Text("No eligible live markets in this category.",Modifier.padding(15.dp))}}
         items(ordered304,key={it.optInt("id")}){m->
+            val merged=poolUpdates311?.optJSONObject(m.optInt("id").toString())?:m
+            val yp=predictYesPct319(merged)
+            val np=(100.0-yp).coerceIn(0.0,100.0)
+            val catLbl=when(m.optString("category")){
+                "POLYMARKET"->"🔥 Polymarket"
+                "INDIA_CRICKET"->"🇮🇳 India Cricket"
+                "IPL"->"🏏 IPL"
+                else->listOf(m.optString("category").replace("_"," & "),m.optString("subcategory")).filter{it.isNotBlank()}.joinToString(" · ")
+            }
             Card(Modifier.fillMaxWidth().clickable{selected=m},shape=RoundedCornerShape(18.dp)){
                 Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                    Text(listOf(m.optString("category"),m.optString("subcategory")).filter{it.isNotBlank()}.joinToString(" · "),fontSize=10.sp,color=MaterialTheme.colorScheme.primary)
+                    Text(catLbl,fontSize=11.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)
                     Text(m.optString("question"),fontWeight=FontWeight.Bold,fontSize=15.sp)
-                    Text("Closes: "+predictTime311(m.optString("close_at")),fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    val srcName=m.optString("source_name")
+                    if(srcName.isNotBlank())Text("Source: $srcName",fontSize=10.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     PredictCountdown312(m.optString("close_at"))
-                    PredictPool311(poolUpdates311?.optJSONObject(m.optInt("id").toString())?:m,demoMode)
-                    OutlinedButton(onClick={selected=m}){Text("Open market →")}
+                    PredictPool311(merged,demoMode)
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        Button(onClick={selected=m},modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF15803D))){Text("Yes ${yp.toInt()}%",fontSize=12.sp,fontWeight=FontWeight.Bold)}
+                        Button(onClick={selected=m},modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFDC2626))){Text("No ${np.toInt()}%",fontSize=12.sp,fontWeight=FontWeight.Bold)}
+                    }
                 }
             }
         }
@@ -364,22 +395,41 @@ private fun predictTime311(raw:String):String=runCatching {
     val instant=runCatching{java.time.OffsetDateTime.parse(normalized).toInstant()}.getOrElse{java.time.LocalDateTime.parse(normalized).toInstant(java.time.ZoneOffset.UTC)}
     java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy · h:mm a",Locale.getDefault()).withZone(java.time.ZoneId.systemDefault()).format(instant)
 }.getOrDefault("Time unavailable")
+private fun predictYesPct319(m:JSONObject):Double{
+    val y=m.optDouble("yes_pool",0.0);val n=m.optDouble("no_pool",0.0)
+    val total=(if(y.isFinite())y else 0.0)+(if(n.isFinite())n else 0.0)
+    if(total>0.0)return ((y/total)*100.0).coerceIn(0.0,100.0)
+    val yp=m.optDouble("yes_percent",Double.NaN)
+    if(yp.isFinite()&&yp in 0.0..100.0&&(m.optString("odds_source")=="REFERENCE"||!m.isNull("ref_yes_prob")))return yp
+    return 50.0
+}
 @Composable private fun PredictPool311(m:JSONObject,demo:Boolean){
-    val y=m.optDouble("yes_pool",Double.NaN);val n=m.optDouble("no_pool",Double.NaN);val unit=if(demo)"Demo USDT" else "Q"
-    if(!y.isFinite()||!n.isFinite()){Text("Pool data unavailable",fontSize=12.sp);return}
-    val total=y+n
-    if(total<=0){Text("No predictions yet",fontSize=12.sp);return}
-    val p=(y/total).coerceIn(0.0,1.0)
+    val y=m.optDouble("yes_pool",0.0);val n=m.optDouble("no_pool",0.0);val unit=if(demo)"Demo USDT" else "Q"
+    val total=(if(y.isFinite())y else 0.0)+(if(n.isFinite())n else 0.0)
+    val yesPct=predictYesPct319(m)
+    val noPct=(100.0-yesPct).coerceIn(0.0,100.0)
+    val p=(yesPct/100.0).coerceIn(0.0,1.0)
+    val isRef=total<=0.0&&(m.optString("odds_source")=="REFERENCE"||!m.isNull("ref_yes_prob"))
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-        Column{Text("YES · ${pqNumber(p*100)}%",color=Color(0xFF25885F),fontWeight=FontWeight.Bold);Text("${pqNumber(y)} $unit",fontSize=11.sp)}
-        Column(horizontalAlignment=Alignment.End){Text("NO · ${pqNumber((1-p)*100)}%",color=Color(0xFFC85160),fontWeight=FontWeight.Bold);Text("${pqNumber(n)} $unit",fontSize=11.sp)}
+        Column{
+            Text("YES · ${yesPct.toInt()}%",color=Color(0xFF16A34A),fontWeight=FontWeight.Bold,fontSize=13.sp)
+            Text(if(total>0)"${pqNumber(y)} $unit" else if(isRef)"Market ref" else "Opening",fontSize=10.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Column(horizontalAlignment=Alignment.End){
+            Text("NO · ${noPct.toInt()}%",color=Color(0xFFDC2626),fontWeight=FontWeight.Bold,fontSize=13.sp)
+            Text(if(total>0)"${pqNumber(n)} $unit" else if(isRef)"Market ref" else "Opening",fontSize=10.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
     Row(Modifier.fillMaxWidth().height(8.dp)){
-        if(p>0)Box(Modifier.weight(p.toFloat()).fillMaxHeight().background(Color(0xFF259B71)))
-        if(p<1)Box(Modifier.weight((1-p).toFloat()).fillMaxHeight().background(Color(0xFFD65E6B)))
+        if(p>0.0)Box(Modifier.weight(p.toFloat()).fillMaxHeight().background(Color(0xFF16A34A)))
+        if(p<1.0)Box(Modifier.weight((1.0-p).toFloat()).fillMaxHeight().background(Color(0xFFDC2626)))
     }
-    Text("${m.optInt("participants")} participants · ${pqNumber(total)} $unit pool",fontSize=11.sp)
-    Text("Pool share, not probability",fontSize=10.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(
+        if(total>0)"${m.optInt("participants")} traders · ${pqNumber(total)} $unit pool · Live pool share"
+        else if(isRef)"Polymarket ref odds · Be first to predict"
+        else "Opening 50/50 · No predictions yet",
+        fontSize=10.sp,color=MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }
 @Composable private fun PredictHistoryCard311(m:JSONObject,demo:Boolean){
     val unit=if(demo)"Demo USDT" else "Q"

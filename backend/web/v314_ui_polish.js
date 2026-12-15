@@ -119,8 +119,8 @@
     const cats=autoData.categories||[];
     const issues=autoData.open_issues||[];
     card.innerHTML=`
-      <div class="tp313-row"><h3>⚡ 7-Category Auto-Publish &amp; Auto-Settlement</h3><button type="button" class="ghost" id="v314AutoReload">↻ Refresh</button></div>
-      <p class="micro">Background 15-min loop: <b>${autoData.background_loop_enabled?'ON':'OFF (set LEMMIQ_PREDICT_AUTO_ENABLED=true in Render)'}</b> · Dual-wallet atomic settlement (Demo USDT + Q Predict Q).</p>
+      <div class="tp313-row"><h3>⚡ 10-Category Auto-Publish &amp; Auto-Settlement</h3><button type="button" class="ghost" id="v314AutoReload">↻ Refresh</button></div>
+      <p class="micro">Polymarket Trending · India Cricket · IPL + 7 global categories · Background 15-min loop: <b>${autoData.background_loop_enabled?'ON':'OFF (set LEMMIQ_PREDICT_AUTO_ENABLED=true in Render)'}</b> · CricketData API: <b>${autoData.cricket_api_configured?'Configured':'Not set (LEMMIQ_CRICKET_API_KEY)'}</b> · Dual-wallet atomic settlement.</p>
       <div class="tp313-entry-row" style="margin-bottom:10px">
         <button type="button" class="primary" id="v314RunPublish">Auto-Publish All Now</button>
         <button type="button" class="ghost" id="v314RunSettle">Auto-Settle Due Now</button>

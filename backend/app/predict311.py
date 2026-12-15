@@ -1,4 +1,5 @@
-"""V3.1.1 read-only prediction presentation. No wallet mutations."""
+"""V3.1.9 read-only prediction presentation & probability odds enrichment. No wallet mutations."""
+import json
 from datetime import datetime, timezone, timedelta
 from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -13,12 +14,65 @@ def iso(d): return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).isoformat
 
 def models(demo): return (DemoPosition,DemoPool,DemoResolution) if demo else (Position,Pool,Resolution)
 
+
+def _extract_ref_yes_prob(source_config_json: str | None) -> float | None:
+    if not source_config_json:
+        return None
+    try:
+        cfg = json.loads(source_config_json)
+        if isinstance(cfg, dict) and cfg.get("ref_yes_prob") is not None:
+            v = float(cfg["ref_yes_prob"])
+            if 0.0 <= v <= 100.0:
+                return round(v, 1)
+    except Exception:
+        pass
+    return None
+
+
 def aggregate(db,ids,demo):
     pos,pool,_=models(demo)
     if not ids:return {}
     pools={p.market_id:p for p in db.scalars(select(pool).where(pool.market_id.in_(ids))).all()}
     counts=dict(db.execute(select(pos.market_id,func.count(func.distinct(pos.user_id))).where(pos.market_id.in_(ids)).group_by(pos.market_id)).all())
-    return {i:{'yes_pool':units(pools[i].yes_micros) if i in pools else 0,'no_pool':units(pools[i].no_micros) if i in pools else 0,'participants':int(counts.get(i,0))} for i in ids}
+    meta_rows=db.execute(
+        select(
+            PredictMarket.id,
+            PredictMarket.trend_score,
+            PredictMarket.resolution_source_name,
+            PredictMarket.source_config_json,
+        ).where(PredictMarket.id.in_(ids))
+    ).all()
+    meta={r[0]:(int(r[1] or 50), str(r[2] or ""), _extract_ref_yes_prob(r[3])) for r in meta_rows}
+    out={}
+    for i in ids:
+        yp=units(pools[i].yes_micros) if i in pools else 0.0
+        np_=units(pools[i].no_micros) if i in pools else 0.0
+        total=yp+np_
+        trend,src_name,ref_prob=meta.get(i,(50,"",None))
+        if total>0:
+            yes_pct=round((yp/total)*100.0,1)
+            no_pct=round(100.0-yes_pct,1)
+            odds_source="POOL"
+        elif ref_prob is not None:
+            yes_pct=ref_prob
+            no_pct=round(100.0-yes_pct,1)
+            odds_source="REFERENCE"
+        else:
+            yes_pct=50.0
+            no_pct=50.0
+            odds_source="EVEN"
+        out[i]={
+            'yes_pool':yp,
+            'no_pool':np_,
+            'participants':int(counts.get(i,0)),
+            'yes_percent':yes_pct,
+            'no_percent':no_pct,
+            'odds_source':odds_source,
+            'ref_yes_prob':ref_prob,
+            'trend_score':trend,
+            'source_name':src_name,
+        }
+    return out
 
 def enrich(db,rows,demo):
     stats=aggregate(db,[r['id'] for r in rows],demo)

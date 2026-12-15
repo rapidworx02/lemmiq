@@ -24,10 +24,75 @@ from app.v29 import PredictMarket
 from app.v2138_predict import DemoPool, DemoPosition, DemoWallet
 from app.v21310_predict_q import MICRO, Pool as QPool, Position as QPosition, Wallet as QWallet
 
-EXPECTED_CATS = {"SPORTS", "CRYPTO", "ECONOMY", "TECH_AI", "ENTERTAINMENT", "WEATHER", "LEMMIQ"}
+EXPECTED_CATS = {
+    "POLYMARKET", "INDIA_CRICKET", "IPL",
+    "SPORTS", "CRYPTO", "ECONOMY", "TECH_AI", "ENTERTAINMENT", "WEATHER", "LEMMIQ",
+}
 
 
 def _mock_publish_provider(url: str, params=None, timeout: int = 10):
+    if "gamma-api.polymarket.com/markets" in url:
+        end_iso = (datetime.now(timezone.utc) + timedelta(days=5)).isoformat().replace("+00:00", "Z")
+        return [
+            {
+                "id": "pm-blocked-1",
+                "slug": "will-war-break-out",
+                "question": "Will an invasion or nuclear war start this month?",
+                "active": True,
+                "closed": False,
+                "archived": False,
+                "outcomes": '["Yes", "No"]',
+                "outcomePrices": '["0.30", "0.70"]',
+                "volume24hr": 250000.0,
+                "endDate": end_iso,
+            },
+            {
+                "id": "pm-safe-9001",
+                "slug": "fed-rate-cut-next-meeting",
+                "question": "Will the Federal Reserve cut interest rates at its next meeting?",
+                "active": True,
+                "closed": False,
+                "archived": False,
+                "outcomes": '["Yes", "No"]',
+                "outcomePrices": '["0.64", "0.36"]',
+                "volume24hr": 185000.0,
+                "endDate": end_iso,
+            },
+        ]
+    if "api.cricapi.com/v1/matches" in url:
+        kickoff = (datetime.now(timezone.utc) + timedelta(hours=18)).isoformat().replace("+00:00", "Z")
+        return {
+            "status": "success",
+            "data": [
+                {
+                    "id": "cric-u19-skip",
+                    "name": "India Under-19 vs Australia Under-19, U19 Youth ODI",
+                    "matchType": "odi",
+                    "teams": ["India U19", "Australia U19"],
+                    "dateTimeGMT": kickoff,
+                    "matchStarted": False,
+                    "matchEnded": False,
+                },
+                {
+                    "id": "cric-ind-aus-01",
+                    "name": "India vs Australia, 1st T20I, Australia Tour of India",
+                    "matchType": "t20",
+                    "teams": ["India", "Australia"],
+                    "dateTimeGMT": kickoff,
+                    "matchStarted": False,
+                    "matchEnded": False,
+                },
+                {
+                    "id": "cric-ipl-mi-csk-01",
+                    "name": "Mumbai Indians vs Chennai Super Kings, 12th Match, Indian Premier League",
+                    "matchType": "t20",
+                    "teams": ["Mumbai Indians", "Chennai Super Kings"],
+                    "dateTimeGMT": kickoff,
+                    "matchStarted": False,
+                    "matchEnded": False,
+                },
+            ],
+        }
     if "api.coingecko.com" in url:
         return {"bitcoin": {"usd": 90000.0}, "ethereum": {"usd": 3200.0}, "solana": {"usd": 180.0}}
     if "api.open-meteo.com" in url:
@@ -76,6 +141,7 @@ def test_predict_auto314_all_7_categories_publish_settle_and_fail_closed(monkeyp
 
         monkeypatch.setenv("LEMMIQ_PREDICT_Q_WAGERING_ENABLED", "true")
         monkeypatch.setenv("LEMMIQ_PREDICT_Q_TEAM_IDS", f"{admin_id},{yes_id},{no_id}")
+        monkeypatch.setenv("LEMMIQ_CRICKET_API_KEY", "test-cricketdata-key-319")
 
         with SessionLocal() as db:
             db.merge(QAdminRole(user_id=admin_id, role="MASTER_ADMIN", active=True))
@@ -100,13 +166,13 @@ def test_predict_auto314_all_7_categories_publish_settle_and_fail_closed(monkeyp
             )
             assert upd.status_code == 200 and upd.json()["daily_limit"] == 1
 
-        # 3. Publish markets across all 7 categories with mocked external feeds
+        # 3. Publish markets across all 10 categories with mocked external feeds
         with patch.object(pa, "_http_get_json", side_effect=_mock_publish_provider):
             run_pub = client.post("/v314/predict/auto/admin/run?mode=publish", headers=h_admin)
             assert run_pub.status_code == 200, run_pub.text
             pub_data = run_pub.json()["publish"]
             assert pub_data["errors"] == {}
-            assert pub_data["published"] == 7
+            assert pub_data["published"] == 10
             for cat in EXPECTED_CATS:
                 assert pub_data["by_category"][cat] == 1, f"Expected 1 published for {cat}, got {pub_data}"
 
@@ -342,3 +408,81 @@ def test_legacy_v29_dual_wallet_orphan_reconcile_and_fallbacks(monkeypatch):
 
                 ec_m = PredictMarket(source_type="AUTO314_ECONOMY", source_config_json=json.dumps({"base": "USD", "quote": "AUD", "target_rate": 1.55, "target_date": "2026-12-09"}))
                 assert pa.evaluate_market_source(db, ec_m) == (None, "fx_rate_not_published_yet")
+
+
+def test_v319_polymarket_india_cricket_ipl_and_probability_enrichment(monkeypatch):
+    import json
+    from app import predict311
+
+    monkeypatch.setenv("LEMMIQ_CRICKET_API_KEY", "test-cricketdata-key-319")
+
+    with TestClient(main_mod.app) as client:
+        r_u = client.post("/register", json={"username": "v319_player", "display_name": "V319 Player", "password": "password123"})
+        assert r_u.status_code == 200
+        h_u = {"Authorization": "Bearer " + r_u.json()["token"]}
+
+        # Inspect Demo home markets created earlier across all 10 categories
+        home = client.get("/v2138/predict/home", headers=h_u)
+        assert home.status_code == 200, home.text
+        markets = home.json()["markets"]
+        by_cat = {m["category"]: m for m in markets}
+
+        # Polymarket market imported safely (blocked war market excluded) & has REFERENCE odds 64% / 36%
+        assert "POLYMARKET" in by_cat
+        pm = by_cat["POLYMARKET"]
+        assert "Federal Reserve" in pm["question"]
+        assert pm["yes_percent"] == 64.0 and pm["no_percent"] == 36.0
+        assert pm["odds_source"] == "REFERENCE"
+        assert pm["ref_yes_prob"] == 64.0
+        assert pm["source_name"] == "Polymarket · UMA Oracle"
+
+        # India Cricket senior-only (India U19 excluded) & IPL franchise market imported with EVEN 50/50 odds before stakes
+        assert "INDIA_CRICKET" in by_cat
+        ind = by_cat["INDIA_CRICKET"]
+        assert "India" in ind["question"] and "Australia" in ind["question"] and "U19" not in ind["question"]
+        assert ind["yes_percent"] == 50.0 and ind["no_percent"] == 50.0 and ind["odds_source"] == "EVEN"
+
+        assert "IPL" in by_cat
+        ipl = by_cat["IPL"]
+        assert "Mumbai Indians" in ipl["question"] and "Chennai Super Kings" in ipl["question"]
+        assert ipl["odds_source"] == "EVEN"
+
+        # Place a Demo stake on the Polymarket market -> odds_source flips from REFERENCE to POOL (100% YES)
+        st = client.post(
+            "/v2138/predict/demo/stake",
+            headers=h_u,
+            json={"market_id": pm["id"], "outcome": "YES", "amount": "25", "request_key": "v319_poly_stake_01"},
+        )
+        assert st.status_code == 200
+        home2 = client.get("/v2138/predict/home", headers=h_u).json()
+        pm2 = next(m for m in home2["markets"] if m["id"] == pm["id"])
+        assert pm2["odds_source"] == "POOL"
+        assert pm2["yes_percent"] == 100.0 and pm2["no_percent"] == 0.0
+
+        # Test Polymarket UMA Oracle & CricketData.org fail-closed resolvers
+        with SessionLocal() as db:
+            pm_obj = PredictMarket(source_type="AUTO319_POLYMARKET", source_config_json=json.dumps({"polymarket_id": "pm-safe-9001"}))
+            with patch.object(pa, "_http_get_json", return_value={"id": "pm-safe-9001", "closed": False, "outcomes": '["Yes","No"]', "outcomePrices": '["0.72","0.28"]'}):
+                assert pa.evaluate_market_source(db, pm_obj) == (None, "polymarket_awaiting_final_resolution")
+            with patch.object(pa, "_http_get_json", return_value={"id": "pm-safe-9001", "closed": True, "outcomes": '["Yes","No"]', "outcomePrices": '["1","0"]'}):
+                assert pa.evaluate_market_source(db, pm_obj)[0] == "YES"
+            with patch.object(pa, "_http_get_json", return_value={"id": "pm-safe-9001", "closed": True, "outcomes": '["Yes","No"]', "outcomePrices": '["0","1"]'}):
+                assert pa.evaluate_market_source(db, pm_obj)[0] == "NO"
+            with patch.object(pa, "_http_get_json", return_value={"id": "pm-safe-9001", "closed": True, "outcomes": '["Yes","No"]', "outcomePrices": '["0.5","0.5"]'}):
+                assert pa.evaluate_market_source(db, pm_obj)[0] == "VOID"
+
+            ind_obj = PredictMarket(source_type="AUTO319_CRICKET", source_config_json=json.dumps({"match_id": "cric-ind-aus-01", "yes_team": "India", "no_team": "Australia"}))
+            with patch.object(pa, "_http_get_json", return_value={"status": "success", "data": {"matchEnded": True, "status": "India won by 6 wickets", "matchWinner": "India"}}):
+                assert pa.evaluate_market_source(db, ind_obj)[0] == "YES"
+            with patch.object(pa, "_http_get_json", return_value={"status": "success", "data": {"matchEnded": True, "status": "Australia won by 4 runs", "matchWinner": "Australia"}}):
+                assert pa.evaluate_market_source(db, ind_obj)[0] == "NO"
+            with patch.object(pa, "_http_get_json", return_value={"status": "success", "data": {"matchEnded": True, "status": "Match abandoned due to rain"}}):
+                assert pa.evaluate_market_source(db, ind_obj)[0] == "VOID"
+
+            ipl_obj = PredictMarket(source_type="AUTO319_CRICKET", source_config_json=json.dumps({"match_id": "cric-ipl-mi-csk-01", "yes_team": "Mumbai Indians", "no_team": "Chennai Super Kings"}))
+            with patch.object(pa, "_http_get_json", return_value={"status": "success", "data": {"matchEnded": True, "status": "Chennai Super Kings won by 12 runs", "matchWinner": "Chennai Super Kings"}}):
+                assert pa.evaluate_market_source(db, ipl_obj)[0] == "NO"
+            with patch.object(pa, "_http_get_json", return_value={"status": "success", "data": {"matchEnded": False, "status": "Match starts in 2 hours"}}):
+                assert pa.evaluate_market_source(db, ipl_obj) == (None, "match_not_final")
+            # Direct predict311 helper check
+            assert predict311._extract_ref_yes_prob('{"ref_yes_prob": 64.0}') == 64.0

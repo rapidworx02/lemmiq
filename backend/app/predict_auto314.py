@@ -1,7 +1,7 @@
-"""LEMMIQ V3.1.4 — Multi-category Q Predict auto-publish & fail-closed auto-settlement.
+"""LEMMIQ V3.1.9 — Multi-category Q Predict auto-publish & fail-closed auto-settlement.
 
-Covers all 7 Q Predict categories:
-  SPORTS, CRYPTO, ECONOMY, TECH_AI, ENTERTAINMENT, WEATHER, LEMMIQ
+Covers all 10 Q Predict categories:
+  POLYMARKET, INDIA_CRICKET, IPL, SPORTS, CRYPTO, ECONOMY, TECH_AI, ENTERTAINMENT, WEATHER, LEMMIQ
 
 Safety & Accounting:
 - Fail-closed: if any external data source is unreachable, ambiguous, or missing a final
@@ -18,6 +18,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import threading
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
@@ -48,7 +49,10 @@ LOCAL_LOCK = threading.Lock()
 TEMPLATE_PREFIX = "AUTO_V314_"
 
 CATEGORIES_314: tuple[tuple[str, str, str], ...] = (
-    ("SPORTS", "Sports", "ESPN public scoreboard & international cricket"),
+    ("POLYMARKET", "Polymarket Trending", "Polymarket Gamma public binary markets & UMA Oracle"),
+    ("INDIA_CRICKET", "India Cricket", "Senior India & India Women international matches (CricketData.org)"),
+    ("IPL", "IPL", "Official Indian Premier League franchise matches (CricketData.org)"),
+    ("SPORTS", "Sports", "ESPN public scoreboard & global sports"),
     ("CRYPTO", "Crypto", "CoinGecko spot price at UTC close"),
     ("ECONOMY", "Economy", "ECB / Frankfurter official FX reference rates"),
     ("TECH_AI", "Tech & AI", "GitHub public AI repository & Hacker News signals"),
@@ -57,6 +61,34 @@ CATEGORIES_314: tuple[tuple[str, str, str], ...] = (
     ("LEMMIQ", "LEMMIQ", "Internal LEMMIQ platform milestone metrics"),
 )
 VALID_CATS = {c[0] for c in CATEGORIES_314}
+
+_POLYMARKET_BLOCKLIST = (
+    "assassination", "assassinate", "murder", "killed", "death", "suicide",
+    "terrorism", "terrorist", "nuclear", "nuke", "bomb", "invade", "invasion",
+    "missile", "airstrike", "hostage", "shooting", "massacre", "genocide",
+    "nsfw", "porn", "sex tape", "adult film", "drug overdose", "epstein",
+    " war ", "at war", "world war",
+)
+
+_INDIA_CRICKET_BLOCK = (
+    "under 19", "under-19", "u19", "u-19", "india a", "a team", "emerging",
+    "rising stars", "academy", "development", "warm-up", "warm up",
+    "practice match", "legends", "masters", "ipl", "premier league",
+    "ranji", "vijay hazare", "syed mushtaq", "duleep", "irani", "domestic",
+)
+
+_IPL_FRANCHISES: dict[str, tuple[str, ...]] = {
+    "Chennai Super Kings": ("chennai super kings", "csk"),
+    "Mumbai Indians": ("mumbai indians", "mi"),
+    "Royal Challengers Bengaluru": ("royal challengers bengaluru", "royal challengers bangalore", "rcb"),
+    "Kolkata Knight Riders": ("kolkata knight riders", "kkr"),
+    "Sunrisers Hyderabad": ("sunrisers hyderabad", "srh"),
+    "Rajasthan Royals": ("rajasthan royals", "rr"),
+    "Delhi Capitals": ("delhi capitals", "dc"),
+    "Punjab Kings": ("punjab kings", "pbks"),
+    "Gujarat Titans": ("gujarat titans", "gt"),
+    "Lucknow Super Giants": ("lucknow super giants", "lsg"),
+}
 
 
 def now() -> datetime:
@@ -509,7 +541,292 @@ def _generate_lemmiq(db: Session, remaining: int) -> list[PredictMarketIn]:
     return specs
 
 
+def _parse_json_list(val: Any) -> list[Any]:
+    if isinstance(val, list):
+        return val
+    if isinstance(val, str):
+        s = val.strip()
+        if s.startswith("["):
+            try:
+                parsed = json.loads(s)
+                return parsed if isinstance(parsed, list) else []
+            except Exception:
+                return []
+    return []
+
+
+def _parse_iso_dt(raw: Any) -> datetime | None:
+    s = str(raw or "").strip()
+    if not s:
+        return None
+    try:
+        if len(s) == 10 and s[4] == "-" and s[7] == "-":
+            return datetime.fromisoformat(s + "T23:59:00+00:00")
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+    except Exception:
+        return None
+
+
+def _is_polymarket_blocked(item: dict[str, Any]) -> bool:
+    blob = " ".join(
+        [
+            str(item.get("question") or ""),
+            str(item.get("slug") or ""),
+            str(item.get("description") or "")[:200],
+        ]
+    ).lower()
+    padded = f" {blob} "
+    return any(term in padded for term in _POLYMARKET_BLOCKLIST)
+
+
+def _match_ipl_franchise(team_name: str) -> str:
+    low = re.sub(r"\s+", " ", str(team_name or "").strip().lower())
+    if not low or any(w in low for w in ("women", "wpl", "u19", "under 19", "legends", "academy")):
+        return ""
+    for canonical, aliases in _IPL_FRANCHISES.items():
+        if low in aliases or any(re.search(rf"\b{re.escape(a)}\b", low) for a in aliases):
+            return canonical
+    return ""
+
+
+def _fetch_cricket_fixtures() -> list[dict[str, Any]]:
+    api_key = os.getenv("LEMMIQ_CRICKET_API_KEY", "").strip()
+    if not api_key:
+        return []
+    data = _http_get_json("https://api.cricapi.com/v1/matches", {"apikey": api_key, "offset": 0})
+    if not isinstance(data, dict):
+        return []
+    if str(data.get("status") or "").lower() == "failure":
+        raise ValueError(f"CricketData API failure: {str(data.get('reason') or 'unknown')[:120]}")
+    rows = data.get("data") or []
+    return rows if isinstance(rows, list) else []
+
+
+def _generate_polymarket(db: Session, remaining: int) -> list[PredictMarketIn]:
+    if remaining <= 0:
+        return []
+    rows = _http_get_json(
+        "https://gamma-api.polymarket.com/markets",
+        {
+            "active": "true",
+            "closed": "false",
+            "archived": "false",
+            "order": "volume24hr",
+            "ascending": "false",
+            "limit": 40,
+        },
+        timeout=12,
+    )
+    if not isinstance(rows, list):
+        return []
+    specs: list[PredictMarketIn] = []
+    current = now()
+    for item in rows:
+        if len(specs) >= remaining:
+            break
+        if not isinstance(item, dict):
+            continue
+        if item.get("closed") is True or item.get("archived") is True or item.get("active") is False:
+            continue
+        pm_id = str(item.get("id") or "").strip()
+        question = re.sub(r"\s+", " ", str(item.get("question") or "").strip())
+        if not pm_id or len(question) < 10:
+            continue
+        if _is_polymarket_blocked(item):
+            continue
+        outcomes = [str(o).strip().lower() for o in _parse_json_list(item.get("outcomes"))]
+        if outcomes != ["yes", "no"]:
+            continue
+        prices_raw = _parse_json_list(item.get("outcomePrices"))
+        if len(prices_raw) != 2:
+            continue
+        try:
+            yes_prob = float(prices_raw[0])
+            no_prob = float(prices_raw[1])
+        except (TypeError, ValueError):
+            continue
+        if not (0.05 <= yes_prob <= 0.95) or not (0.05 <= no_prob <= 0.95):
+            continue
+        try:
+            vol24 = float(item.get("volume24hr") or item.get("volume24hrClob") or 0)
+        except (TypeError, ValueError):
+            vol24 = 0.0
+        if vol24 < 5000.0:
+            continue
+        end_dt = _parse_iso_dt(item.get("endDate") or item.get("endDateIso"))
+        if not end_dt or not (current + timedelta(hours=2) <= end_dt <= current + timedelta(days=30)):
+            continue
+        tag = f"poly:{pm_id}"
+        if _exists_key(db, f"{TEMPLATE_PREFIX}POLYMARKET", tag):
+            continue
+        slug = str(item.get("slug") or "").strip()
+        ref_yes_pct = round(yes_prob * 100.0, 1)
+        q_clean = question[:255]
+        close_at = max(current + timedelta(minutes=30), end_dt - timedelta(minutes=30))
+        resolve_after = end_dt + timedelta(minutes=30)
+        trend_score = min(99, max(82, int(82 + min(17, vol24 / 25000.0))))
+        specs.append(
+            PredictMarketIn(
+                question=q_clean,
+                category="POLYMARKET",
+                template_code=f"{TEMPLATE_PREFIX}POLYMARKET",
+                close_at=close_at,
+                resolve_after=resolve_after,
+                resolution_source_name="Polymarket · UMA Oracle",
+                resolution_source_url=f"https://polymarket.com/event/{slug}" if slug else "https://polymarket.com/",
+                resolution_rule=(
+                    f"Resolves YES or NO matching the finalized Polymarket UMA Oracle outcome for market #{pm_id}. "
+                    f"50/50 invalid or cancelled resolutions settle as VOID (100% stake refund). "
+                    f"Pools run independently on LEMMIQ (Demo USDT & Q Predict Q)."
+                ),
+                source_type="AUTO319_POLYMARKET",
+                source_config={
+                    "unique_tag": tag,
+                    "polymarket_id": pm_id,
+                    "slug": slug,
+                    "ref_yes_prob": ref_yes_pct,
+                    "volume24hr": round(vol24, 2),
+                },
+                trend_score=trend_score,
+                resolution_confidence=95,
+                auto_resolve=True,
+            )
+        )
+    return specs
+
+
+def _generate_india_cricket(db: Session, remaining: int) -> list[PredictMarketIn]:
+    if remaining <= 0:
+        return []
+    from .cricket312 import country as senior_country
+
+    fixtures = _fetch_cricket_fixtures()
+    specs: list[PredictMarketIn] = []
+    current = now()
+    for item in fixtures:
+        if len(specs) >= remaining:
+            break
+        if not isinstance(item, dict) or item.get("matchEnded") or item.get("matchStarted"):
+            continue
+        mid = str(item.get("id") or "").strip()
+        if not mid:
+            continue
+        name_low = str(item.get("name") or "").lower()
+        if any(w in name_low for w in _INDIA_CRICKET_BLOCK):
+            continue
+        teams = item.get("teams") or []
+        if len(teams) != 2:
+            continue
+        c0, c1 = senior_country(teams[0]), senior_country(teams[1])
+        if not c0 or not c1 or c0 == c1:
+            continue
+        if "india" not in (c0, c1):
+            continue
+        yes_team = str(teams[0] if c0 == "india" else teams[1]).strip()
+        no_team = str(teams[1] if c0 == "india" else teams[0]).strip()
+        start_dt = _parse_iso_dt(item.get("dateTimeGMT") or item.get("date"))
+        if not start_dt or not (current + timedelta(minutes=30) <= start_dt <= current + timedelta(days=14)):
+            continue
+        raw_fmt = str(item.get("matchType") or "").strip().lower()
+        fmt_label = "T20I" if raw_fmt in ("t20", "t20i") else "ODI" if raw_fmt == "odi" else "TEST" if raw_fmt == "test" else "INTL"
+        tag = f"india_cricket:{mid}"
+        if _exists_key(db, f"{TEMPLATE_PREFIX}INDIA_CRICKET", tag):
+            continue
+        resolve_hours = 5 if fmt_label == "T20I" else 9 if fmt_label == "ODI" else 120 if fmt_label == "TEST" else 10
+        specs.append(
+            PredictMarketIn(
+                question=f"Will {yes_team} defeat {no_team} ({fmt_label})?",
+                category="INDIA_CRICKET",
+                template_code=f"{TEMPLATE_PREFIX}INDIA_CRICKET",
+                close_at=start_dt - timedelta(minutes=10),
+                resolve_after=start_dt + timedelta(hours=resolve_hours),
+                resolution_source_name="CricketData.org Official Match Feed",
+                resolution_source_url="https://cricketdata.org/",
+                resolution_rule=(
+                    f"YES if {yes_team} wins the official {fmt_label} match against {no_team}; "
+                    f"NO if {no_team} wins; VOID for draw, tie without winner, abandonment or no result."
+                ),
+                source_type="AUTO319_CRICKET",
+                source_config={
+                    "unique_tag": tag,
+                    "match_id": mid,
+                    "yes_team": yes_team,
+                    "no_team": no_team,
+                    "format": fmt_label,
+                    "competition": "INDIA_CRICKET",
+                },
+                trend_score=94,
+                resolution_confidence=95,
+                auto_resolve=True,
+            )
+        )
+    return specs
+
+
+def _generate_ipl(db: Session, remaining: int) -> list[PredictMarketIn]:
+    if remaining <= 0:
+        return []
+    fixtures = _fetch_cricket_fixtures()
+    specs: list[PredictMarketIn] = []
+    current = now()
+    for item in fixtures:
+        if len(specs) >= remaining:
+            break
+        if not isinstance(item, dict) or item.get("matchEnded") or item.get("matchStarted"):
+            continue
+        mid = str(item.get("id") or "").strip()
+        if not mid:
+            continue
+        name_low = str(item.get("name") or "").lower()
+        if any(w in name_low for w in ("women", "wpl", "u19", "under 19", "legends", "warm-up", "warm up", "practice")):
+            continue
+        teams = item.get("teams") or []
+        if len(teams) != 2:
+            continue
+        t0, t1 = _match_ipl_franchise(teams[0]), _match_ipl_franchise(teams[1])
+        if not t0 or not t1 or t0 == t1:
+            continue
+        start_dt = _parse_iso_dt(item.get("dateTimeGMT") or item.get("date"))
+        if not start_dt or not (current + timedelta(minutes=30) <= start_dt <= current + timedelta(days=14)):
+            continue
+        tag = f"ipl:{mid}"
+        if _exists_key(db, f"{TEMPLATE_PREFIX}IPL", tag):
+            continue
+        specs.append(
+            PredictMarketIn(
+                question=f"Will {t0} defeat {t1} (IPL)?",
+                category="IPL",
+                template_code=f"{TEMPLATE_PREFIX}IPL",
+                close_at=start_dt - timedelta(minutes=10),
+                resolve_after=start_dt + timedelta(hours=5),
+                resolution_source_name="CricketData.org Official IPL Feed",
+                resolution_source_url="https://cricketdata.org/",
+                resolution_rule=(
+                    f"YES if {t0} wins the official IPL match against {t1} (including Super Over); "
+                    f"NO if {t1} wins; VOID for abandonment, washout or no result."
+                ),
+                source_type="AUTO319_CRICKET",
+                source_config={
+                    "unique_tag": tag,
+                    "match_id": mid,
+                    "yes_team": t0,
+                    "no_team": t1,
+                    "format": "T20",
+                    "competition": "IPL",
+                },
+                trend_score=96,
+                resolution_confidence=95,
+                auto_resolve=True,
+            )
+        )
+    return specs
+
+
 GENERATORS = {
+    "POLYMARKET": _generate_polymarket,
+    "INDIA_CRICKET": _generate_india_cricket,
+    "IPL": _generate_ipl,
     "CRYPTO": _generate_crypto,
     "WEATHER": _generate_weather,
     "ECONOMY": _generate_economy,
@@ -720,6 +1037,86 @@ def evaluate_market_source(db: Session, m: PredictMarket) -> tuple[str | None, s
         out = "YES" if yes else "NO"
         return out, f"LEMMIQ {metric} = {actual:,} vs target {op} {target:,} at {now().isoformat()}"
 
+    if st == "AUTO319_POLYMARKET":
+        pm_id = str(cfg.get("polymarket_id") or "").strip()
+        if not pm_id:
+            return None, "missing_polymarket_id"
+        data = _http_get_json(f"https://gamma-api.polymarket.com/markets/{pm_id}", timeout=12)
+        if not isinstance(data, dict):
+            return None, "invalid_polymarket_payload"
+        if data.get("closed") is not True:
+            return None, "polymarket_awaiting_final_resolution"
+        outcomes = [str(o).strip().lower() for o in _parse_json_list(data.get("outcomes"))]
+        prices_raw = _parse_json_list(data.get("outcomePrices"))
+        if len(outcomes) != 2 or len(prices_raw) != 2 or "yes" not in outcomes or "no" not in outcomes:
+            return None, "invalid_polymarket_outcomes"
+        try:
+            yp = float(prices_raw[outcomes.index("yes")])
+            np_ = float(prices_raw[outcomes.index("no")])
+        except (TypeError, ValueError):
+            return None, "invalid_polymarket_prices"
+        if yp >= 0.99 and np_ <= 0.01:
+            return "YES", f"Polymarket UMA finalized YES ({yp:.2f}/{np_:.2f}) for market #{pm_id}"
+        if np_ >= 0.99 and yp <= 0.01:
+            return "NO", f"Polymarket UMA finalized NO ({yp:.2f}/{np_:.2f}) for market #{pm_id}"
+        if 0.45 <= yp <= 0.55 and 0.45 <= np_ <= 0.55:
+            return "VOID", f"Polymarket UMA resolved 50/50 invalid/cancelled ({yp:.2f}/{np_:.2f}) for market #{pm_id}"
+        return None, "polymarket_awaiting_final_resolution"
+
+    if st == "AUTO319_CRICKET":
+        match_id = str(cfg.get("match_id") or "").strip()
+        yes_team = str(cfg.get("yes_team") or "").strip()
+        no_team = str(cfg.get("no_team") or "").strip()
+        if not match_id or not yes_team or not no_team:
+            return None, "invalid_cricket_config"
+        api_key = os.getenv("LEMMIQ_CRICKET_API_KEY", "").strip()
+        if not api_key:
+            return None, "missing_cricket_api_key"
+        data = _http_get_json("https://api.cricapi.com/v1/match_info", {"apikey": api_key, "id": match_id})
+        if not isinstance(data, dict):
+            return None, "invalid_cricket_payload"
+        if str(data.get("status") or "").lower() == "failure":
+            return None, f"cricket_api_failure: {str(data.get('reason') or '')[:80]}"
+        info = data.get("data") or {}
+        if not isinstance(info, dict):
+            return None, "missing_cricket_match_info"
+        status_txt = str(info.get("status") or "").strip()
+        low = status_txt.lower()
+        void_words = ("abandoned", "no result", "cancelled", "canceled", "washed out")
+        if info.get("matchEnded") is not True:
+            if any(w in low for w in void_words):
+                return "VOID", f"CricketData official status: {status_txt}"
+            return None, "match_not_final"
+        if any(w in low for w in (*void_words, "match drawn", "drawn", "match tied", "tied")) and "won" not in low and "super over" not in low:
+            return "VOID", f"CricketData official result: {status_txt}"
+
+        def _team_aliases(team: str) -> tuple[str, ...]:
+            tl = team.strip().lower()
+            aliases = [tl]
+            for canon, al in _IPL_FRANCHISES.items():
+                if tl == canon.lower() or tl in al:
+                    aliases.extend(al)
+                    aliases.append(canon.lower())
+            return tuple(dict.fromkeys(a for a in aliases if a))
+
+        def _matches_winner(team: str, winner_field: str, status_lower: str) -> bool:
+            wl = winner_field.strip().lower()
+            for a in _team_aliases(team):
+                if wl and (wl == a or re.search(rf"\b{re.escape(a)}\b", wl)):
+                    return True
+                if re.search(rf"\b{re.escape(a)}\s+won\b", status_lower) or re.search(rf"\b{re.escape(a)}\s+beat\b", status_lower):
+                    return True
+            return False
+
+        winner_field = str(info.get("matchWinner") or "")
+        yes_won = _matches_winner(yes_team, winner_field, low)
+        no_won = _matches_winner(no_team, winner_field, low)
+        if yes_won and not no_won:
+            return "YES", f"CricketData official result: {status_txt or winner_field}"
+        if no_won and not yes_won:
+            return "NO", f"CricketData official result: {status_txt or winner_field}"
+        return None, f"ambiguous_cricket_result: {status_txt[:120]}"
+
     return None, "unsupported_source_type"
 
 
@@ -909,6 +1306,8 @@ def run_auto_publish(db: Session, categories: list[str] | None = None) -> dict[s
 
 
 _AUTO_SETTLE_SOURCES = (
+    "AUTO319_POLYMARKET",
+    "AUTO319_CRICKET",
     "AUTO314_CRYPTO",
     "AUTO314_WEATHER",
     "AUTO314_ECONOMY",
@@ -971,7 +1370,7 @@ def run_auto_settle(db: Session, actor_id: int | None = None, categories: list[s
         try:
             outcome, evidence = evaluate_market_source(db, m)
             if outcome is None:
-                if evidence not in ("match_not_final", "fx_rate_not_published_yet"):
+                if evidence not in ("match_not_final", "fx_rate_not_published_yet", "polymarket_awaiting_final_resolution"):
                     _record_issue(db, m.id, m.category, f"Unresolved source: {evidence}")
                     issues += 1
                 continue
@@ -1036,13 +1435,15 @@ def register_predict_auto314(app, current_user, get_db):
             .limit(40)
         ).all()
         db.commit()
+        cricket_key_ok = bool(os.getenv("LEMMIQ_CRICKET_API_KEY", "").strip())
         return {
             "background_loop_enabled": auto_loop_enabled(),
+            "cricket_api_configured": cricket_key_ok,
             "categories": [
                 {
                     "category": code,
                     "label": label,
-                    "source": src,
+                    "source": src + ("" if cricket_key_ok or code not in ("INDIA_CRICKET", "IPL") else " · Set LEMMIQ_CRICKET_API_KEY in Render"),
                     "auto_publish": bool(cfgs[code].auto_publish),
                     "auto_settle": bool(cfgs[code].auto_settle),
                     "daily_limit": int(cfgs[code].daily_limit),
