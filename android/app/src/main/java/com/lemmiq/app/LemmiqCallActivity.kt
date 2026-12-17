@@ -84,15 +84,44 @@ class LemmiqCallActivity:ComponentActivity(){
     private val muted=mutableStateOf(false)
     private val speaker=mutableStateOf(false)
     private val cameraEnabled=mutableStateOf(false)
+    private val micPermissionDenied=mutableStateOf(false)
     private val remoteVideo=mutableStateOf<VideoTrack?>(null)
     private val localVideo=mutableStateOf<LocalVideoTrack?>(null)
 
     private val mediaPermission=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){grants->
         val micOk=ContextCompat.checkSelfPermission(this,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED
         val camOk=ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED
-        if(!micOk){status.value="Microphone permission is required";return@registerForActivityResult}
+        if(!micOk){
+            stopTones()
+            micPermissionDenied.value=true
+            status.value="Microphone permission denied. Grant permission or open App Settings."
+            return@registerForActivityResult
+        }
+        micPermissionDenied.value=false
         if(isVideoCall()&&!camOk)status.value="Connecting with camera off…"
         connectRoom()
+    }
+
+    private fun openAppPermissionSettings(){
+        runCatching{
+            val intent=android.content.Intent(
+                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.fromParts("package",packageName,null)
+            )
+            startActivity(intent)
+        }
+    }
+
+    override fun onResume(){
+        super.onResume()
+        if(micPermissionDenied.value && !closing && room==null){
+            val micOk=ContextCompat.checkSelfPermission(this,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED
+            if(micOk){
+                micPermissionDenied.value=false
+                status.value="Connecting…"
+                connectRoom()
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState:Bundle?){
@@ -109,7 +138,7 @@ class LemmiqCallActivity:ComponentActivity(){
         status.value=if(incoming && token.isBlank())"Incoming ${if(isVideoCall())"video" else "voice"} call" else "Ringing…"
 
         configureDefaultAudioRoute()
-        if(incoming && token.isBlank())startIncomingRingtone() else startOutgoingRingback()
+        if(incoming && token.isBlank())startIncomingRingtone()
         if(callId.isNotBlank())startCallStateWatch()
 
         setContent{
@@ -201,6 +230,16 @@ class LemmiqCallActivity:ComponentActivity(){
             Row(horizontalArrangement=Arrangement.spacedBy(18.dp)){
                 Button(onClick={answer()}){Text(if(video)"Answer video" else "Answer")}
                 Button(onClick={decline()},colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFD13B50))){Text("Decline")}
+            }
+            return
+        }
+        if(micPermissionDenied.value){
+            Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
+                Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                    Button(onClick={ensureMediaPermissions()}){Text("Grant Mic")}
+                    OutlinedButton(onClick={openAppPermissionSettings()}){Text("App Settings",color=Color.White)}
+                }
+                Button(onClick=endCall(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFD13B50))){Text("End call")}
             }
             return
         }

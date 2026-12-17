@@ -402,15 +402,31 @@ body:not(.v314-on-chats) #globalQOrb{
 /* 7. Q Predict horizontal category bar & V3.1.4 Admin Automation card */
 .v314-auto-cat-row{
   display:grid;
-  grid-template-columns:1.2fr auto auto auto auto;
+  grid-template-columns:1.35fr auto auto auto auto;
   gap:8px;
   align-items:center;
-  padding:8px 0;
+  padding:10px 0;
   border-bottom:1px solid rgba(255,255,255,.08);
   font-size:12px;
 }
+.v314-auto-cat-row > label{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  white-space:nowrap;
+}
 @media (max-width: 720px){
   .v314-auto-cat-row{
-    grid-template-columns:1fr 1fr;
+    grid-template-columns:auto auto auto 1fr;
+    row-gap:8px;
+    column-gap:10px;
+  }
+  .v314-auto-cat-row > :first-child{
+    grid-column:1 / -1;
+  }
+  .v314-auto-cat-row > button{
+    justify-self:end;
+    padding:6px 12px;
+    min-height:36px;
   }
 }

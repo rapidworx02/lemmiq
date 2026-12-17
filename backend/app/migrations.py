@@ -95,6 +95,14 @@ def _create_performance_indexes(engine):
         statements.append('CREATE INDEX IF NOT EXISTS ix_call_records_chat_started ON call_records (chat_id, started_at)')
     if "push_devices" in existing:
         statements.append('CREATE INDEX IF NOT EXISTS ix_push_devices_user_updated ON push_devices (user_id, updated_at)')
+    if "q_predict_markets" in existing:
+        statements.append('CREATE INDEX IF NOT EXISTS ix_q_predict_markets_status_close ON q_predict_markets (status, close_at)')
+    if "v21310_predict_q_positions" in existing:
+        statements.append('CREATE INDEX IF NOT EXISTS ix_v21310_q_pos_user_status ON v21310_predict_q_positions (user_id, status)')
+    if "v2138_predict_demo_positions" in existing:
+        statements.append('CREATE INDEX IF NOT EXISTS ix_v2138_demo_pos_user_status ON v2138_predict_demo_positions (user_id, status)')
+    if "v318_networker_sales" in existing:
+        statements.append('CREATE INDEX IF NOT EXISTS ix_v318_net_sales_referrer ON v318_networker_sales (referrer_user_id, eligible_for_rank)')
     if not statements:return
     with engine.begin() as conn:
         for sql in statements:conn.execute(text(sql))

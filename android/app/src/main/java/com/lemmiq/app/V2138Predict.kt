@@ -33,7 +33,7 @@ import org.json.JSONObject
 import java.util.Locale
 import java.util.UUID
 
-private val predictClientV2138=OkHttpClient()
+private val predictClientV2138=LemmiqHttp.client
 private fun formatDemoV2138(value:Double):String=String.format(Locale.US,"%,.2f",value)
 
 private suspend fun predictApiV2138(ctx:Context,path:String,body:JSONObject?=null):JSONObject=withContext(Dispatchers.IO){

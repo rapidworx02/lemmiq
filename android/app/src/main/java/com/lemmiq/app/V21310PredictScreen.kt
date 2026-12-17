@@ -34,7 +34,7 @@ import org.json.JSONObject
 import java.util.Locale
 import java.util.UUID
 
-private val pQClient = OkHttpClient()
+private val pQClient = LemmiqHttp.client
 private fun pqNumber(n:Double)=String.format(Locale.US,"%,.2f",n)
 private suspend fun pqCall(ctx:Context,path:String,body:JSONObject?=null,method:String="GET"):JSONObject=withContext(Dispatchers.IO){
     val r=Request.Builder().url(BuildConfig.API_BASE_URL.trimEnd('/')+path).apply{

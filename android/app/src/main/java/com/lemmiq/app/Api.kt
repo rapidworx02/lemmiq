@@ -22,7 +22,7 @@ class SessionStore(context:Context){
 }
 
 class Api(private val store:SessionStore){
-    private val client=OkHttpClient()
+    private val client=LemmiqHttp.client
     private val mediaClient=client.newBuilder()
         .connectTimeout(25,TimeUnit.SECONDS)
         .readTimeout(120,TimeUnit.SECONDS)

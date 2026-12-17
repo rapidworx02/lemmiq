@@ -486,3 +486,102 @@ def test_v319_polymarket_india_cricket_ipl_and_probability_enrichment(monkeypatc
                 assert pa.evaluate_market_source(db, ipl_obj) == (None, "match_not_final")
             # Direct predict311 helper check
             assert predict311._extract_ref_yes_prob('{"ref_yes_prob": 64.0}') == 64.0
+
+
+def test_v3110_fallbacks_cricket_cache_permissions_and_batch_chats(monkeypatch):
+    import json
+    import requests as req_lib
+
+    monkeypatch.setenv("LEMMIQ_CRICKET_API_KEY", "test-cricketdata-key-3110")
+    pa._reset_cricket_cache_for_tests()
+
+    with TestClient(main_mod.app) as client:
+        # 1. Permissions-Policy must allow microphone & camera for self (fixes browser calling permission issues)
+        h_resp = client.get("/health")
+        assert h_resp.status_code == 200 and h_resp.json()["version"] == "3.1.10"
+        pp = h_resp.headers.get("Permissions-Policy", "")
+        assert "microphone=(self)" in pp and "camera=(self)" in pp
+
+        # 2. Economy ReadTimeout -> ExchangeRate-API fallback resolves cleanly
+        def _mock_econ_and_ent_fallback(url: str, params=None, timeout: int = 15):
+            if "frankfurter" in url:
+                raise req_lib.ReadTimeout("Simulated Frankfurter ReadTimeout")
+            if "open.er-api.com" in url:
+                return {"result": "success", "time_last_update_unix": 1797465600, "rates": {"AUD": 1.5800}}
+            if "marketingtools.apple.com" in url or "applemarketingtools.com" in url:
+                raise req_lib.HTTPError("Simulated 503 HTTPError")
+            if "itunes.apple.com/us/rss/topsongs" in url:
+                return {
+                    "feed": {
+                        "entry": [
+                            {
+                                "id": {"attributes": {"im:id": "track-620"}},
+                                "im:name": {"label": "Hit Song"},
+                                "im:artist": {"label": "Artist"},
+                            }
+                        ]
+                    }
+                }
+            raise AssertionError(f"Unexpected URL: {url}")
+
+        with SessionLocal() as db:
+            with patch.object(pa, "_http_get_json", side_effect=_mock_econ_and_ent_fallback):
+                ec_m = PredictMarket(
+                    source_type="AUTO314_ECONOMY",
+                    source_config_json=json.dumps({"base": "USD", "quote": "AUD", "target_rate": 1.55, "target_date": "2026-12-01"}),
+                )
+                out_ec, ev_ec = pa.evaluate_market_source(db, ec_m)
+                assert out_ec == "YES" and "ExchangeRate-API" in ev_ec
+
+                ent_m = PredictMarket(
+                    source_type="AUTO314_ENTERTAINMENT",
+                    source_config_json=json.dumps({
+                        "track_id": "track-620",
+                        "chart_kind": "songs",
+                        "feed_url": "https://rss.applemarketingtools.com/api/v2/us/music/most-played/5/songs.json",
+                    }),
+                )
+                out_ent, ev_ent = pa.evaluate_market_source(db, ent_m)
+                assert out_ent == "YES" and "iTunes" in ev_ent
+
+        # 3. CricketData shared 3-hour fixture cache: India Cricket + IPL share ONE /v1/matches hit
+        cric_calls = {"n": 0}
+        kickoff = (datetime.now(timezone.utc) + timedelta(hours=12)).isoformat().replace("+00:00", "Z")
+
+        def _mock_cric_once(url: str, params=None, timeout: int = 15):
+            cric_calls["n"] += 1
+            return {
+                "status": "success",
+                "data": [
+                    {"id": "c3110-ind", "name": "India vs England T20I", "matchType": "t20", "teams": ["India", "England"], "dateTimeGMT": kickoff, "matchStarted": False, "matchEnded": False},
+                    {"id": "c3110-ipl", "name": "RCB vs KKR IPL", "matchType": "t20", "teams": ["Royal Challengers Bengaluru", "Kolkata Knight Riders"], "dateTimeGMT": kickoff, "matchStarted": False, "matchEnded": False},
+                ],
+            }
+
+        with SessionLocal() as db:
+            with patch.object(pa, "_http_get_json", side_effect=_mock_cric_once):
+                ind_specs = pa._generate_india_cricket(db, 2)
+                ipl_specs = pa._generate_ipl(db, 2)
+                assert len(ind_specs) == 1 and len(ipl_specs) == 1
+                assert cric_calls["n"] == 1  # Shared cache avoided duplicate API hit!
+
+        # Quota exhausted response enters cooldown gracefully instead of crashing
+        pa._reset_cricket_cache_for_tests()
+        with patch.object(pa, "_http_get_json", return_value={"status": "failure", "reason": "hits today exceeded hits limit"}):
+            assert pa._fetch_cricket_fixtures() == []
+            assert pa._CRICKET_FIXTURES_CACHE["quota_until"] > 0
+
+        # 4. Batch /chats and /chats/{id}/messages return exact expected fields
+        r1 = client.post("/register", json={"username": "v3110_alice", "display_name": "Alice", "password": "password123"})
+        r2 = client.post("/register", json={"username": "v3110_bob", "display_name": "Bob", "password": "password123"})
+        assert r1.status_code == 200 and r2.status_code == 200
+        h1 = {"Authorization": "Bearer " + r1.json()["token"]}
+        h2 = {"Authorization": "Bearer " + r2.json()["token"]}
+        chat = client.post("/chats/direct", headers=h1, json={"user_id": r2.json()["user"]["id"]}).json()
+        m1 = client.post(f"/chats/{chat['id']}/messages", headers=h1, json={"text": "Fast batch hello!"}).json()
+        assert m1["text"] == "Fast batch hello!"
+        msgs = client.get(f"/chats/{chat['id']}/messages", headers=h2).json()
+        assert len(msgs) == 1 and msgs[0]["text"] == "Fast batch hello!" and msgs[0]["reactions"] == []
+        chats_list = client.get("/chats", headers=h2).json()
+        row = next(c for c in chats_list if c["id"] == chat["id"])
+        assert row["last_message"] == "Fast batch hello!" and row["unread"] == 1

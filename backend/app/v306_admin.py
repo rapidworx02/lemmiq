@@ -41,7 +41,13 @@ def master(db,u):
         raise HTTPException(403,'Master Admin required')
 def calling_allowed(db,u):
     policy=db.get(CallPolicy306,1)
-    if policy and policy.paid_only and _tier_code(db,u.id) not in {'STARTER_10','PLUS_50','PRO_100','PREMIUM_500','ELITE_1000'}:
+    if not (policy and policy.paid_only):
+        return
+    from .v28 import QAdminRole
+    role=db.get(QAdminRole,u.id)
+    if role and role.active and role.role=='MASTER_ADMIN':
+        return
+    if _tier_code(db,u.id) not in {'STARTER_10','PLUS_50','PRO_100','PREMIUM_500','ELITE_1000'}:
         raise HTTPException(403,'An active Q Starter Pack or higher is required to make calls.')
 
 def register_v306_admin(app,current_user,get_db):

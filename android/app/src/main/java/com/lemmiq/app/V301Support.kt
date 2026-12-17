@@ -22,7 +22,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
-private val support301Client=OkHttpClient()
+private val support301Client=LemmiqHttp.client
 private fun open301(ctx:Context,url:String){
     runCatching{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}.onFailure{Toast.makeText(ctx,"Open app.lemmiq.com in your browser",Toast.LENGTH_LONG).show()}
 }

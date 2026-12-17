@@ -10,6 +10,8 @@ import json
 import os
 import secrets
 import hmac
+import threading
+import time
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -33,9 +35,30 @@ class UserCredentialRevisionV2123(Base):
     reset_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+_REV_CACHE_LOCK = threading.Lock()
+_REV_CACHE: dict[int, tuple[int, float]] = {}
+_REV_CACHE_TTL_SEC = 15.0
+
+
+def invalidate_user_version_cache(user_id: int) -> None:
+    with _REV_CACHE_LOCK:
+        _REV_CACHE.pop(int(user_id), None)
+
+
 def version_for_user(db: Session, user_id: int) -> int:
-    state = db.get(UserCredentialRevisionV2123, user_id)
-    return int(state.revision) if state else 0
+    uid = int(user_id)
+    now_ts = time.monotonic()
+    with _REV_CACHE_LOCK:
+        cached = _REV_CACHE.get(uid)
+        if cached and cached[1] > now_ts:
+            return cached[0]
+    state = db.get(UserCredentialRevisionV2123, uid)
+    rev = int(state.revision) if state else 0
+    with _REV_CACHE_LOCK:
+        if len(_REV_CACHE) > 10_000:
+            _REV_CACHE.clear()
+        _REV_CACHE[uid] = (rev, now_ts + _REV_CACHE_TTL_SEC)
+    return rev
 
 
 def official_user(db: Session):
@@ -159,6 +182,7 @@ def register_v2123_support(app, current_user, get_db, hash_password):
             reason=body.reason.strip(),
         ))
         db.commit()
+        invalidate_user_version_cache(target.id)
         return {
             "user_id": target.id,
             "username": target.username,

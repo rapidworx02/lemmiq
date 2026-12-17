@@ -24,7 +24,7 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.time.OffsetDateTime
 
-private val v2137Client = OkHttpClient()
+private val v2137Client = LemmiqHttp.client
 
 private suspend fun cricketFixturesV2137(ctx: Context): Pair<String, List<JSONObject>> = withContext(Dispatchers.IO) {
     val url=BuildConfig.API_BASE_URL.trimEnd('/')+"/v2137/cricket/fixtures"

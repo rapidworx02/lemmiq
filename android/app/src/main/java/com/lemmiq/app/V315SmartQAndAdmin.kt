@@ -35,7 +35,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
-private val v315HttpClient = OkHttpClient()
+private val v315HttpClient = LemmiqHttp.client
 
 private suspend fun v315Api(
     ctx: Context,

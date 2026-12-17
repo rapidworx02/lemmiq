@@ -39,7 +39,7 @@ private val v317Purple = Color(0xFF6C4DFF)
 private val v317Soft = Color(0xFFF5F3FF)
 private val v317Ink = Color(0xFF17142B)
 private val v317Muted = Color(0xFF6B6392)
-private val v317Http = OkHttpClient()
+private val v317Http = LemmiqHttp.client
 
 /** Creates an app-private cache URI via FileProvider for ActivityResultContracts.TakePicture(). */
 fun createCameraPhotoUri317(ctx: Context): Uri {

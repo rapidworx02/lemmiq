@@ -1351,12 +1351,51 @@ function startCallTimer(){
   clearInterval(state.callTimerHandle);state.callSeconds=0;$("callTimer").textContent="00:00";
   state.callTimerHandle=setInterval(()=>{$("callTimer").textContent=formatDuration(++state.callSeconds)},1000);
 }
+function friendlyCallMediaError(err,isVideo){
+  const raw=String(err?.name||"")+" "+String(err?.message||err||"");
+  if(/NotAllowedError|PermissionDeniedError|permission\s*denied/i.test(raw)){
+    return isVideo
+      ?"Microphone/camera permission denied. Tap the lock/site-settings icon in your browser address bar → Permissions → Allow Microphone & Camera, then try again."
+      :"Microphone permission denied. Tap the lock/site-settings icon in your browser address bar → Permissions → Allow Microphone, then try again.";
+  }
+  if(/NotFoundError|DevicesNotFoundError|requested device not found/i.test(raw)){
+    return "No microphone found on this device. Connect a mic/headset and try again.";
+  }
+  if(/NotReadableError|TrackStartError|could not start/i.test(raw)){
+    return "Microphone is busy in another app or tab. Close the other call/recorder and try again.";
+  }
+  return err?.message||"Could not access microphone for call.";
+}
+async function requestCallMediaPermission(isVideo){
+  if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){
+    throw new Error("Calling requires HTTPS and a browser that supports microphone access.");
+  }
+  // Request inside the user click gesture before async API calls so iOS Safari / Android Chrome never drop activation.
+  try{
+    const s=await navigator.mediaDevices.getUserMedia(isVideo?{audio:true,video:{facingMode:"user"}}:{audio:true});
+    s.getTracks().forEach(t=>{try{t.stop()}catch{}});
+    return {audio:true,video:!!isVideo};
+  }catch(firstErr){
+    if(isVideo){
+      try{
+        const audioOnly=await navigator.mediaDevices.getUserMedia({audio:true});
+        audioOnly.getTracks().forEach(t=>{try{t.stop()}catch{}});
+        toast("Camera permission denied or unavailable. Continuing with voice only.",true);
+        return {audio:true,video:false};
+      }catch(audioErr){
+        throw new Error(friendlyCallMediaError(audioErr,true));
+      }
+    }
+    throw new Error(friendlyCallMediaError(firstErr,false));
+  }
+}
 async function beginCall(chatId,person,callType="VOICE"){
   if(state.callPhase!=="idle"){
     toast("You already have a call in progress.",true);return;
   }
   state.callPhase="starting";state.callType=String(callType||"VOICE").toUpperCase();state.cameraFacing="user";
   try{
+    await requestCallMediaPermission(state.callType==="VIDEO");
     // V2132_BUSY_RECHECK: only retry if LiveKit confirms the old room is absent.
     const payload={method:"POST",body:JSON.stringify({chat_id:chatId,call_type:state.callType})};
     let join;
@@ -1379,9 +1418,12 @@ async function beginCall(chatId,person,callType="VOICE"){
       }
     },45000);
   }catch(e){
-    state.callPhase="idle";state.callId=null;cleanupRemoteAudio();stopRing();
+    const strayId=state.callId;const strayRoom=state.callRoom;
+    state.callPhase="idle";state.callId=null;state.callRoom=null;cleanupRemoteAudio();stopRing();
+    try{strayRoom?.disconnect()}catch{}
+    if(strayId)api(`/v24/calls/${strayId}/end`,{method:"POST"}).catch(()=>{});
     $("callOverlay")?.classList.add("hidden");
-    toast(e.message||"Could not start call",true);
+    toast(friendlyCallMediaError(e,state.callType==="VIDEO"),true);
   }
 }
 async function beginVoiceCall(chatId,person){return beginCall(chatId,person,"VOICE")}
@@ -1395,7 +1437,7 @@ function prepareCallUi(user,stateText="Ringing…"){
   $("callPerson").textContent=user?.display_name||"LEMMIQ user";
   $("callAvatar").innerHTML=user?.avatar_url?`<img src="${escapeHtml(user.avatar_url)}">`:escapeHtml(initials(user?.display_name||"LEMMIQ"));
   $("callEyebrow").textContent=video?"LEMMIQ VIDEO":"LEMMIQ VOICE";
-  $("callFoot").textContent="LEMMIQ V3.1.6";
+  $("callFoot").textContent="LEMMIQ V3.1.10";
   $("callVideoStage").classList.toggle("hidden",!video);
   $("callAvatar").classList.toggle("hidden",video);
   $("cameraCallBtn").classList.toggle("hidden",!video);
@@ -1493,10 +1535,16 @@ function showIncomingCall(p){
   $("incAnswer").onclick=async()=>{
     stopRing();
     try{
+      await requestCallMediaPermission(video);
       const join=await api(`/v24/calls/${p.call_id}/join`,{method:"POST"});
       closeModal();state.callPhase="connecting";prepareCallUi({display_name:p.caller_name||"LEMMIQ user",avatar_url:p.caller_avatar_url},"Connecting…");
       await connectCallRoom(join,p.caller_name||"LEMMIQ user",true);
-    }catch(e){state.callId=null;state.callPhase="idle";closeModal();$("callOverlay")?.classList.add("hidden");toast(e.message,true)}
+    }catch(e){
+      const strayRoom=state.callRoom;state.callRoom=null;
+      try{strayRoom?.disconnect()}catch{}
+      state.callId=null;state.callPhase="idle";closeModal();$("callOverlay")?.classList.add("hidden");
+      toast(friendlyCallMediaError(e,video),true);
+    }
   };
 }
 async function endVoiceCall(notify=true){

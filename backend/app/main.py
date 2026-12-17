@@ -29,7 +29,7 @@ from .business_agent import (profile_for, profile_json, knowledge_json, chat_set
 SECRET = os.getenv("LEMMIQ_JWT_SECRET", "")
 if len(SECRET) < 32 or SECRET.startswith("CHANGE_"):
     raise RuntimeError("Set a long random LEMMIQ_JWT_SECRET in backend/.env before starting the server")
-app = FastAPI(title="LEMMIQ Server", version="3.1.9")
+app = FastAPI(title="LEMMIQ Server", version="3.1.10")
 from fastapi.middleware.gzip import GZipMiddleware
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 connections: Dict[int, Set[WebSocket]] = {}
@@ -44,7 +44,15 @@ async def lemmiq_server_timing(request, call_next):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
-    response.headers.setdefault("Permissions-Policy", "geolocation=(), payment=()")
+    response.headers.setdefault("Permissions-Policy", "geolocation=(), payment=(), microphone=(self), camera=(self)")
+    path = request.url.path
+    if path.startswith("/web/"):
+        if path in ("/web/", "/web/index.html", "/web/sw.js"):
+            response.headers.setdefault("Cache-Control", "no-cache")
+        elif request.url.query and "v=" in request.url.query and path.endswith((".js", ".css", ".png", ".svg", ".webp", ".woff2")):
+            response.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
+        elif path.endswith((".png", ".ico", ".svg", ".webp")):
+            response.headers.setdefault("Cache-Control", "public, max-age=86400")
     if elapsed_ms>=750:
         logging.getLogger("lemmiq.performance").warning(
             "Slow request %.1f ms %s %s", elapsed_ms, request.method, request.url.path
@@ -175,6 +183,163 @@ def msg_json(m: Message, db: Session | None = None):
         else:
             data["reply_to"] = None
     return data
+
+
+def msgs_json_batch(rows: list[Message], db: Session) -> list[dict]:
+    """V3.1.10 batch serializer: replaces 5*N per-message queries with 6 constant IN() queries."""
+    if not rows:
+        return []
+    from .models import ForwardedMessage
+    mids = [m.id for m in rows]
+    fwd_ids = set(
+        db.scalars(
+            select(ForwardedMessage.message_id).where(
+                ForwardedMessage.kind == "direct", ForwardedMessage.message_id.in_(mids)
+            )
+        ).all()
+    )
+    metas = {x.message_id: x for x in db.scalars(select(MessageMeta).where(MessageMeta.message_id.in_(mids))).all()}
+    attaches = {x.message_id: x for x in db.scalars(select(MessageAttachment).where(MessageAttachment.message_id.in_(mids))).all()}
+    voice_ids = [mid for mid, a in attaches.items() if a.kind == "VOICE"]
+    voices = {x.message_id: x for x in db.scalars(select(VoiceNote).where(VoiceNote.message_id.in_(voice_ids))).all()} if voice_ids else {}
+    rx_map: dict[int, dict[str, list[int]]] = {}
+    for r in db.scalars(select(MessageReaction).where(MessageReaction.message_id.in_(mids))).all():
+        rx_map.setdefault(r.message_id, {}).setdefault(r.emoji, []).append(r.user_id)
+    reply_ids = sorted({x.reply_to_message_id for x in metas.values() if x.reply_to_message_id})
+    parents = {x.id: x for x in db.scalars(select(Message).where(Message.id.in_(reply_ids))).all()} if reply_ids else {}
+    parent_metas = {x.message_id: x for x in db.scalars(select(MessageMeta).where(MessageMeta.message_id.in_(reply_ids))).all()} if reply_ids else {}
+
+    out: list[dict] = []
+    for m in rows:
+        meta = metas.get(m.id)
+        deleted = bool(meta and meta.deleted_for_everyone)
+        effective_text = "This message was deleted" if deleted else ((meta.edited_text if meta and meta.edited_text is not None else m.text) or "")
+        attach = None if deleted else attaches.get(m.id)
+        voice = voices.get(m.id) if attach and attach.kind == "VOICE" else None
+        grouped = rx_map.get(m.id, {})
+        reply_obj = None
+        if meta and meta.reply_to_message_id:
+            parent = parents.get(meta.reply_to_message_id)
+            if parent:
+                pm = parent_metas.get(parent.id)
+                ptext = "This message was deleted" if pm and pm.deleted_for_everyone else ((pm.edited_text if pm and pm.edited_text is not None else parent.text) or "")
+                reply_obj = {"id": parent.id, "sender_id": parent.sender_id, "text": ptext[:300]}
+        out.append({
+            "id": m.id,
+            "chat_id": m.chat_id,
+            "sender_id": m.sender_id,
+            "text": effective_text,
+            "created_at": m.created_at.isoformat(),
+            "read_at": m.read_at.isoformat() if m.read_at else None,
+            "ai_generated": m.ai_generated,
+            "edited_at": meta.edited_at.isoformat() if meta and meta.edited_at else None,
+            "deleted_for_everyone": deleted,
+            "forwarded": (m.id in fwd_ids) and not deleted,
+            "reply_to_message_id": meta.reply_to_message_id if meta else None,
+            "attachment": ({
+                "kind": attach.kind, "name": attach.original_name,
+                "mime_type": attach.mime_type, "size_bytes": attach.size_bytes,
+                "media_id": attach.message_id if attach.object_key else None,
+                "contact_name": attach.contact_name, "contact_phone": attach.contact_phone,
+                "duration_ms": voice.duration_ms if voice else None, "transcript": voice.transcript if voice else None,
+            } if attach else None),
+            "reactions": [{"emoji": emoji, "user_ids": uids, "count": len(uids)} for emoji, uids in grouped.items()],
+            "reply_to": reply_obj,
+        })
+    return out
+
+
+def chats_json_batch(db: Session, rows: list[Chat], uid: int) -> list[dict]:
+    """V3.1.10 batch chat-list serializer: collapses ~8*N queries into 7 constant queries."""
+    if not rows:
+        return []
+    cids = [c.id for c in rows]
+    oids = sorted({c.user2_id if c.user1_id == uid else c.user1_id for c in rows})
+    users = {x.id: x for x in db.scalars(select(User).where(User.id.in_(oids))).all()}
+    settings_map = {
+        x.chat_id: x
+        for x in db.scalars(select(ChatSetting).where(ChatSetting.user_id == uid, ChatSetting.chat_id.in_(cids))).all()
+    }
+    prefs_map = {
+        x.chat_id: x
+        for x in db.scalars(select(ChatPreference).where(ChatPreference.user_id == uid, ChatPreference.chat_id.in_(cids))).all()
+    }
+    biz_enabled = set(
+        db.scalars(
+            select(BusinessChatSetting.chat_id).where(
+                BusinessChatSetting.user_id == uid,
+                BusinessChatSetting.chat_id.in_(cids),
+                BusinessChatSetting.enabled.is_(True),
+            )
+        ).all()
+    )
+    created_defaults = False
+    for c in rows:
+        if c.id not in settings_map:
+            s = ChatSetting(chat_id=c.id, user_id=uid)
+            db.add(s)
+            settings_map[c.id] = s
+            created_defaults = True
+        if c.id not in prefs_map:
+            p = ChatPreference(chat_id=c.id, user_id=uid)
+            db.add(p)
+            prefs_map[c.id] = p
+            created_defaults = True
+    if created_defaults:
+        db.commit()
+
+    hidden_ids = select(MessageHidden.message_id).where(MessageHidden.user_id == uid)
+    last_id_rows = db.execute(
+        select(Message.chat_id, func.max(Message.id))
+        .where(Message.chat_id.in_(cids), ~Message.id.in_(hidden_ids))
+        .group_by(Message.chat_id)
+    ).all()
+    last_id_by_chat = {r[0]: r[1] for r in last_id_rows if r[1] is not None}
+    last_mids = list(last_id_by_chat.values())
+    last_msgs = {x.id: x for x in db.scalars(select(Message).where(Message.id.in_(last_mids))).all()} if last_mids else {}
+    last_metas = {x.message_id: x for x in db.scalars(select(MessageMeta).where(MessageMeta.message_id.in_(last_mids))).all()} if last_mids else {}
+    unread_rows = db.execute(
+        select(Message.chat_id, func.count())
+        .where(
+            Message.chat_id.in_(cids),
+            Message.sender_id != uid,
+            Message.read_at.is_(None),
+            ~Message.id.in_(hidden_ids),
+        )
+        .group_by(Message.chat_id)
+    ).all()
+    unread_by_chat = {r[0]: int(r[1] or 0) for r in unread_rows}
+
+    out: list[dict] = []
+    for c in rows:
+        oid = c.user2_id if c.user1_id == uid else c.user1_id
+        other = users.get(oid)
+        if not other:
+            continue
+        s = settings_map[c.id]
+        pref = prefs_map[c.id]
+        lmid = last_id_by_chat.get(c.id)
+        last = last_msgs.get(lmid) if lmid else None
+        last_text = None
+        if last:
+            lm = last_metas.get(last.id)
+            last_text = "This message was deleted" if lm and lm.deleted_for_everyone else ((lm.edited_text if lm and lm.edited_text is not None else last.text) or "")
+        out.append({
+            "id": c.id,
+            "other_user": user_json(other),
+            "category": s.category,
+            "ai_mode": "OFF" if c.id in biz_enabled else s.ai_mode,
+            "tone": s.tone,
+            "last_message": last_text,
+            "updated_at": c.updated_at.isoformat(),
+            "unread": unread_by_chat.get(c.id, 0),
+            "pinned": pref.pinned,
+            "archived": pref.archived,
+            "favourite": pref.favourite,
+            "muted_until": pref.muted_until.isoformat() if pref.muted_until else None,
+            "draft_text": pref.draft_text,
+        })
+    return out
 
 def push_tokens(db:Session, uid:int):
     return [x.token for x in db.scalars(select(PushDevice).where(PushDevice.user_id == uid)).all()]
@@ -343,7 +508,8 @@ def search_users(q: str, u: User = Depends(current_user), db: Session = Depends(
 def chats(u: User = Depends(current_user), db: Session = Depends(get_db)):
     rows = db.scalars(select(Chat).where(or_(Chat.user1_id == u.id, Chat.user2_id == u.id)).order_by(Chat.updated_at.desc())).all()
     from .v2134_professional import is_legacy_paid_thread
-    return [chat_json(db,c,u.id) for c in rows if not is_legacy_paid_thread(db,c.id)]
+    visible = [c for c in rows if not is_legacy_paid_thread(db, c.id)]
+    return chats_json_batch(db, visible, u.id)
 
 @app.post("/chats/direct")
 def direct(body: Direct, u: User = Depends(current_user), db: Session = Depends(get_db)):
@@ -375,7 +541,7 @@ def messages(cid: int, limit: int = 700, before: int | None = None, u: User = De
         q=q.where(Message.id < before)
     rows=db.scalars(q.order_by(Message.id.desc()).limit(safe_limit)).all()
     rows=list(reversed(rows))
-    return [msg_json(m, db) for m in rows]
+    return msgs_json_batch(rows, db)
 
 @app.post("/chats/{cid}/messages")
 async def send(cid: int, body: Msg, background: BackgroundTasks, u: User = Depends(current_user), db: Session = Depends(get_db)):

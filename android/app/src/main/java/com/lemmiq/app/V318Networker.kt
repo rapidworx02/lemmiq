@@ -34,7 +34,7 @@ import org.json.JSONObject
 import java.util.Locale
 import java.util.UUID
 
-private val v318Client = OkHttpClient()
+private val v318Client = LemmiqHttp.client
 private val v318Purple = Color(0xFF6C4DFF)
 private val v318Ink = Color(0xFF17142B)
 private val v318Muted = Color(0xFF6B6392)

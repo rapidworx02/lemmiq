@@ -25,7 +25,7 @@ import java.time.OffsetDateTime
 import java.util.Locale
 import java.util.UUID
 
-private val tradingClient313 = OkHttpClient()
+private val tradingClient313 = LemmiqHttp.client
 
 private suspend fun tradingCall313(
     ctx: Context,

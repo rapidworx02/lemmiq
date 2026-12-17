@@ -10,7 +10,7 @@ from sqlalchemy.orm import Mapped,mapped_column,Session
 from .database import Base
 from .models import User
 from .v28 import QAdminRole,QAdminAuditLog
-from .v2123_support import UserCredentialRevisionV2123,official_user
+from .v2123_support import UserCredentialRevisionV2123,official_user,invalidate_user_version_cache
 
 def now():return datetime.now(timezone.utc)
 def aware(t):return t.replace(tzinfo=timezone.utc) if t.tzinfo is None else t
@@ -113,7 +113,7 @@ def register_v301_support(app,current_user,get_db,hash_password,disconnect=None)
         uid=u.id
         if t.reset_admin:
             db.add(QAdminAuditLog(admin_user_id=t.reset_admin,action='GUEST_RECOVERY_COMPLETED',target_user_id=uid,before_json='{}',after_json=json.dumps({'ticket_id':t.id,'credential_revision':rev.revision}),reason='Single-use guest recovery completed'))
-        revoke(t);t.status='RESOLVED';t.updated=now();db.commit()
+        revoke(t);t.status='RESOLVED';t.updated=now();db.commit();invalidate_user_version_cache(uid)
         if disconnect:background.add_task(disconnect,uid)
         return {'ok':True,'sessions_revoked':True}
     @router.get('/admin/access')

@@ -20,6 +20,7 @@ import logging
 import os
 import re
 import threading
+import time
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
@@ -145,33 +146,123 @@ def _ensure_configs(db: Session) -> dict[str, PredictAutoCategory314]:
     return rows
 
 
-def _http_get_json(url: str, params: dict | None = None, timeout: int = 10) -> Any:
-    current_url = url
-    current_params = params
-    for _ in range(3):
-        r = requests.get(
-            current_url,
-            params=current_params,
-            headers={"User-Agent": "LEMMIQ-PredictAuto/3.1.6", "Accept": "application/json"},
-            timeout=timeout,
-            allow_redirects=False,
-        )
-        if r.status_code in (301, 302, 303, 307, 308):
-            loc = (r.headers.get("location") or "").strip()
-            if not loc.startswith("https://"):
-                raise ValueError(f"Blocked non-HTTPS redirect ({r.status_code})")
-            current_url = loc
-            current_params = None
-            continue
-        r.raise_for_status()
-        if r.status_code != 200:
-            raise ValueError(f"Unexpected HTTP {r.status_code}")
-        if len(r.content) > 2_500_000:
-            raise ValueError("Provider payload exceeds 2.5 MB limit")
-        if not r.content.strip():
-            raise ValueError("Empty provider response body")
-        return r.json()
-    raise ValueError("Too many redirects from provider")
+def _http_get_json(url: str, params: dict | None = None, timeout: int = 15) -> Any:
+    last_exc: Exception | None = None
+    for attempt in range(2):
+        current_url = url
+        current_params = params
+        try:
+            for _ in range(3):
+                r = requests.get(
+                    current_url,
+                    params=current_params,
+                    headers={"User-Agent": "LEMMIQ-PredictAuto/3.1.10", "Accept": "application/json"},
+                    timeout=timeout,
+                    allow_redirects=False,
+                )
+                if r.status_code in (301, 302, 303, 307, 308):
+                    loc = (r.headers.get("location") or "").strip()
+                    if not loc.startswith("https://"):
+                        raise ValueError(f"Blocked non-HTTPS redirect ({r.status_code})")
+                    current_url = loc
+                    current_params = None
+                    continue
+                if r.status_code in (429, 502, 503, 504) and attempt == 0:
+                    raise requests.HTTPError(f"Transient HTTP {r.status_code}", response=r)
+                r.raise_for_status()
+                if r.status_code != 200:
+                    raise ValueError(f"Unexpected HTTP {r.status_code}")
+                if len(r.content) > 2_500_000:
+                    raise ValueError("Provider payload exceeds 2.5 MB limit")
+                if not r.content.strip():
+                    raise ValueError("Empty provider response body")
+                return r.json()
+            raise ValueError("Too many redirects from provider")
+        except (requests.Timeout, requests.ConnectionError, requests.HTTPError) as exc:
+            last_exc = exc
+            if attempt == 0:
+                time.sleep(0.6)
+                continue
+            raise
+    if last_exc:
+        raise last_exc
+    raise ValueError("Provider request failed")
+
+
+def _fetch_fx_rates(base: str, symbols: tuple[str, ...]) -> tuple[dict[str, float], str, str]:
+    """Fetch FX rates with automatic retries and multi-provider fallback (Frankfurter.dev -> Frankfurter.app -> open.er-api)."""
+    sym_csv = ",".join(symbols)
+    last_err: Exception | None = None
+    for provider, url, params in (
+        ("ECB/Frankfurter", "https://api.frankfurter.dev/v1/latest", {"base": base, "symbols": sym_csv}),
+        ("ECB/Frankfurter", "https://api.frankfurter.app/latest", {"from": base, "to": sym_csv}),
+    ):
+        try:
+            data = _http_get_json(url, params, timeout=15)
+            rates_raw = data.get("rates") or {}
+            rates = {k: float(rates_raw[k]) for k in symbols if rates_raw.get(k) and float(rates_raw[k]) > 0}
+            obs_date = str(data.get("date") or "").strip()
+            if rates:
+                return rates, obs_date, provider
+        except Exception as exc:
+            last_err = exc
+    try:
+        data = _http_get_json(f"https://open.er-api.com/v6/latest/{base}", timeout=15)
+        rates_raw = data.get("rates") or {}
+        rates = {k: float(rates_raw[k]) for k in symbols if rates_raw.get(k) and float(rates_raw[k]) > 0}
+        obs_date = now().date().isoformat()
+        ts = data.get("time_last_update_unix")
+        if ts:
+            try:
+                obs_date = datetime.fromtimestamp(int(ts), tz=timezone.utc).date().isoformat()
+            except Exception:
+                pass
+        if rates:
+            return rates, obs_date, "ExchangeRate-API"
+    except Exception as exc:
+        last_err = exc
+    if last_err:
+        raise last_err
+    return {}, "", ""
+
+
+def _fetch_apple_chart_top(chart_kind: str, feed_url: str = "") -> tuple[str, str, str, str]:
+    """Fetch #1 Apple Music / iTunes US chart item with legacy URL repair and iTunes RSS fallback."""
+    kind = "albums" if str(chart_kind or "").lower() == "albums" or "album" in str(feed_url or "").lower() else "songs"
+    primary_url = (feed_url or "").replace("rss.applemarketingtools.com", "rss.marketingtools.apple.com").strip()
+    if not primary_url:
+        primary_url = f"https://rss.marketingtools.apple.com/api/v2/us/music/most-played/5/{kind}.json"
+    last_err: Exception | None = None
+    try:
+        data = _http_get_json(primary_url, timeout=15)
+        results = ((data.get("feed") or {}).get("results")) or []
+        if results:
+            top = results[0]
+            tid = str(top.get("id") or "").strip()
+            title = str(top.get("name") or "").strip()[:80]
+            artist = str(top.get("artistName") or "").strip()[:60]
+            if tid and title:
+                return tid, title, artist, "Apple Music Official Chart RSS"
+    except Exception as exc:
+        last_err = exc
+    try:
+        itunes_kind = "topalbums" if kind == "albums" else "topsongs"
+        data = _http_get_json(f"https://itunes.apple.com/us/rss/{itunes_kind}/limit=5/json", timeout=15)
+        entries = ((data.get("feed") or {}).get("entry")) or []
+        if isinstance(entries, dict):
+            entries = [entries]
+        if entries:
+            top = entries[0]
+            tid = str(((top.get("id") or {}).get("attributes") or {}).get("im:id") or "").strip()
+            title = str((top.get("im:name") or {}).get("label") or "").strip()[:80]
+            artist = str((top.get("im:artist") or {}).get("label") or "").strip()[:60]
+            if tid and title:
+                return tid, title, artist, "Apple iTunes Official RSS"
+    except Exception as exc:
+        last_err = exc
+    if last_err:
+        raise last_err
+    return "", "", "", ""
 
 
 def _exists_key(db: Session, template_code: str, unique_tag: str) -> bool:
@@ -311,8 +402,7 @@ def _generate_economy(db: Session, remaining: int) -> list[PredictMarketIn]:
     if remaining <= 0:
         return []
     day = now().date().isoformat()
-    data = _http_get_json("https://api.frankfurter.dev/v1/latest", {"base": "USD", "symbols": "AUD,EUR"})
-    rates = data.get("rates") or {}
+    rates, _, _ = _fetch_fx_rates("USD", ("AUD", "EUR"))
     specs: list[PredictMarketIn] = []
     # ECB only publishes FX reference rates Mon-Fri; roll weekend target dates to Monday.
     close_at = (now() + timedelta(days=1)).replace(hour=14, minute=0, second=0, microsecond=0)
@@ -473,14 +563,7 @@ def _generate_entertainment(db: Session, remaining: int) -> list[PredictMarketIn
         tag = f"ent:itunes_{chart_kind}:{day}"
         if _exists_key(db, f"{TEMPLATE_PREFIX}ENTERTAINMENT", tag):
             continue
-        data = _http_get_json(feed_url)
-        results = ((data.get("feed") or {}).get("results")) or []
-        if not results:
-            continue
-        top = results[0]
-        track_id = str(top.get("id") or "").strip()
-        title = str(top.get("name") or "").strip()[:80]
-        artist = str(top.get("artistName") or "").strip()[:60]
+        track_id, title, artist, source_label = _fetch_apple_chart_top(chart_kind, feed_url)
         if not track_id or not title:
             continue
         specs.append(
@@ -490,7 +573,7 @@ def _generate_entertainment(db: Session, remaining: int) -> list[PredictMarketIn
                 template_code=f"{TEMPLATE_PREFIX}ENTERTAINMENT",
                 close_at=close_at - timedelta(minutes=30),
                 resolve_after=close_at,
-                resolution_source_name="Apple Music Official Chart RSS",
+                resolution_source_name=source_label,
                 resolution_source_url="https://music.apple.com/",
                 resolution_rule=f"YES if item ID {track_id} ('{title}') is ranked #1 on {chart_label} after {close_at.isoformat()}; otherwise NO.",
                 source_type="AUTO314_ENTERTAINMENT",
@@ -590,17 +673,51 @@ def _match_ipl_franchise(team_name: str) -> str:
     return ""
 
 
-def _fetch_cricket_fixtures() -> list[dict[str, Any]]:
+_CRICKET_CACHE_LOCK = threading.Lock()
+_CRICKET_FIXTURES_CACHE: dict[str, Any] = {"key": "", "fetched_at": 0.0, "rows": [], "quota_until": 0.0}
+_CRICKET_MATCH_LAST_POLL: dict[str, float] = {}
+_CRICKET_FIXTURES_TTL_SEC = 3 * 3600  # Shared 3-hour cache between India Cricket & IPL (~8 hits/day vs 192+)
+_CRICKET_MATCH_POLL_MIN_SEC = 30 * 60  # At most 1 match_info call per 30 min per pending match
+
+
+def _next_utc_midnight_ts() -> float:
+    tomorrow = (now() + timedelta(days=1)).replace(hour=0, minute=5, second=0, microsecond=0)
+    return tomorrow.timestamp()
+
+
+def _reset_cricket_cache_for_tests() -> None:
+    with _CRICKET_CACHE_LOCK:
+        _CRICKET_FIXTURES_CACHE.update({"key": "", "fetched_at": 0.0, "rows": [], "quota_until": 0.0})
+        _CRICKET_MATCH_LAST_POLL.clear()
+
+
+def _fetch_cricket_fixtures(force: bool = False) -> list[dict[str, Any]]:
     api_key = os.getenv("LEMMIQ_CRICKET_API_KEY", "").strip()
     if not api_key:
         return []
+    now_ts = time.time()
+    with _CRICKET_CACHE_LOCK:
+        same_key = _CRICKET_FIXTURES_CACHE["key"] == api_key
+        if same_key and _CRICKET_FIXTURES_CACHE["quota_until"] > now_ts:
+            return list(_CRICKET_FIXTURES_CACHE["rows"])
+        if not force and same_key and (now_ts - _CRICKET_FIXTURES_CACHE["fetched_at"]) < _CRICKET_FIXTURES_TTL_SEC:
+            return list(_CRICKET_FIXTURES_CACHE["rows"])
     data = _http_get_json("https://api.cricapi.com/v1/matches", {"apikey": api_key, "offset": 0})
     if not isinstance(data, dict):
         return []
     if str(data.get("status") or "").lower() == "failure":
-        raise ValueError(f"CricketData API failure: {str(data.get('reason') or 'unknown')[:120]}")
+        reason = str(data.get("reason") or "unknown")[:120]
+        if "hits" in reason.lower() or "limit" in reason.lower():
+            with _CRICKET_CACHE_LOCK:
+                _CRICKET_FIXTURES_CACHE["key"] = api_key
+                _CRICKET_FIXTURES_CACHE["quota_until"] = _next_utc_midnight_ts()
+                return list(_CRICKET_FIXTURES_CACHE["rows"])
+        raise ValueError(f"CricketData API failure: {reason}")
     rows = data.get("data") or []
-    return rows if isinstance(rows, list) else []
+    clean_rows = rows if isinstance(rows, list) else []
+    with _CRICKET_CACHE_LOCK:
+        _CRICKET_FIXTURES_CACHE.update({"key": api_key, "fetched_at": now_ts, "rows": clean_rows, "quota_until": 0.0})
+    return list(clean_rows)
 
 
 def _generate_polymarket(db: Session, remaining: int) -> list[PredictMarketIn]:
@@ -957,16 +1074,15 @@ def evaluate_market_source(db: Session, m: PredictMarket) -> tuple[str | None, s
         quote = str(cfg.get("quote") or "AUD")
         target = float(cfg.get("target_rate") or 0)
         target_date = str(cfg.get("target_date") or "").strip()
-        data = _http_get_json("https://api.frankfurter.dev/v1/latest", {"base": base, "symbols": quote})
-        obs_date = str(data.get("date") or "").strip()
+        rates, obs_date, provider = _fetch_fx_rates(base, (quote,))
         if target_date and obs_date and obs_date < target_date:
             # ECB publishes Mon-Fri ~16:00 CET; wait rather than resolving early on yesterday's rate.
             return None, "fx_rate_not_published_yet"
-        rate = float((data.get("rates") or {}).get(quote) or 0)
+        rate = float(rates.get(quote) or 0)
         if rate <= 0:
             return None, "missing_fx_rate"
         out = "YES" if rate >= target else "NO"
-        return out, f"ECB/Frankfurter {base}/{quote} = {rate:.4f} (date {obs_date}) vs target {target:.4f}"
+        return out, f"{provider} {base}/{quote} = {rate:.4f} (date {obs_date}) vs target {target:.4f}"
 
     if st == "AUTO314_SPORTS":
         sport = str(cfg.get("sport") or "")
@@ -1007,15 +1123,13 @@ def evaluate_market_source(db: Session, m: PredictMarket) -> tuple[str | None, s
 
     if st == "AUTO314_ENTERTAINMENT":
         track_id = str(cfg.get("track_id") or "")
+        chart_kind = str(cfg.get("chart_kind") or "songs")
         feed_url = str(cfg.get("feed_url") or "https://rss.marketingtools.apple.com/api/v2/us/music/most-played/5/songs.json")
-        data = _http_get_json(feed_url)
-        results = ((data.get("feed") or {}).get("results")) or []
-        if not results:
+        cur_id, cur_title, _, src_label = _fetch_apple_chart_top(chart_kind, feed_url)
+        if not cur_id:
             return None, "missing_chart_feed"
-        cur_top = results[0]
-        cur_id = str(cur_top.get("id") or "")
         out = "YES" if cur_id == track_id else "NO"
-        return out, f"Apple Music US #1 = '{cur_top.get('name')}' (ID {cur_id}) vs target ID {track_id}"
+        return out, f"{src_label} US #1 = '{cur_title}' (ID {cur_id}) vs target ID {track_id}"
 
     if st in ("AUTO314_LEMMIQ", "LEMMIQ_METRIC"):
         metric = str(cfg.get("metric") or "")
@@ -1072,11 +1186,24 @@ def evaluate_market_source(db: Session, m: PredictMarket) -> tuple[str | None, s
         api_key = os.getenv("LEMMIQ_CRICKET_API_KEY", "").strip()
         if not api_key:
             return None, "missing_cricket_api_key"
+        now_ts = time.time()
+        with _CRICKET_CACHE_LOCK:
+            if _CRICKET_FIXTURES_CACHE["key"] == api_key and _CRICKET_FIXTURES_CACHE["quota_until"] > now_ts:
+                return None, "cricket_quota_cooldown"
+            last_poll = _CRICKET_MATCH_LAST_POLL.get(match_id, 0.0)
+            if last_poll and (now_ts - last_poll) < _CRICKET_MATCH_POLL_MIN_SEC:
+                return None, "match_not_final"
         data = _http_get_json("https://api.cricapi.com/v1/match_info", {"apikey": api_key, "id": match_id})
         if not isinstance(data, dict):
             return None, "invalid_cricket_payload"
         if str(data.get("status") or "").lower() == "failure":
-            return None, f"cricket_api_failure: {str(data.get('reason') or '')[:80]}"
+            reason = str(data.get("reason") or "")[:80]
+            if "hits" in reason.lower() or "limit" in reason.lower():
+                with _CRICKET_CACHE_LOCK:
+                    _CRICKET_FIXTURES_CACHE["key"] = api_key
+                    _CRICKET_FIXTURES_CACHE["quota_until"] = _next_utc_midnight_ts()
+                return None, "cricket_quota_cooldown"
+            return None, f"cricket_api_failure: {reason}"
         info = data.get("data") or {}
         if not isinstance(info, dict):
             return None, "missing_cricket_match_info"
@@ -1086,6 +1213,8 @@ def evaluate_market_source(db: Session, m: PredictMarket) -> tuple[str | None, s
         if info.get("matchEnded") is not True:
             if any(w in low for w in void_words):
                 return "VOID", f"CricketData official status: {status_txt}"
+            with _CRICKET_CACHE_LOCK:
+                _CRICKET_MATCH_LAST_POLL[match_id] = now_ts
             return None, "match_not_final"
         if any(w in low for w in (*void_words, "match drawn", "drawn", "match tied", "tied")) and "won" not in low and "super over" not in low:
             return "VOID", f"CricketData official result: {status_txt}"
@@ -1206,6 +1335,13 @@ def settle_dual_wallet_market(
         if locked_m.resolved_at is None:
             locked_m.resolved_at = now()
         locked_m.updated_at = now()
+        for open_iss in db.scalars(
+            select(PredictAutoIssue314).where(
+                PredictAutoIssue314.market_id == locked_m.id,
+                PredictAutoIssue314.status == "OPEN",
+            )
+        ).all():
+            open_iss.status = "CLOSED"
         _notify_participants(db, locked_m.id, outcome, ev_clean)
         return True
     return False
@@ -1370,7 +1506,7 @@ def run_auto_settle(db: Session, actor_id: int | None = None, categories: list[s
         try:
             outcome, evidence = evaluate_market_source(db, m)
             if outcome is None:
-                if evidence not in ("match_not_final", "fx_rate_not_published_yet", "polymarket_awaiting_final_resolution"):
+                if evidence not in ("match_not_final", "fx_rate_not_published_yet", "polymarket_awaiting_final_resolution", "cricket_quota_cooldown"):
                     _record_issue(db, m.id, m.category, f"Unresolved source: {evidence}")
                     issues += 1
                 continue
