@@ -5,6 +5,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select, or_, func
 from sqlalchemy.orm import Session
+from . import shield
 from .models import (User, Chat, Message, MessageAttachment, VoiceNote,
     LemmiqGroup, GroupMember, GroupSetting, GroupRead, GroupMessage, GroupMessageAttachment, GroupVoiceNote,
     CallRecord, StatusPost, StatusView, SocialMemory,
@@ -307,6 +308,7 @@ def register_routes(current_user):
 
     @router.post("/v24/groups/{gid}/suggest")
     def group_suggest(gid:int,u=Depends(current_user),db:Session=Depends(dep_db)):
+        shield.reject(not shield.group_allowed(db,gid),403,"Q access is off for this group")
         g,_=gmember(db,gid,u.id);s=db.get(GroupSetting,{"group_id":gid,"user_id":u.id})
         if s and s.ai_mode=="OFF":raise HTTPException(400,"Group AI is off")
         rows=db.scalars(select(GroupMessage).where(GroupMessage.group_id==gid).order_by(GroupMessage.id.desc()).limit(60)).all()[::-1]
@@ -322,6 +324,7 @@ def register_routes(current_user):
 
     @router.post("/v24/groups/{gid}/summary")
     def group_summary(gid:int,u=Depends(current_user),db:Session=Depends(dep_db)):
+        shield.reject(not shield.group_allowed(db,gid),403,"Q access is off for this group")
         g,_=gmember(db,gid,u.id);rows=db.scalars(select(GroupMessage).where(GroupMessage.group_id==gid).order_by(GroupMessage.id.desc()).limit(160)).all()[::-1]
         if not rows:return {"summary":"No group messages yet.","decisions":[],"actions":[]}
         history="\n".join(f"{db.get(User,m.sender_id).display_name}: {m.text}" for m in rows if db.get(User,m.sender_id));key=os.getenv("ANTHROPIC_API_KEY","").strip()
@@ -334,6 +337,7 @@ def register_routes(current_user):
 
     @router.post("/v24/groups/{gid}/ask")
     def group_ask(gid:int,body:AskIn,u=Depends(current_user),db:Session=Depends(dep_db)):
+        shield.reject(not shield.group_allowed(db,gid),403,"Q access is off for this group")
         g,_=gmember(db,gid,u.id);rows=db.scalars(select(GroupMessage).where(GroupMessage.group_id==gid).order_by(GroupMessage.id.desc()).limit(180)).all()[::-1]
         history="\n".join(f"{db.get(User,m.sender_id).display_name}: {m.text}" for m in rows if db.get(User,m.sender_id));key=os.getenv("ANTHROPIC_API_KEY","").strip()
         if not key:return {"answer":"AI is not configured on the server.","references":[]}
@@ -376,14 +380,14 @@ def register_routes(current_user):
         if not c or u.id not in (c.user1_id,c.user2_id):raise HTTPException(404,"Chat not found")
         mime=(file.content_type or "audio/webm").split(";")[0].lower();payload=await file.read(12*1024*1024+1)
         if not payload or len(payload)>12*1024*1024:raise HTTPException(413,"Voice note must be 12 MB or less")
-        key=media_store.store(payload);transcript=await asyncio.to_thread(do_transcribe,payload,file.filename or "voice.webm",mime)
+        key=media_store.store(payload);transcript=await asyncio.to_thread(do_transcribe,payload,file.filename or "voice.webm",mime) if shield.permitted(db,cid,True) else ""
         m=Message(chat_id=cid,sender_id=u.id,text="🎙 Voice message");c.updated_at=datetime.now(timezone.utc);db.add(m);db.flush();db.add(MessageAttachment(message_id=m.id,kind="VOICE",object_key=key,original_name="voice-note",mime_type=mime,size_bytes=len(payload)));db.add(VoiceNote(message_id=m.id,duration_ms=max(0,min(duration_ms,3600000)),transcript=transcript,transcribed_at=datetime.now(timezone.utc) if transcript else None));db.commit();db.refresh(m);data=_msg_json(m,db);oid=c.user2_id if c.user1_id==u.id else c.user1_id;await _push(oid,{"type":"message","data":data});await _push(u.id,{"type":"message","data":data});background.add_task(push_service.notify,_push_tokens(db,oid),u.display_name,cid,"🎙 Voice message",1);return data
 
     @router.post("/v24/groups/{gid}/voice")
     async def group_voice(gid:int,background:BackgroundTasks,file:UploadFile=File(...),duration_ms:int=Form(0),u=Depends(current_user),db:Session=Depends(dep_db)):
         g,_=gmember(db,gid,u.id);mime=(file.content_type or "audio/webm").split(";")[0].lower();payload=await file.read(12*1024*1024+1)
         if not payload or len(payload)>12*1024*1024:raise HTTPException(413,"Voice note must be 12 MB or less")
-        key=media_store.store(payload);transcript=await asyncio.to_thread(do_transcribe,payload,file.filename or "voice.webm",mime)
+        key=media_store.store(payload);transcript=await asyncio.to_thread(do_transcribe,payload,file.filename or "voice.webm",mime) if shield.group_allowed(db,gid,True) else ""
         m=GroupMessage(group_id=gid,sender_id=u.id,text="🎙 Voice message");g.updated_at=datetime.now(timezone.utc);db.add(m);db.flush();db.add(GroupMessageAttachment(message_id=m.id,kind="VOICE",object_key=key,original_name="voice-note",mime_type=mime,size_bytes=len(payload)));db.add(GroupVoiceNote(message_id=m.id,duration_ms=max(0,min(duration_ms,3600000)),transcript=transcript,transcribed_at=datetime.now(timezone.utc) if transcript else None));db.commit();db.refresh(m);data=gmjson(db,m);await gpush(db,gid,{"type":"group_message","group_id":gid,"data":data})
         for x in db.scalars(select(GroupMember).where(GroupMember.group_id==gid,GroupMember.user_id!=u.id)).all():
             background.add_task(push_service.notify_data,_push_tokens(db,x.user_id),{"type":"group","group_id":gid,"group_name":g.name,"sender_name":u.display_name,"body":"🎙 Voice message"})
@@ -395,6 +399,7 @@ def register_routes(current_user):
         if not m or not v:raise HTTPException(404,"Voice message not found")
         c=db.get(Chat,m.chat_id)
         if not c or u.id not in (c.user1_id,c.user2_id):raise HTTPException(404,"Voice message not found")
+        shield.guard(db,m.chat_id,True)
         if not v.transcript.strip():raise HTTPException(409,"Transcript is not available yet. Configure OPENAI_API_KEY for automatic transcription.")
         key=os.getenv("ANTHROPIC_API_KEY","").strip()
         if not key:return {"transcript":v.transcript,"summary":v.transcript[:300],"suggested_reply":""}
@@ -532,7 +537,7 @@ def register_routes(current_user):
         if not c or u.id not in (c.user1_id,c.user2_id):raise HTTPException(404,"Chat not found")
         p=db.get(ChatPreference,{"chat_id":cid,"user_id":u.id})
         if not p:p=ChatPreference(chat_id=cid,user_id=u.id);db.add(p);db.commit();db.refresh(p)
-        return {"pinned":p.pinned,"archived":p.archived,"favourite":p.favourite,"muted_until":p.muted_until.isoformat() if p.muted_until else None,"draft_text":p.draft_text}
+        return {"pinned":p.pinned,"archived":p.archived,"favourite":p.favourite,"muted_until":p.muted_until.isoformat() if p.muted_until else None,"draft_text":""}
 
     @router.put("/v24/chats/{cid}/preferences")
     def update_chat_preferences(cid:int,body:ChatPrefIn,u=Depends(current_user),db:Session=Depends(dep_db)):
@@ -544,8 +549,8 @@ def register_routes(current_user):
         if body.archived is not None:p.archived=body.archived
         if body.favourite is not None:p.favourite=body.favourite
         if body.muted_minutes is not None:p.muted_until=(datetime.now(timezone.utc)+timedelta(minutes=body.muted_minutes)) if body.muted_minutes>0 else None
-        if body.draft_text is not None:p.draft_text=body.draft_text
-        db.commit();return {"pinned":p.pinned,"archived":p.archived,"favourite":p.favourite,"muted_until":p.muted_until.isoformat() if p.muted_until else None,"draft_text":p.draft_text}
+        if body.draft_text is not None:p.draft_text="" # drafts are device-local
+        db.commit();return {"pinned":p.pinned,"archived":p.archived,"favourite":p.favourite,"muted_until":p.muted_until.isoformat() if p.muted_until else None,"draft_text":""}
 
     @router.get("/v24/privacy")
     def get_privacy(u=Depends(current_user),db:Session=Depends(dep_db)):
@@ -659,6 +664,7 @@ def register_routes(current_user):
         c=db.get(Chat,body.chat_id)
         if not c or u.id not in (c.user1_id,c.user2_id):raise HTTPException(404,"Chat not found")
         callee=c.user2_id if c.user1_id==u.id else c.user1_id
+        shield.reject(shield.blocked(db,u.id,callee) or not shield.prefs(db,callee).calls,403,"Calls unavailable")
         ids=sorted({u.id,callee})
 
         # Lock both participants before checking active calls. This closes the rapid-double-tap
@@ -770,10 +776,12 @@ def register_routes(current_user):
         return {"id":m.id,"chat_id":m.chat_id,"contact":other.display_name if other else None,"memory_type":m.memory_type,"title":m.title,"detail":m.detail,"source_message_id":m.source_message_id,"due_at":m.due_at.isoformat() if m.due_at else None,"resolved":m.resolved,"created_at":m.created_at.isoformat()}
     @router.get("/v24/social-iq/memories")
     def memories(u=Depends(current_user),db:Session=Depends(dep_db)):
-        rows=db.scalars(select(SocialMemory).where(SocialMemory.user_id==u.id,SocialMemory.resolved.is_(False)).order_by(SocialMemory.created_at.desc()).limit(100)).all();return [mj(db,m) for m in rows]
+        rows=db.scalars(select(SocialMemory).where(SocialMemory.user_id==u.id,shield.visible_memories(db,u.id),SocialMemory.resolved.is_(False)).order_by(SocialMemory.created_at.desc()).limit(100)).all();return [mj(db,m) for m in rows]
     @router.post("/v24/social-iq/memories")
     def memory_add(body:SocialMemoryIn,u=Depends(current_user),db:Session=Depends(dep_db)):
+        shield.reject(not shield.prefs(db,u.id).memory_days or not shield.prefs(db,u.id).chat_ai,403,"Q memory is off")
         if body.chat_id:
+            shield.guard(db,body.chat_id)
             c=db.get(Chat,body.chat_id)
             if not c or u.id not in (c.user1_id,c.user2_id):raise HTTPException(404,"Chat not found")
         m=SocialMemory(user_id=u.id,chat_id=body.chat_id,memory_type=body.memory_type[:24],title=body.title.strip(),detail=body.detail[:2000],source_message_id=body.source_message_id);db.add(m);db.commit();db.refresh(m);return mj(db,m)
@@ -784,7 +792,9 @@ def register_routes(current_user):
         db.delete(m);db.commit();return {"ok":True}
     @router.post("/v24/social-iq/scan")
     def memory_scan(u=Depends(current_user),db:Session=Depends(dep_db)):
+        shield.reject(not shield.prefs(db,u.id).memory_days or not shield.prefs(db,u.id).chat_ai,403,"Q memory is off")
         cids=[c.id for c in db.scalars(select(Chat).where(or_(Chat.user1_id==u.id,Chat.user2_id==u.id))).all()]
+        cids=list(set(cids)-shield.denied_ids(db,u.id))
         if not cids:return {"added":0,"items":[]}
         rows=db.scalars(select(Message).where(Message.chat_id.in_(cids)).order_by(Message.id.desc()).limit(240)).all()[::-1];key=os.getenv("ANTHROPIC_API_KEY","").strip()
         if not key:return {"added":0,"items":[],"note":"Anthropic is required for Social IQ extraction."}
@@ -806,7 +816,7 @@ def register_routes(current_user):
         db.commit();return {"added":len(added),"items":[mj(db,m) for m in added]}
     @router.get("/v24/social-iq/brief")
     def memory_brief(u=Depends(current_user),db:Session=Depends(dep_db)):
-        rows=db.scalars(select(SocialMemory).where(SocialMemory.user_id==u.id,SocialMemory.resolved.is_(False)).order_by(SocialMemory.created_at.desc()).limit(40)).all();return {"count":len(rows),"items":[mj(db,m) for m in rows[:12]],"promises":sum(m.memory_type=="PROMISE" for m in rows),"follow_ups":sum(m.memory_type=="FOLLOW_UP" for m in rows)}
+        rows=db.scalars(select(SocialMemory).where(SocialMemory.user_id==u.id,shield.visible_memories(db,u.id),SocialMemory.resolved.is_(False)).order_by(SocialMemory.created_at.desc()).limit(40)).all();return {"count":len(rows),"items":[mj(db,m) for m in rows[:12]],"promises":sum(m.memory_type=="PROMISE" for m in rows),"follow_ups":sum(m.memory_type=="FOLLOW_UP" for m in rows)}
 
 def register_v24(app,current_user,get_db,push,push_tokens,user_json,msg_json):
     install(get_db,current_user,push,push_tokens,user_json,msg_json)

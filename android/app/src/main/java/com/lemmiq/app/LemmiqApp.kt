@@ -418,8 +418,10 @@ private fun V241CallsScreen(vm:LemmiqViewModel){
 
 @Composable
 private fun V241MoreMenu(onOpen:(String)->Unit){
+    val shieldContext=LocalContext.current
     val menuItems=listOf(
         Triple("🙂","Me / Profile","Photo, account and sign out") to "me", // V3 profile-first
+        Triple("🛡️","Q Shield","Private chats, vault and Q permissions") to "shield",
         Triple("🤝","My Network Business","Referrals, sales rank, leaderboards and Q requests") to "networker",
         Triple("✦","Creators","Discover creators, posts and paid inbox") to "creators-home",
         Triple("🔔","Notifications","Unread alerts and recent LEMMIQ activity") to "notifications",
@@ -436,7 +438,7 @@ private fun V241MoreMenu(onOpen:(String)->Unit){
         items(menuItems){entry->
             val info=entry.first
             Card(
-                Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp).clickable{onOpen(entry.second)},
+                Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp).clickable{if(entry.second=="shield") ShieldActivity.open(shieldContext) else onOpen(entry.second)},
                 shape=RoundedCornerShape(12.dp)
             ){
                 Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){
@@ -540,7 +542,8 @@ private fun NewChat(vm:LemmiqViewModel,dismiss:()->Unit){
 @Composable
 private fun Chat(vm:LemmiqViewModel){
     val c=vm.active?:return
-    var draft by remember(c.id){mutableStateOf(c.draft_text)}
+    var draft by remember(c.id){mutableStateOf(vm.localDrafts[c.id].orEmpty())}
+    LaunchedEffect(c.id,draft){vm.localDrafts[c.id]=draft}
     var editPhotoIdV2122 by remember(c.id){mutableStateOf<Int?>(null)}
     var showAiImageV212 by remember(c.id){mutableStateOf(false)}
     var showCreatorPpvV2131 by remember(c.id){mutableStateOf(false)}
@@ -690,7 +693,7 @@ private fun Chat(vm:LemmiqViewModel){
                                 TextButton({vm.discardBusinessSuggestion()}){Text("Discard",color=Muted)}
                                 Spacer(Modifier.weight(1f))
                                 TextButton({draft=bs.reply;vm.discardBusinessSuggestion()}){Text("Edit")}
-                                Button({vm.send(bs.reply);vm.discardBusinessSuggestion()}){Text("Send")}
+                                Button({shieldSend(ctx,bs.reply){vm.send(bs.reply);vm.discardBusinessSuggestion()}}){Text("Send")}
                             }
                         }
                     }
@@ -711,7 +714,7 @@ private fun Chat(vm:LemmiqViewModel){
                                 TextButton(onClick={vm.discardSuggestion()}){Text("Discard",color=Muted)}
                                 Spacer(Modifier.weight(1f))
                                 TextButton(onClick={draft=s;vm.discardSuggestion()}){Text("Edit")}
-                                Button(onClick={vm.send(s)},enabled=!vm.busy){Text("Send")}
+                                Button(onClick={shieldSend(ctx,s){vm.send(s)}},enabled=!vm.busy){Text("Send")}
                             }
                         }
                     }
@@ -759,7 +762,7 @@ private fun Chat(vm:LemmiqViewModel){
                             Text("📷",fontSize=18.sp,modifier=Modifier.clickable{openCamera317()}.padding(horizontal=8.dp,vertical=6.dp))
                         },
                         keyboardOptions=KeyboardOptions(imeAction=ImeAction.Default),
-                        keyboardActions=KeyboardActions(onSend={if(draft.isNotBlank()){vm.send(draft);draft=""}})
+                        keyboardActions=KeyboardActions(onSend={if(draft.isNotBlank()){val pending=draft;shieldSend(ctx,pending){vm.send(pending);draft=""}}})
                     )
                     Spacer(Modifier.width(6.dp))
                     Surface(Modifier.size(44.dp).clickable{
@@ -773,7 +776,7 @@ private fun Chat(vm:LemmiqViewModel){
                         Box(contentAlignment=Alignment.Center){Text(if(voiceRecording)"■" else "🎙",color=if(voiceRecording)Color(0xFFC72B48) else Purple)}
                     }
                     Spacer(Modifier.width(6.dp))
-                    Surface(Modifier.size(48.dp).clickable{if(draft.isNotBlank()){vm.send(draft);draft=""}},color=Purple,shape=CircleShape){
+                    Surface(Modifier.size(48.dp).clickable{if(draft.isNotBlank()){val pending=draft;shieldSend(ctx,pending){vm.send(pending);draft=""}}},color=Purple,shape=CircleShape){
                         Box(contentAlignment=Alignment.Center){Text("➤",color=Color.White)}
                     }
                 }
@@ -835,6 +838,7 @@ private fun Chat(vm:LemmiqViewModel){
         AlertDialog(onDismissRequest={showMore=false},title={Text(c.other_user.display_name)},
             text={Column{
                 TextButton({showMore=false;showSearch=true}){Text("Search messages")}
+                TextButton({showMore=false;ShieldActivity.open(ctx,c.id)}){Text("Q Shield · Private chat")}
                 TextButton({showMore=false;if(vm.businessSelected309)businessSettings=true else settings=true}){Text("Chat Intelligence")}
                 if(!vm.businessSelected309&&c.ai_mode=="ASSIST")TextButton({showMore=false;vm.suggest()},enabled=!vm.busy){Text("Suggest reply")}
                 if(c.ai_mode!="OFF")TextButton({showMore=false;vm.summarizeActiveChat()}){Text("Summarise conversation")}
@@ -862,7 +866,7 @@ private fun Chat(vm:LemmiqViewModel){
                 Row{listOf("👍","❤️","😂","😮","😢","🙏").forEach{e->Text(e,fontSize=24.sp,modifier=Modifier.clickable{vm.reactMessage(m.id,e);actionMessage=null}.padding(5.dp))}}
                 if(m.sender_id==vm.store.userId&&!m.deleted_for_everyone){
                     OutlinedTextField(editText,{editText=it},Modifier.fillMaxWidth(),label={Text("Edit message")})
-                    TextButton({vm.editMessage(m.id,editText);actionMessage=null}){Text("Save edit")}
+                    TextButton({val pending=editText;shieldSend(ctx,pending){vm.editMessage(m.id,pending);actionMessage=null}}){Text("Save edit")}
                     TextButton({vm.deleteMessage(m.id,"everyone");actionMessage=null}){Text("Delete for everyone",color=Color.Red)}
                 }
                 TextButton({vm.deleteMessage(m.id,"me");actionMessage=null}){Text("Delete for me",color=Color.Red)}

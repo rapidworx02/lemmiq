@@ -57,10 +57,11 @@ android {
 
     defaultConfig {
         applicationId="com.lemmiq.app"
+        manifestPlaceholders["appLabel"] = "LEMMIQ"
         minSdk=26
         targetSdk=37
-        versionCode=111
-        versionName="3.1.10"
+        versionCode=113
+        versionName="5.0.1"
         buildConfigField("String", "API_BASE_URL", "\"${lemmiqApiBaseUrl}\"")
         buildConfigField("boolean", "FCM_CONFIGURED", lemmiqFirebaseConfigured.toString())
     }
@@ -79,6 +80,17 @@ android {
     buildTypes {
         getByName("debug") {
             versionNameSuffix = "-debug"
+        }
+        // Separate, non-debuggable test companion. Never replace the store app or its signing identity.
+        if (System.getenv("LEMMIQ_BUILD_COMPANION") == "true" && !lemmiqFirebaseConfigured) {
+            create("publicBeta") {
+                applicationIdSuffix = ".shieldbeta"
+                versionNameSuffix = "-beta"
+                isDebuggable = false
+                manifestPlaceholders["appLabel"] = "LEMMIQ V5"
+                signingConfig = signingConfigs.getByName("debug")
+                matchingFallbacks += listOf("release")
+            }
         }
         getByName("release") {
             isMinifyEnabled = true
@@ -107,6 +119,7 @@ kotlin {
 }
 
 dependencies {
+    implementation("androidx.browser:browser:1.10.0")
     val composeBom=platform("androidx.compose:compose-bom:2026.08.00")
     implementation(composeBom)
     implementation("androidx.core:core-ktx:1.18.0")
@@ -135,3 +148,13 @@ dependencies {
 // V302_INSTALLED
 // V303_INSTALLED
 // V304_INSTALLED
+
+// Pin the shipped Shield client to this APK. API calls still target the configured LEMMIQ origin.
+val bundleShield by tasks.registering(Sync::class) {
+    from(rootProject.file("../backend/web")) {
+        include("shield/**","safe5.js","icon-192.png")
+    }
+    into(layout.buildDirectory.dir("shieldAssets/web"))
+}
+android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("shieldAssets").get().asFile)
+tasks.named("preBuild").configure { dependsOn(bundleShield) }

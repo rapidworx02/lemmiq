@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .chat_agent import ask_agent, daily_brief
+from . import shield
 from .models import QCoordinationRequest, SocialMemory, User
 
 
@@ -84,7 +85,7 @@ def register_v26(app, current_user, get_db, push, user_json):
         brief = daily_brief(db, u.id)
         memories = db.scalars(
             select(SocialMemory)
-            .where(SocialMemory.user_id == u.id, SocialMemory.resolved == False)  # noqa: E712
+            .where(SocialMemory.user_id == u.id, shield.visible_memories(db,u.id), SocialMemory.resolved == False)  # noqa: E712
             .order_by(SocialMemory.due_at.asc().nullslast(), SocialMemory.created_at.desc())
             .limit(20)
         ).all()

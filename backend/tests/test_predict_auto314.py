@@ -498,7 +498,7 @@ def test_v3110_fallbacks_cricket_cache_permissions_and_batch_chats(monkeypatch):
     with TestClient(main_mod.app) as client:
         # 1. Permissions-Policy must allow microphone & camera for self (fixes browser calling permission issues)
         h_resp = client.get("/health")
-        assert h_resp.status_code == 200 and h_resp.json()["version"] == "3.1.10"
+        assert h_resp.status_code == 200 and h_resp.json()["version"] == "5.0.1"
         pp = h_resp.headers.get("Permissions-Policy", "")
         assert "microphone=(self)" in pp and "camera=(self)" in pp
 

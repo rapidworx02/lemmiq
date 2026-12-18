@@ -151,10 +151,10 @@
 
   // Do not refetch an entire conversation after a successful send.
   if(typeof sendMessage==="function")sendMessage=async function(){
-    const input=$id("messageInput"),text=input.value.trim();if(!state.activeChat||!text)return;input.value="";
+    const input=$id("messageInput"),text=input.value.trim();if(!state.activeChat||!text||!safe5.allow(text))return;clearTimeout(window.__draftTimer);input.value="";
     try{const m=state.replyTo?await api(`/v24/chats/${state.activeChat.id}/reply`,{method:"POST",body:JSON.stringify({text,reply_to_message_id:state.replyTo.id})}):await api(`/chats/${state.activeChat.id}/messages`,{method:"POST",body:JSON.stringify({text})});if(m&&state.messages.every(x=>x.id!==m.id))state.messages.push(m);clearReplyPreview();await saveDraft("");renderMessages();setTimeout(()=>loadChats().catch(()=>{}),120)}catch(e){toast(e.message,true)}
   };
-  if(typeof sendGroupMessage==="function")sendGroupMessage=async function(){const input=$id("groupMessageInput"),text=input.value.trim();if(!text||!state.activeGroup)return;input.value="";try{const m=await api(`/v24/groups/${state.activeGroup.id}/messages`,{method:"POST",body:JSON.stringify({text})});if(m&&state.groupMessages.every(x=>x.id!==m.id))state.groupMessages.push(m);renderGroupMessages();setTimeout(()=>loadChats().catch(()=>{}),120)}catch(e){toast(e.message,true)}};
+  if(typeof sendGroupMessage==="function")sendGroupMessage=async function(){const input=$id("groupMessageInput"),text=input.value.trim();if(!text||!state.activeGroup||!safe5.allow(text))return;input.value="";try{const m=await api(`/v24/groups/${state.activeGroup.id}/messages`,{method:"POST",body:JSON.stringify({text})});if(m&&state.groupMessages.every(x=>x.id!==m.id))state.groupMessages.push(m);renderGroupMessages();setTimeout(()=>loadChats().catch(()=>{}),120)}catch(e){toast(e.message,true)}};
 
   async function enableBrowserPush(btn){
     try{

@@ -185,7 +185,7 @@
     const view=byId("view-q-admin");if(!view)return;
     if(!byId("q21074FeaturePricingCard")){
       const card=document.createElement("article");card.className="card glass";card.id="q21074FeaturePricingCard";
-      card.innerHTML=`<div class="section-head"><div><span class="eyebrow">GLOBAL AI Q PRICING</span><h3>AI feature Q charges</h3><p class="micro">One global Q price per feature — the same for every subscription package.</p></div><label class="q21074-switch"><input id="q21074ChargingSwitch" type="checkbox"><span></span><b id="q21074ChargingText">OFF</b></label></div><div id="q21074FeaturePrices" class="q21074-price-grid"></div>`;
+      card.innerHTML=`<div class="section-head"><div><span class="eyebrow">GLOBAL AI Q PRICING</span><h3>Q Vault &amp; AI pricing</h3><p class="micro">One global Q price per feature — the same for every subscription package.</p></div><label class="q21074-switch"><input id="q21074ChargingSwitch" type="checkbox"><span></span><b id="q21074ChargingText">OFF</b></label></div><div id="q21074FeaturePrices" class="q21074-price-grid"></div>`;
       const usage=byId("q21072UsageCard"); if(usage?.parentElement===view)view.insertBefore(card,usage);else view.appendChild(card);
     }
     if(!byId("q21074AdminEconomyCard")){
@@ -200,9 +200,64 @@
     }
   }
 
+  async function loadVaultPricing(card){
+    let box=byId('vaultAdmin501');
+    if(!box){
+      box=document.createElement('section');
+      box.id='vaultAdmin501';
+      card.prepend(box);
+    }
+    const labels={vault:'Cloud vault updates',browser:'Private browser',backups:'New extra backups',charging:'Charge Q Economy'};
+    try{
+      const d=await api('/v5/shield/admin');
+      const editable=d.can_edit && has('Q_FEATURE_PRICING','FULL');
+      const disabled=editable?'':'disabled';
+      const toggle=(k,label)=>`<label class="vault-toggle"><span>${esc(label)}</span><input type="checkbox" id="vault501-${k}" role="switch" ${d[k]?'checked':''} ${disabled}></label>`;
+      box.innerHTML=`<div class="section-head"><div><span class="eyebrow">Q ECONOMY</span><h3>Q Vault & private browser</h3><p class="micro">Applies to new backups for all accounts. Reading and recovery stay free. The AI pricing switch below is independent.</p></div></div>
+        <div class="vault-options">${Object.entries(labels).map(([k,v])=>toggle(k,v)).join('')}</div>
+        <label class="vault-cost">Price in Q per 30-day copy<input id="vault501-price" type="number" inputmode="decimal" min="0.000001" max="1000000" step="0.000001" value="${Number(d.price_micros)/1e6}" ${disabled}></label>
+        <p class="micro" id="vault501-summary" aria-live="polite"></p>
+        <div class="vault-actions">${editable?'<button class="primary" type="button" id="vault501-save">Save vault settings</button>':'<span>Read only</span>'}<button class="ghost" type="button" id="vault501-reload">Reload</button></div>
+        <p class="micro">${num(d.total)} copies saved to date · ${q(d.fees_micros/1e6)} collected</p>`;
+      const price=byId('vault501-price');
+      const current=()=>{
+        const values={revision:d.revision,price_micros:Math.round(price.valueAsNumber*1e6)};
+        for(const k of Object.keys(labels))values[k]=byId('vault501-'+k).checked;
+        return values;
+      };
+      function describe(v){
+        if(!v.vault||!v.backups)return 'New backups paused';
+        if(!v.charging)return 'New backups are free';
+        if(!price.value||!price.validity.valid)return 'Choose a valid price';
+        return q(v.price_micros/1e6)+' per extra backup';
+      }
+      box.oninput=()=>{byId('vault501-summary').textContent=describe(current())+' · no automatic renewal';};
+      box.oninput();
+      byId('vault501-reload').onclick=()=>loadVaultPricing(card);
+      if(!editable)return;
+      const save=byId('vault501-save');
+      save.onclick=async()=>{
+        const values=current();
+        if(!price.value||!price.reportValidity()||!Number.isSafeInteger(values.price_micros)||values.price_micros<1)
+          return toast('Enter a positive Q price with up to six decimal places.',true);
+        if(!confirm('Apply to all accounts?\n'+describe(values)+'\n'+Object.keys(labels).map(k=>labels[k]+' '+(values[k]?'ON':'OFF')).join('\n')))return;
+        save.disabled=true;
+        try{
+          await api('/v5/shield/admin',{method:'PUT',body:JSON.stringify(values)});
+          toast('Q Vault settings saved');
+          await loadVaultPricing(card);
+        }catch(e){toast(e.message,true);}
+        finally{save.disabled=false;}
+      };
+    }catch(e){
+      box.textContent='Q Vault controls unavailable. '+e.message;
+    }
+  }
+
   async function loadFeaturePricing(){
     const card=byId("q21074FeaturePricingCard");if(!card)return;
     if(!has("Q_FEATURE_PRICING","READ")){card.classList.add("hidden");return} card.classList.remove("hidden");
+    await loadVaultPricing(card);
     try{
       const d=await api("/v2105/admin/q-features"),canFull=has("Q_FEATURE_PRICING","FULL");
       const sw=byId("q21074ChargingSwitch");sw.checked=!!d.charging_enabled;sw.disabled=!canFull;byId("q21074ChargingText").textContent=d.charging_enabled?"ON":"OFF";

@@ -8,11 +8,13 @@
   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
   <uses-permission android:name="android.permission.CAMERA"/>
   <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
-  <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
-  <application android:theme="@style/Theme.LEMMIQ" android:label="LEMMIQ"
+  <queries><package android:name="com.android.chrome"/><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
+  <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+  <application android:allowBackup="false" android:theme="@style/Theme.LEMMIQ" android:label="${appLabel}"
     android:icon="@drawable/lemmiq_brand_icon" android:roundIcon="@drawable/lemmiq_brand_icon"
     android:usesCleartextTraffic="false">
     <activity android:name=".LemmiqCallActivity" android:exported="false" android:supportsPictureInPicture="true" android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"/>
+    <activity android:name=".ShieldActivity" android:exported="false" android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden"/>
     <activity android:name=".MainActivity" android:exported="true"
       android:windowSoftInputMode="adjustResize">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>

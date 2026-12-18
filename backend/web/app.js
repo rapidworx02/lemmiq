@@ -141,6 +141,7 @@ function saveSession(data){
   localStorage.setItem("lemmiq_user",JSON.stringify(state.user));
 }
 function logout(){
+  drafts5.clear();
   window.v318Media?.close();
   for(const url of state.mediaBlobUrls.values())URL.revokeObjectURL(url);
   state.mediaBlobUrls.clear();previewJobs.length=0;
@@ -157,6 +158,7 @@ function logout(){
   history.replaceState({view:'chats'},'',location.pathname+location.search+'#chats');location.reload();
 }
 function showApp(){
+  if(sessionStorage.getItem("q5.join")){location.assign("/web/shield/index.html");return}
   $("authView").classList.add("hidden");$("appView").classList.remove("hidden");
   $("meName").textContent=state.user?.display_name||"LEMMIQ User";
   $("meUsername").textContent="@"+(state.user?.username||"");
@@ -373,7 +375,7 @@ async function loadChats(force=false){
   if(state.chatListInflight)return state.chatListInflight;
   state.chatListInflight=(async()=>{
     const [chats,groups,qThread]=await Promise.all([api("/v21315/chats"),api("/v24/groups"),loadQThread()]);
-    state.chats=chats;state.groups=groups;state.qThread=qThread||state.qThread;
+    state.chats=chats.map(c=>({...c,draft_text:drafts5.get(c.id)||""}));state.groups=groups;state.qThread=qThread||state.qThread;
     state.chatListLoadedAt=Date.now();
     renderChats();
   })();
@@ -705,7 +707,8 @@ function renderMessages(scrollToBottom=true){
 async function sendMessage(){
   const text=$("messageInput").value.trim();
   const chat=state.activeChat;
-  if(!chat||!text)return;
+  if(!chat||!text||!safe5.allow(text))return;
+  clearTimeout(window.__draftTimer);
   const chatId=chat.id;
   const draftReply=state.replyTo?.id||null;
   const temporaryId=-Date.now();
@@ -1146,7 +1149,7 @@ async function openMessageMenu(id){
   $("maReply").onclick=()=>{closeModal();setReplyPreview(m)};
   $("maReact").onclick=()=>{closeModal();openModal(`<h3>React</h3><div class="reaction-picker">${["👍","❤️","😂","😮","😢","🙏"].map(x=>`<button class="ghost" data-react="${x}">${x}</button>`).join("")}</div>`);qsa("[data-react]").forEach(b=>b.onclick=async()=>{await reactMessage(id,b.dataset.react);closeModal()})};
   $("maForward").onclick=()=>{closeModal();openForwardDialog(m)};
-  if($("maEdit"))$("maEdit").onclick=async()=>{const text=prompt("Edit message",m.text||"");if(text?.trim()){try{await api(`/v24/messages/${id}`,{method:"PUT",body:JSON.stringify({text:text.trim()})});closeModal();await openChat(state.activeChat.id,false)}catch(e){toast(e.message,true)}}};
+  if($("maEdit"))$("maEdit").onclick=async()=>{const text=prompt("Edit message",m.text||"");if(text?.trim()&&safe5.allow(text)){try{await api(`/v24/messages/${id}`,{method:"PUT",body:JSON.stringify({text:text.trim()})});closeModal();await openChat(state.activeChat.id,false)}catch(e){toast(e.message,true)}}};
   if($("maDeleteAll"))$("maDeleteAll").onclick=async()=>{if(confirm("Delete this message for everyone?")){await api(`/v24/messages/${id}?scope=everyone`,{method:"DELETE"});closeModal();await openChat(state.activeChat.id,false)}};
   $("maDeleteMe").onclick=async()=>{await api(`/v24/messages/${id}?scope=me`,{method:"DELETE"});closeModal();await openChat(state.activeChat.id,false)};
 }
@@ -1158,13 +1161,17 @@ async function openForwardDialog(m,sourceKind="direct"){
   qsa("[data-fwd]").forEach(x=>x.onchange=()=>{const set=x.dataset.kind==="group"?groups:chats,id=Number(x.dataset.fwd);if(!x.checked)set.delete(id);else if(chats.size+groups.size<20)set.add(id);else x.checked=false});
   $("forwardNow").onclick=async()=>{const button=$("forwardNow");if(button.disabled)return;if(!chats.size&&!groups.size)return toast("Choose at least one chat",true);button.disabled=true;try{const result=await api(`/v24/messages/${m.id}/forward-media`,{method:"POST",body:JSON.stringify({chat_ids:[...chats],group_ids:[...groups],source_kind:sourceKind})});if(!result.count)throw Error("No messages forwarded. Update the server first.");closeModal();toast(`Forwarded to ${result.count} conversation(s)`);scheduleChatListRefresh();}catch(e){const el=$("forwardError");if(el)el.textContent=e.message||"Forward failed";}finally{button.disabled=false}};
 }
+const drafts5=new Map();
 async function saveDraft(text){
   if(!state.activeChat)return;
-  try{
-    await api(`/v24/chats/${state.activeChat.id}/preferences`,{method:"PUT",body:JSON.stringify({draft_text:text})});
-    const c=state.chats.find(x=>x.id===state.activeChat.id);if(c)c.draft_text=text;renderChats();
-  }catch{}
+  const id=state.activeChat.id;
+  if(text)drafts5.set(id,text);else drafts5.delete(id);
+  const c=state.chats.find(x=>x.id===id);if(c)c.draft_text=text;
 }
+function openShield5(cid){
+  location.assign('/web/shield/index.html'+(cid?'?chat='+Number(cid):''));
+}
+document.getElementById('shieldMore5').onclick=()=>openShield5(null);
 async function openChatSearch(){
   if(!state.activeChat)return;
   openModal(`<h3>Search this chat</h3><input id="insideSearch" placeholder="Search messages"><div id="insideResults"></div>`);
@@ -1259,7 +1266,7 @@ async function loadOlderGroupMessages(){
 }
 window.loadOlderGroupMessages=loadOlderGroupMessages;
 async function sendGroupMessage(){
-  const text=$("groupMessageInput").value.trim();if(!text||!state.activeGroup)return;
+  const text=$("groupMessageInput").value.trim();if(!text||!state.activeGroup||!safe5.allow(text))return;
   const gid=state.activeGroup.id,token=state.token;
   $("groupMessageInput").value="";
   try{
@@ -1437,7 +1444,7 @@ function prepareCallUi(user,stateText="Ringing…"){
   $("callPerson").textContent=user?.display_name||"LEMMIQ user";
   $("callAvatar").innerHTML=user?.avatar_url?`<img src="${escapeHtml(user.avatar_url)}">`:escapeHtml(initials(user?.display_name||"LEMMIQ"));
   $("callEyebrow").textContent=video?"LEMMIQ VIDEO":"LEMMIQ VOICE";
-  $("callFoot").textContent="LEMMIQ V3.1.10";
+  $("callFoot").textContent="LEMMIQ V5.0.1";
   $("callVideoStage").classList.toggle("hidden",!video);
   $("callAvatar").classList.toggle("hidden",video);
   $("cameraCallBtn").classList.toggle("hidden",!video);
@@ -2037,7 +2044,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   $("closeModal").onclick=closeModal;$("modal").addEventListener("click",e=>{if(e.target===$("modal"))closeModal()});
   $("installBtn").onclick=installHelp;$("installBtn2").onclick=installHelp;$("androidDownloadBtn").onclick=installAndroidApp;$("androidBtnTop").onclick=installAndroidApp;
   window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();state.installPrompt=e;$("installBtn").classList.remove("hidden")});
-  if("serviceWorker" in navigator)navigator.serviceWorker.register("/web/sw.js?v=3.1.6-r1").catch(()=>{});
+  if("serviceWorker" in navigator)navigator.serviceWorker.register("/web/sw.js?v=5.0.1-r1").catch(()=>{});
 
   window.addEventListener("popstate",async e=>{
     const s=e.state||{};
