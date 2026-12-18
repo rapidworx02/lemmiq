@@ -218,7 +218,7 @@
         <label class="vault-cost">Price in Q per 30-day copy<input id="vault501-price" type="number" inputmode="decimal" min="0.000001" max="1000000" step="0.000001" value="${Number(d.price_micros)/1e6}" ${disabled}></label>
         <p class="micro" id="vault501-summary" aria-live="polite"></p>
         <div class="vault-actions">${editable?'<button class="primary" type="button" id="vault501-save">Save vault settings</button>':'<span>Read only</span>'}<button class="ghost" type="button" id="vault501-reload">Reload</button></div>
-        <p class="micro">${num(d.total)} copies saved to date · ${q(d.fees_micros/1e6)} collected</p>`;
+        <p class="micro">${num(d.total)} ${d.total===1?"copy":"copies"} saved to date · ${q(d.fees_micros/1e6)} collected</p>`;
       const price=byId('vault501-price');
       const current=()=>{
         const values={revision:d.revision,price_micros:Math.round(price.valueAsNumber*1e6)};

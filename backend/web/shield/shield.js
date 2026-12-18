@@ -221,10 +221,46 @@ function signIn() {
   endCall();
   page(
     'home',
-    'Sign in to LEMMIQ',
-    'Sign in to open Q Shield. Then return here to continue.',
-    '<div class="pane"><a href="/web/">Open messenger</a></div>',
+    'Q Shield',
+    'Sign in to LEMMIQ and choose More → Q Shield to open your privacy centre.',
+    '<section class="hero"><div class="row"><div><div class="kicker">Q Vault</div><h2>Keep a private copy</h2></div>' +
+      icon('vault') +
+      '</div><p>Vault access, encrypted sync and recovery are free.</p><div id="publicOffer" aria-live="polite"></div></section>' +
+      '<div class="pane"><a href="/web/">Open messenger →</a><p>Keep your vault passphrase safe. LEMMIQ cannot recover it for you.</p></div>',
   );
+  if (!native) showPublicOffer(el('publicOffer'));
+}
+async function showPublicOffer(target) {
+  try {
+    const r = await fetch('/v5/shield/backup-offer', {
+      credentials: 'omit',
+      cache: 'no-store',
+      redirect: 'error',
+      referrerPolicy: 'no-referrer',
+    });
+    if (!r.ok) return;
+    const offer = await r.json();
+    if (!target.isConnected || !Number.isSafeInteger(offer.fee_micros) || !Number.isSafeInteger(offer.days))
+      return;
+    if (!offer.available) {
+      target.textContent = 'New extra backups are paused.';
+      return;
+    }
+    const heading = document.createElement('h2'),
+      details = document.createElement('p');
+    heading.textContent = offer.fee_micros
+      ? amountQ(offer.fee_micros) + ' per extra backup'
+      : 'Extra backups are free';
+    details.textContent =
+      'Each optional encrypted copy lasts ' +
+      offer.days +
+      ' days.' +
+      (offer.fee_micros ? ' Pay once from Q Economy after confirmation.' : '') +
+      ' No automatic renewal.';
+    target.replaceChildren(heading, details);
+  } catch {
+    /* Account access must keep working when the price cannot load. */
+  }
 }
 async function start(t) {
   token = t;

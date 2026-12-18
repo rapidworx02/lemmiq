@@ -253,6 +253,16 @@ def register_vault501(app, auth, get_db):
         response.headers["Access-Control-Allow-Origin"] = "*"
         return {"browser": options(db).browser}
 
+    @r.get("/backup-offer")
+    def offer(db=session):
+        # Same public terms for all customers. No identifiers, balances or admin fields.
+        cfg = options(db)
+        return {
+            "available": bool(cfg.vault and cfg.backups),
+            "fee_micros": cfg.price_micros if cfg.charging else 0,
+            "days": DAYS,
+        }
+
     @r.get("/features")
     def features(u=user, db=session):
         cfg = options(db)

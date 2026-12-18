@@ -35,7 +35,17 @@ def ok(r):
 
 
 @pytest.fixture()
-def users():
+def users(monkeypatch):
+    # Keep the external market poller out of the fixture database. Restore startup on teardown.
+    monkeypatch.setattr(
+        app.router,
+        "on_startup",
+        [
+            hook
+            for hook in app.router.on_startup
+            if hook.__name__ != "_start_predict_scheduler"
+        ],
+    )
     with TestClient(app) as c:
 
         def person():

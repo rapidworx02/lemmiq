@@ -45,7 +45,17 @@ def ok(r):
 
 
 @pytest.fixture()
-def accounts():
+def accounts(monkeypatch):
+    # Keep the external market poller out of the fixture database. Restore startup on teardown.
+    monkeypatch.setattr(
+        app.router,
+        "on_startup",
+        [
+            hook
+            for hook in app.router.on_startup
+            if hook.__name__ != "_start_predict_scheduler"
+        ],
+    )
     with TestClient(app) as c:
 
         def signup():
@@ -174,6 +184,8 @@ def test_admin_controls_price_and_preserves_access(accounts):
     c, uid, h, m, r = accounts
     assert c.get(A, headers=h).status_code == 403
     assert ok(c.get(P))["browser"]
+    offer = "/v5/shield/backup-offer"
+    assert ok(c.get(offer)) == {"available": True, "fee_micros": 2000000, "days": 30}
     old = ok(c.get(A, headers=m))
     assert old["can_edit"]
     vals = {k: old[k] for k in vault.Changes.model_fields}
@@ -182,17 +194,20 @@ def test_admin_controls_price_and_preserves_access(accounts):
     assert c.put(A, headers=m, json={**vals, "price_micros": -1}).status_code == 422
     row = change(c, m, price_micros=1_250_000, browser=False)
     assert not ok(c.get(P))["browser"]
+    assert ok(c.get(offer))["fee_micros"] == 1250000
     assert c.put(A, headers=m, json=vals).status_code == 409
     assert c.post(B, headers=h, json=purchase()).status_code == 409
     req = purchase(revision=row["revision"], price_micros=1250000)
     ok(c.post(B, headers=h, json=req))
     assert cost(uid)[:2] == (3750000, 900 * Q_MICROS)
     no_fee = change(c, m, charging=False)
+    assert ok(c.get(offer))["fee_micros"] == 0
     gratis = ok(
         c.post(B, headers=h, json=purchase(revision=no_fee["revision"], price_micros=0))
     )
     assert gratis["fee_micros"] == 0 and cost(uid)[0] == 3750000
     change(c, m, backups=False, vault=False)
+    assert not ok(c.get(offer))["available"]
     assert c.post(B, headers=h, json=purchase()).status_code == 403
     assert (
         c.put(

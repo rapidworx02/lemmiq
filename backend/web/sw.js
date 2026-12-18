@@ -7,7 +7,7 @@
 /* V21360_CREATOR_UX */
 /* V21356_STUDIO_DELETE */
 /* V21354_CREATOR_AUTOPUBLISH */
-const CACHE = "lemmiq-501-r1";
+const CACHE = "lemmiq-501-r2";
 const SHELL = [
   "/web/v318_networker.css?v=3.1.8-r1",
   "/web/v318_networker.js?v=3.1.8-r3",
@@ -27,7 +27,7 @@ const SHELL = [
   "/web/",
   "/web/safe5.js?v=5.0.1",
   "/web/v21074_q_economy.css?v=5.0.1",
-  "/web/v21074_q_economy.js?v=5.0.1",
+  "/web/v21074_q_economy.js?v=5.0.1-r2",
   "/web/v21011.js?v=5.0.1",
   "/web/app.js?v=5.0.1",
   "/web/v310_action.css?v=3.1.0",
