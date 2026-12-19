@@ -421,6 +421,7 @@ private fun V241MoreMenu(onOpen:(String)->Unit){
     val shieldContext=LocalContext.current
     val menuItems=listOf(
         Triple("🙂","Me / Profile","Photo, account and sign out") to "me", // V3 profile-first
+        Triple("✈️","Q Services","Q Travel, Q Exchange, Q Card and more") to "life6",
         Triple("🛡️","Q Shield","Private chats, vault and Q permissions") to "shield",
         Triple("🤝","My Network Business","Referrals, sales rank, leaderboards and Q requests") to "networker",
         Triple("✦","Creators","Discover creators, posts and paid inbox") to "creators-home",
@@ -438,7 +439,7 @@ private fun V241MoreMenu(onOpen:(String)->Unit){
         items(menuItems){entry->
             val info=entry.first
             Card(
-                Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp).clickable{if(entry.second=="shield") ShieldActivity.open(shieldContext) else onOpen(entry.second)},
+                Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp).clickable{if(entry.second=="life6") LifeActivity.open(shieldContext) else if(entry.second=="shield") ShieldActivity.open(shieldContext) else onOpen(entry.second)},
                 shape=RoundedCornerShape(12.dp)
             ){
                 Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){

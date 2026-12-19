@@ -1090,6 +1090,14 @@ function closeModal(){$("modal").close()}
 async function loadAppConfig(){
   try{
     state.appConfig=await api("/app-config");
+    // The public directory is optional. Never block login or Android installation on it.
+    fetch("/v6/catalogue",{cache:"no-store",credentials:"omit"}).then(r=>r.ok?r.json():null).then(d=>{
+      if(!d?.services)return;
+      const coming=!Object.values(d.services).some(s=>s.active);
+      const entry=$("lifeMore6")?.querySelector("small");
+      if(entry)entry.textContent=(coming?"Coming soon · ":"")+"Q Travel, Q Exchange, Q Card and more";
+      if($("lifeLogin6"))$("lifeLogin6").textContent=coming?"Coming soon · Q Travel, Q Exchange & Q Card":"Explore Q Services";
+    }).catch(()=>{});
     const configured=!!state.appConfig.android_download_configured;
     $("androidBtnTop")?.classList.remove("hidden");
     if($("androidInstallHint")){
@@ -1444,7 +1452,7 @@ function prepareCallUi(user,stateText="Ringing…"){
   $("callPerson").textContent=user?.display_name||"LEMMIQ user";
   $("callAvatar").innerHTML=user?.avatar_url?`<img src="${escapeHtml(user.avatar_url)}">`:escapeHtml(initials(user?.display_name||"LEMMIQ"));
   $("callEyebrow").textContent=video?"LEMMIQ VIDEO":"LEMMIQ VOICE";
-  $("callFoot").textContent="LEMMIQ V5.0.1";
+  $("callFoot").textContent="LEMMIQ V6.0.0";
   $("callVideoStage").classList.toggle("hidden",!video);
   $("callAvatar").classList.toggle("hidden",video);
   $("cameraCallBtn").classList.toggle("hidden",!video);
@@ -2044,7 +2052,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   $("closeModal").onclick=closeModal;$("modal").addEventListener("click",e=>{if(e.target===$("modal"))closeModal()});
   $("installBtn").onclick=installHelp;$("installBtn2").onclick=installHelp;$("androidDownloadBtn").onclick=installAndroidApp;$("androidBtnTop").onclick=installAndroidApp;
   window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();state.installPrompt=e;$("installBtn").classList.remove("hidden")});
-  if("serviceWorker" in navigator)navigator.serviceWorker.register("/web/sw.js?v=5.0.1-r1").catch(()=>{});
+  if("serviceWorker" in navigator)navigator.serviceWorker.register("/web/sw.js?v=6.0.0").catch(()=>{});
 
   window.addEventListener("popstate",async e=>{
     const s=e.state||{};

@@ -60,8 +60,8 @@ android {
         manifestPlaceholders["appLabel"] = "LEMMIQ"
         minSdk=26
         targetSdk=37
-        versionCode=114
-        versionName="5.0.2"
+        versionCode=115
+        versionName="6.0.0"
         buildConfigField("String", "API_BASE_URL", "\"${lemmiqApiBaseUrl}\"")
         buildConfigField("boolean", "FCM_CONFIGURED", lemmiqFirebaseConfigured.toString())
     }
@@ -84,10 +84,10 @@ android {
         // Separate, non-debuggable test companion. Never replace the store app or its signing identity.
         if (System.getenv("LEMMIQ_BUILD_COMPANION") == "true" && !lemmiqFirebaseConfigured) {
             create("publicBeta") {
-                applicationIdSuffix = ".shieldbeta"
+                applicationIdSuffix = ".lifebeta"
                 versionNameSuffix = "-beta"
                 isDebuggable = false
-                manifestPlaceholders["appLabel"] = "LEMMIQ V5"
+                manifestPlaceholders["appLabel"] = "LEMMIQ V6"
                 signingConfig = signingConfigs.getByName("debug")
                 matchingFallbacks += listOf("release")
             }
@@ -152,7 +152,7 @@ dependencies {
 // Pin the shipped Shield client to this APK. API calls still target the configured LEMMIQ origin.
 val bundleShield by tasks.registering(Sync::class) {
     from(rootProject.file("../backend/web")) {
-        include("shield/**","safe5.js","icon-192.png")
+        include("life/**","brand-icon.png","shield/**","safe5.js","icon-192.png")
     }
     into(layout.buildDirectory.dir("shieldAssets/web"))
 }

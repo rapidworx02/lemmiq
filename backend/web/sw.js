@@ -7,7 +7,7 @@
 /* V21360_CREATOR_UX */
 /* V21356_STUDIO_DELETE */
 /* V21354_CREATOR_AUTOPUBLISH */
-const CACHE = "lemmiq-502-r1";
+const CACHE = "lemmiq-600-r1";
 const SHELL = [
   "/web/v502_ui_polish.css?v=5.0.2-r1",
   "/web/brand-logo-light.svg?v=5.0.2",
@@ -31,9 +31,9 @@ const SHELL = [
   "/web/",
   "/web/safe5.js?v=5.0.1",
   "/web/v21074_q_economy.css?v=5.0.1",
-  "/web/v21074_q_economy.js?v=5.0.1-r2",
+  "/web/v21074_q_economy.js?v=6.0.0",
   "/web/v21011.js?v=5.0.1",
-  "/web/app.js?v=5.0.1",
+  "/web/app.js?v=6.0.0",
   "/web/v310_action.css?v=3.1.0",
   "/web/v311_predict.css?v=3.1.2-r2",
   "/web/v308_business.css?v=3.0.9",
@@ -64,7 +64,7 @@ self.addEventListener("activate",event=>{event.waitUntil(caches.keys().then(keys
 
 self.addEventListener("fetch",event=>{
   const req=event.request;if(req.method!=="GET"||req.headers.has("Authorization"))return;const url=new URL(req.url);
-  if(url.pathname.startsWith("/web/shield/"))return;
+  if(url.pathname.startsWith("/web/shield/")||url.pathname.startsWith("/web/life/")||url.pathname.startsWith("/v6/"))return;
   if(url.origin!==self.location.origin||!url.pathname.startsWith("/web/"))return;
   const apiPrefixes=["/chats","/agent","/business","/trust","/insights","/media","/users","/login","/register","/download","/push","/v24","/v26","/v27","/v28","/v29","/v210","/v2104","/v2105","/v2106","/v21072","/v21074","/v213","/v2131","/v2132","/v2134","/app-config"];
   if(apiPrefixes.some(x=>url.pathname.startsWith(x)))return;

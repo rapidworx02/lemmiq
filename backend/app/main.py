@@ -30,7 +30,7 @@ from .business_agent import (profile_for, profile_json, knowledge_json, chat_set
 SECRET = os.getenv("LEMMIQ_JWT_SECRET", "")
 if len(SECRET) < 32 or SECRET.startswith("CHANGE_"):
     raise RuntimeError("Set a long random LEMMIQ_JWT_SECRET in backend/.env before starting the server")
-app = FastAPI(title="LEMMIQ Server", version="5.0.2")
+app = FastAPI(title="LEMMIQ Server", version="6.0.0")
 from fastapi.middleware.gzip import GZipMiddleware
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 connections: Dict[int, Set[WebSocket]] = {}
@@ -47,6 +47,12 @@ async def lemmiq_server_timing(request, call_next):
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     response.headers.setdefault("Permissions-Policy", "geolocation=(), payment=(), microphone=(self), camera=(self)")
     path = request.url.path
+    if path.startswith(("/v6/", "/web/life/")):
+        response.headers["Cache-Control"]="private, no-store"
+        response.headers["Referrer-Policy"]="no-referrer"
+        response.headers["Content-Security-Policy"]=("default-src 'none'; script-src 'self'; style-src 'self'; "
+            "img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+        return response
     if path.startswith(("/v5/shield","/web/shield/")):
         response.headers["Cache-Control"]="private, no-store"
         response.headers["Referrer-Policy"]="no-referrer"
@@ -1377,7 +1383,7 @@ def app_config():
         firebase_web_config=None
     vapid=os.getenv("FIREBASE_WEB_VAPID_KEY", "").strip()
     return {
-        "version": "5.0.1",
+        "version": app.version,
         "android_download_url": os.getenv("ANDROID_APK_URL", "").strip(),
         "android_play_url": os.getenv("ANDROID_PLAY_URL", "").strip(),
         "android_install_url": "/download/android",
@@ -1568,3 +1574,6 @@ def rewrite5(body: ShieldRewrite, u: User = Depends(current_user), db: Session =
     db.commit()
     shield.reject(not reply,503,"Q is unavailable. The local checker still works.")
     return {"reply":reply}
+
+from .life6 import register_life6
+register_life6(app, current_user, get_db)

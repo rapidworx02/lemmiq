@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#41258e" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Q Services · LEMMIQ</title>
+    <link rel="icon" href="/web/brand-icon.png" />
+    <link rel="stylesheet" href="life.css" />
+    <script defer src="life.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <a id="exit" class="round" href="/web/#more" aria-label="Back to LEMMIQ"
+          ><svg viewBox="0 0 24 24"><path d="m14 5-7 7 7 7" /></svg
+        ></a>
+        <button id="home" data-do="home" class="brand">
+          <img src="/web/brand-icon.png" alt="" width="36" height="36" /><span><b>LEMMIQ</b>Q Services</span>
+        </button>
+        <nav id="menu" aria-label="Services"></nav>
+      </div>
+    </header>
+    <main id="main" tabindex="-1"><p role="status">Loading Q Services…</p></main>
+    <div id="notice" role="status" hidden></div>
+    <dialog id="sheet" aria-labelledby="sheetTitle">
+      <div class="title">
+        <h2 id="sheetTitle"></h2>
+        <button id="close" aria-label="Close" class="round">×</button>
+      </div>
+      <div id="body"></div>
+    </dialog>
+  </body>
+</html>

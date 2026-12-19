@@ -1,5 +1,6 @@
 """Tests for LEMMIQ V3.1.4 7-category Q Predict auto-publish & fail-closed dual-wallet auto-settlement."""
 import os
+import secrets
 import pathlib
 import tempfile
 from datetime import datetime, timedelta, timezone
@@ -7,7 +8,7 @@ from unittest.mock import patch
 
 TEMP = pathlib.Path(tempfile.mkdtemp(prefix="lemmiq-predict-auto314-"))
 os.environ.setdefault("DATABASE_URL", "sqlite:///" + str(TEMP / "predict_auto314.db"))
-os.environ.setdefault("LEMMIQ_JWT_SECRET", "predict-auto314-superlong-random-secret-key-for-ci")
+os.environ.setdefault("LEMMIQ_JWT_SECRET", secrets.token_hex(32))
 os.environ.setdefault("LEMMIQ_LOCAL_MEDIA", "true")
 os.environ.pop("ANTHROPIC_API_KEY", None)
 os.environ.pop("FIREBASE_SERVICE_ACCOUNT_JSON", None)
@@ -127,9 +128,9 @@ def _mock_publish_provider(url: str, params=None, timeout: int = 10):
 
 def test_predict_auto314_all_7_categories_publish_settle_and_fail_closed(monkeypatch):
     with TestClient(main_mod.app) as client:
-        r_admin = client.post("/register", json={"username": "pauto_admin", "display_name": "Auto Admin", "password": "password123"})
-        r_yes = client.post("/register", json={"username": "pauto_yes", "display_name": "Yes Player", "password": "password123"})
-        r_no = client.post("/register", json={"username": "pauto_no", "display_name": "No Player", "password": "password123"})
+        r_admin = client.post("/register", json={"username": "pauto_admin", "display_name": "Auto Admin", "password": secrets.token_urlsafe(24)})
+        r_yes = client.post("/register", json={"username": "pauto_yes", "display_name": "Yes Player", "password": secrets.token_urlsafe(24)})
+        r_no = client.post("/register", json={"username": "pauto_no", "display_name": "No Player", "password": secrets.token_urlsafe(24)})
         assert r_admin.status_code == 200 and r_yes.status_code == 200 and r_no.status_code == 200
 
         admin_id = r_admin.json()["user"]["id"]
@@ -141,7 +142,7 @@ def test_predict_auto314_all_7_categories_publish_settle_and_fail_closed(monkeyp
 
         monkeypatch.setenv("LEMMIQ_PREDICT_Q_WAGERING_ENABLED", "true")
         monkeypatch.setenv("LEMMIQ_PREDICT_Q_TEAM_IDS", f"{admin_id},{yes_id},{no_id}")
-        monkeypatch.setenv("LEMMIQ_CRICKET_API_KEY", "test-cricketdata-key-319")
+        monkeypatch.setenv("LEMMIQ_CRICKET_API_KEY", secrets.token_hex(16))
 
         with SessionLocal() as db:
             db.merge(QAdminRole(user_id=admin_id, role="MASTER_ADMIN", active=True))
@@ -277,8 +278,8 @@ def test_legacy_v29_dual_wallet_orphan_reconcile_and_fallbacks(monkeypatch):
     from app.v29 import PredictMarketIn, PredictResolution, _create_market
 
     with TestClient(main_mod.app) as client:
-        r_admin = client.post("/register", json={"username": "rec_admin", "display_name": "Rec Admin", "password": "password123"})
-        r_user = client.post("/register", json={"username": "rec_user", "display_name": "Rec User", "password": "password123"})
+        r_admin = client.post("/register", json={"username": "rec_admin", "display_name": "Rec Admin", "password": secrets.token_urlsafe(24)})
+        r_user = client.post("/register", json={"username": "rec_user", "display_name": "Rec User", "password": secrets.token_urlsafe(24)})
         assert r_admin.status_code == 200 and r_user.status_code == 200
         admin_id = r_admin.json()["user"]["id"]
         user_id = r_user.json()["user"]["id"]
@@ -414,10 +415,10 @@ def test_v319_polymarket_india_cricket_ipl_and_probability_enrichment(monkeypatc
     import json
     from app import predict311
 
-    monkeypatch.setenv("LEMMIQ_CRICKET_API_KEY", "test-cricketdata-key-319")
+    monkeypatch.setenv("LEMMIQ_CRICKET_API_KEY", secrets.token_hex(16))
 
     with TestClient(main_mod.app) as client:
-        r_u = client.post("/register", json={"username": "v319_player", "display_name": "V319 Player", "password": "password123"})
+        r_u = client.post("/register", json={"username": "v319_player", "display_name": "V319 Player", "password": secrets.token_urlsafe(24)})
         assert r_u.status_code == 200
         h_u = {"Authorization": "Bearer " + r_u.json()["token"]}
 
@@ -492,13 +493,13 @@ def test_v3110_fallbacks_cricket_cache_permissions_and_batch_chats(monkeypatch):
     import json
     import requests as req_lib
 
-    monkeypatch.setenv("LEMMIQ_CRICKET_API_KEY", "test-cricketdata-key-3110")
+    monkeypatch.setenv("LEMMIQ_CRICKET_API_KEY", secrets.token_hex(16))
     pa._reset_cricket_cache_for_tests()
 
     with TestClient(main_mod.app) as client:
         # 1. Permissions-Policy must allow microphone & camera for self (fixes browser calling permission issues)
         h_resp = client.get("/health")
-        assert h_resp.status_code == 200 and h_resp.json()["version"] == "5.0.2"
+        assert h_resp.status_code == 200 and h_resp.json()["version"] == "6.0.0"
         pp = h_resp.headers.get("Permissions-Policy", "")
         assert "microphone=(self)" in pp and "camera=(self)" in pp
 
@@ -572,8 +573,8 @@ def test_v3110_fallbacks_cricket_cache_permissions_and_batch_chats(monkeypatch):
             assert pa._CRICKET_FIXTURES_CACHE["quota_until"] > 0
 
         # 4. Batch /chats and /chats/{id}/messages return exact expected fields
-        r1 = client.post("/register", json={"username": "v3110_alice", "display_name": "Alice", "password": "password123"})
-        r2 = client.post("/register", json={"username": "v3110_bob", "display_name": "Bob", "password": "password123"})
+        r1 = client.post("/register", json={"username": "v3110_alice", "display_name": "Alice", "password": secrets.token_urlsafe(24)})
+        r2 = client.post("/register", json={"username": "v3110_bob", "display_name": "Bob", "password": secrets.token_urlsafe(24)})
         assert r1.status_code == 200 and r2.status_code == 200
         h1 = {"Authorization": "Bearer " + r1.json()["token"]}
         h2 = {"Authorization": "Bearer " + r2.json()["token"]}
@@ -591,7 +592,7 @@ def test_v3110_fallbacks_cricket_cache_permissions_and_batch_chats(monkeypatch):
         with SessionLocal() as db:
             db.merge(QAdminRole(user_id=r1.json()["user"]["id"], role="MASTER_ADMIN", active=True))
             if not db.scalar(select(QPaymentWallet).where(QPaymentWallet.network == "TRC20", QPaymentWallet.active.is_(True))):
-                db.add(QPaymentWallet(network="TRC20", label="Audit TRC20", address="TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE", active=True))
+                db.add(QPaymentWallet(network="TRC20", label="Audit TRC20", address="LOCAL-TEST-NO-DESTINATION", active=True))
             db.commit()
         ord_res = client.post("/v28/payments/orders", headers=h2, json={"package_code": "STARTER_10", "network": "TRC20"})
         assert ord_res.status_code == 200, ord_res.text

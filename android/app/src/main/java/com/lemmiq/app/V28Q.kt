@@ -43,6 +43,7 @@ private fun q28Usd(v:Double)=String.format(Locale.US,"US$%,.2f",v)
 
 @Composable
 fun V28QEconomyScreen(vm:LemmiqViewModel){
+    val servicesContext=androidx.compose.ui.platform.LocalContext.current
     var tab by remember{mutableIntStateOf(0)}
     var buyPlan by remember{mutableStateOf<QPlanDto?>(null)}
     var disputeOrder by remember{mutableStateOf<QMarketOrderDto?>(null)}
@@ -53,7 +54,10 @@ fun V28QEconomyScreen(vm:LemmiqViewModel){
         Surface(color=Color(0xFF15142A),modifier=Modifier.fillMaxWidth()){
             Column(Modifier.padding(13.dp)){
                 Text("LEMMIQ Q",color=Color(0xFFC9BFFF),fontSize=11.sp,fontWeight=FontWeight.Bold)
-                Text("Q Economy",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Black)
+                Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+                    Text("Q Economy",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Black)
+                    TextButton({LifeActivity.open(servicesContext)}){Text("Q Services →",color=Color(0xFFC9BFFF),fontSize=13.sp)}
+                }
                 Spacer(Modifier.height(8.dp))
                 Text(if(w==null)"— Q" else "${q28Q(w.balance_q)} Q",color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Black)
                 Text("≈ ${q28Usd(w?.balance_usd_reference?:0.0)} reference · 1 Q ≈ ${q28Usd(w?.q_reference_usd?:0.05)}",color=Color(0xFFC4C1D2),fontSize=11.sp)

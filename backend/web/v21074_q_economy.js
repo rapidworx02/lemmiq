@@ -185,7 +185,7 @@
     const view=byId("view-q-admin");if(!view)return;
     if(!byId("q21074FeaturePricingCard")){
       const card=document.createElement("article");card.className="card glass";card.id="q21074FeaturePricingCard";
-      card.innerHTML=`<div class="section-head"><div><span class="eyebrow">GLOBAL AI Q PRICING</span><h3>Q Vault &amp; AI pricing</h3><p class="micro">One global Q price per feature — the same for every subscription package.</p></div><label class="q21074-switch"><input id="q21074ChargingSwitch" type="checkbox"><span></span><b id="q21074ChargingText">OFF</b></label></div><div id="q21074FeaturePrices" class="q21074-price-grid"></div>`;
+      card.innerHTML=`<div class="section-head"><div><span class="eyebrow">GLOBAL AI Q PRICING</span><h3>Q Vault &amp; AI pricing</h3><p class="micro">One global Q price per feature — the same for every subscription package.</p></div><label class="q21074-switch"><input id="q21074ChargingSwitch" type="checkbox"><span></span><b id="q21074ChargingText">OFF</b></label></div><a class="ghost" id="lifeAdmin6" hidden href="/web/life/index.html#admin">V6 · Q Services settings and reports →</a><div id="q21074FeaturePrices" class="q21074-price-grid"></div>`;
       const usage=byId("q21072UsageCard"); if(usage?.parentElement===view)view.insertBefore(card,usage);else view.appendChild(card);
     }
     if(!byId("q21074AdminEconomyCard")){
@@ -257,6 +257,7 @@
   async function loadFeaturePricing(){
     const card=byId("q21074FeaturePricingCard");if(!card)return;
     if(!has("Q_FEATURE_PRICING","READ")){card.classList.add("hidden");return} card.classList.remove("hidden");
+    if(byId("lifeAdmin6"))byId("lifeAdmin6").hidden=adminAccess?.role!=="MASTER_ADMIN";
     await loadVaultPricing(card);
     try{
       const d=await api("/v2105/admin/q-features"),canFull=has("Q_FEATURE_PRICING","FULL");
