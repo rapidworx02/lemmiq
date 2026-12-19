@@ -1,0 +1,481 @@
+/* LEMMIQ V5.0.2 — Consistent New Brand Logo + WCAG AA Light/Dark Contrast & Responsive Layout Polish */
+
+/* ===== 1. NEW LEMMIQ BRAND WORDMARK (Light & Dark Adaptive SVG) ===== */
+.v502-brand-logo-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.v502-brand-svg {
+  width: min(330px, 82vw);
+  height: auto;
+  display: block;
+}
+.v502-logo-dark { display: none; }
+.v502-logo-light { display: block; }
+html[data-lemmiq-theme="dark"] .v502-logo-dark { display: block; }
+html[data-lemmiq-theme="dark"] .v502-logo-light { display: none; }
+.v502-ver-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: rgba(124, 92, 255, 0.12);
+  color: #5b21b6;
+  border: 1px solid rgba(124, 92, 255, 0.25);
+}
+html[data-lemmiq-theme="dark"] .v502-ver-pill {
+  background: rgba(139, 92, 246, 0.20);
+  color: #e9d5ff;
+  border-color: rgba(167, 139, 250, 0.35);
+}
+.brand-row strong .v502-q-grad {
+  background: linear-gradient(135deg, #d946ef 0%, #8b5cf6 52%, #38bdf8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.brand-row strong {
+  letter-spacing: 0.04em;
+  font-weight: 900;
+}
+
+/* ===== 2. AUTH SCREEN POLISH (Desktop & Mobile) ===== */
+#registerForm label .micro {
+  display: inline;
+  margin-left: 4px;
+  font-weight: 500;
+}
+/* Hide irrelevant "Forgot password?" when Create Account form is active */
+#registerForm:not(.hidden) ~ .v301-support-links a:first-child {
+  display: none !important;
+}
+.v301-support-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  margin-top: 10px;
+}
+.v301-support-links a {
+  white-space: nowrap;
+  font-size: 12px;
+}
+@media (max-width: 640px) {
+  .hero-pills {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  .hero-pills span {
+    text-align: center;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .v502-brand-svg {
+    width: min(260px, 78vw);
+  }
+}
+
+/* ===== 3. GLOBAL LIGHT MODE WCAG AA CONTRAST OVERHAUL ===== */
+:root,
+html[data-lemmiq-theme="light"] {
+  --bg: #f3f5fa;
+  --panel: #ffffff;
+  --panel2: #eef0f8;
+  --text: #0f172a;
+  --muted: #475569;
+  --line: #dbe1ee;
+}
+html[data-lemmiq-theme="light"] body {
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 60%, #eef2ff 100%);
+  color: #0f172a;
+}
+html[data-lemmiq-theme="light"] .micro,
+html[data-lemmiq-theme="light"] small,
+html[data-lemmiq-theme="light"] .topbar p,
+html[data-lemmiq-theme="light"] .chat-row small,
+html[data-lemmiq-theme="light"] .chat-head small,
+html[data-lemmiq-theme="light"] .v211-chat-time,
+html[data-lemmiq-theme="light"] .pq304-count,
+html[data-lemmiq-theme="light"] .pq311-pool-caption,
+html[data-lemmiq-theme="light"] .pq319-src-tag,
+html[data-lemmiq-theme="light"] .platform-note span,
+html[data-lemmiq-theme="light"] .event small,
+html[data-lemmiq-theme="light"] .v211-settings-card small,
+html[data-lemmiq-theme="light"] #q28Usd {
+  color: #475569 !important;
+}
+/* Fix faint pale-lavender .eyebrow everywhere in Light Mode EXCEPT inside dark gradient heroes */
+html[data-lemmiq-theme="light"] .eyebrow {
+  color: #5b21b6 !important;
+}
+html[data-lemmiq-theme="light"] .hero-card .eyebrow,
+html[data-lemmiq-theme="light"] .pq-hero .eyebrow,
+html[data-lemmiq-theme="light"] .v318-hero .eyebrow,
+html[data-lemmiq-theme="light"] .q28-hero .eyebrow {
+  color: #e9d5ff !important;
+}
+/* Keep hero text crisp white inside dark purple heroes */
+html[data-lemmiq-theme="light"] .pq-hero small,
+html[data-lemmiq-theme="light"] .pq-hero p,
+html[data-lemmiq-theme="light"] .v318-hero small,
+html[data-lemmiq-theme="light"] .v318-hero .micro,
+html[data-lemmiq-theme="light"] .hero-card p,
+html[data-lemmiq-theme="light"] .q28-hero p,
+html[data-lemmiq-theme="light"] .q28-hero small,
+html[data-lemmiq-theme="light"] .q28-hero #q28Usd {
+  color: #ede9fe !important;
+}
+html[data-lemmiq-theme="light"] label {
+  color: #1e293b;
+  font-weight: 600;
+}
+html[data-lemmiq-theme="light"] .ghost {
+  background: #f1f5f9;
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+}
+html[data-lemmiq-theme="light"] .ghost:hover {
+  background: #e2e8f0;
+}
+html[data-lemmiq-theme="light"] .danger {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+html[data-lemmiq-theme="light"] .modal-close {
+  background: #f1f5f9;
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+}
+
+/* ===== 4. MOBILE FLOATING BOTTOM NAV (ZERO BLEED-THROUGH) ===== */
+@media (max-width: 900px) {
+  html[data-lemmiq-theme="light"] .sidebar {
+    background: rgba(255, 255, 255, 0.97) !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: 0 -4px 24px rgba(15, 23, 42, 0.12) !important;
+    backdrop-filter: blur(18px) !important;
+    -webkit-backdrop-filter: blur(18px) !important;
+  }
+  html[data-lemmiq-theme="dark"] .sidebar {
+    background: rgba(13, 17, 34, 0.96) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.45) !important;
+  }
+}
+
+/* ===== 5. CHATS (LIGHT & DARK CONTRAST + NARROW DESKTOP & MOBILE CLIP FIX) ===== */
+.avatar {
+  color: #ffffff !important;
+}
+html[data-lemmiq-theme="light"] .chat-filters button {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+html[data-lemmiq-theme="light"] .chat-filters button.active {
+  background: #6c4cff !important;
+  border-color: #6c4cff !important;
+  color: #ffffff !important;
+}
+html[data-lemmiq-theme="light"] .messages,
+html[data-lemmiq-theme="light"] #messageList,
+html[data-lemmiq-theme="light"] #groupMessageList {
+  background: #f1f5f9;
+}
+html[data-lemmiq-theme="light"] .msg.theirs {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+}
+html[data-lemmiq-theme="light"] .msg.theirs .meta {
+  color: #475569 !important;
+}
+html[data-lemmiq-theme="light"] .msg.mine .meta {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+html[data-lemmiq-theme="light"] .voice-btn,
+html[data-lemmiq-theme="light"] .attach-btn {
+  color: #1e293b !important;
+  background: #f1f5f9 !important;
+  border: 1px solid #cbd5e1 !important;
+}
+/* Prevent desktop narrow-width clipping & mobile ⋮ clipping */
+.chat-pane,
+.chat-inner {
+  min-width: 0 !important;
+  max-width: 100%;
+}
+.chat-head {
+  gap: 8px;
+  min-width: 0;
+}
+.chat-head > div:first-child {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.chat-head-actions {
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 5px;
+}
+.chat-head-actions button {
+  padding: 6px 9px !important;
+  min-height: 36px !important;
+  white-space: nowrap;
+  font-size: 12px;
+}
+@media (max-width: 900px) {
+  .chat-head {
+    padding: 10px 10px !important;
+  }
+  .chat-head-actions button {
+    min-width: 34px !important;
+    padding: 6px 7px !important;
+  }
+}
+/* Fix Dark Mode hardcoded white Creators / Updates tabs */
+html[data-lemmiq-theme="dark"] .home317-tabs button {
+  background: rgba(255, 255, 255, 0.07) !important;
+  color: #cbd5e1 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+html[data-lemmiq-theme="dark"] .home317-tabs button.active {
+  background: linear-gradient(90deg, #6c4cff, #9e5fff) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+
+/* ===== 6. Q ECONOMY (+ USDT MODAL) ===== */
+html[data-lemmiq-theme="light"] .q28-tabs button,
+html[data-lemmiq-theme="light"] .q28-tabs.v300-wallet-tabs button {
+  background: #ffffff !important;
+  color: #334155 !important;
+  border: 1px solid #cbd5e1 !important;
+  font-weight: 650;
+}
+html[data-lemmiq-theme="light"] .q28-tabs button.active,
+html[data-lemmiq-theme="light"] .q28-tabs.v300-wallet-tabs button.active {
+  background: #6c4cff !important;
+  color: #ffffff !important;
+  border-color: #6c4cff !important;
+}
+.q28-tabs.v300-wallet-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 6px;
+  scrollbar-width: none;
+}
+.q28-tabs.v300-wallet-tabs::-webkit-scrollbar { display: none; }
+.q28-tabs.v300-wallet-tabs button { flex: 0 0 auto; white-space: nowrap; }
+html[data-lemmiq-theme="light"] .q28-plan {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+.q28-network-modal {
+  display: grid;
+  gap: 10px;
+}
+.q28-network-modal p {
+  margin: 0;
+}
+.q28-network-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+/* ===== 7. Q PREDICT + AI TRADING POOLS ===== */
+html[data-lemmiq-theme="light"] #view-q-predict .pq311-tabs .ghost,
+html[data-lemmiq-theme="light"] #view-q-predict .pq-tabs button {
+  background: #ffffff;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+html[data-lemmiq-theme="light"] #view-q-predict .pq311-tabs .ghost.on,
+html[data-lemmiq-theme="light"] #view-q-predict .pq-tabs button.on {
+  background: #6c4cff !important;
+  color: #ffffff !important;
+  border-color: #6c4cff !important;
+}
+html[data-lemmiq-theme="light"] #view-q-predict .pq319-cat-badge {
+  background: #ede9fe !important;
+  color: #5b21b6 !important;
+}
+html[data-lemmiq-theme="light"] #view-q-predict .pq319-chip {
+  background: #ffffff;
+  color: #1e293b;
+  border-color: #cbd5e1;
+}
+html[data-lemmiq-theme="light"] #view-q-predict .pq319-chip.on {
+  background: #6c4cff;
+  color: #ffffff;
+  border-color: #6c4cff;
+}
+#view-q-predict .pq319-chips {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+#view-q-predict .pq319-chips::-webkit-scrollbar {
+  display: none;
+}
+html[data-lemmiq-theme="light"] #view-q-predict .pq-note {
+  background: #f8fafc;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+/* AI Trading Pools Saturday banner & sub-tabs contrast fix */
+html[data-lemmiq-theme="light"] .tp313-banner,
+html[data-lemmiq-theme="light"] .tp313-phase-card {
+  background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%) !important;
+  color: #0f172a !important;
+  border: 1px solid #c4b5fd !important;
+}
+html[data-lemmiq-theme="light"] .tp313-badge,
+html[data-lemmiq-theme="light"] .tp313-pill {
+  background: #fef3c7 !important;
+  color: #78350f !important;
+  border: 1px solid #f59e0b !important;
+  font-weight: 800;
+}
+html[data-lemmiq-theme="light"] .tp313-tabs button.active,
+html[data-lemmiq-theme="light"] .tp313-tabs button.on {
+  background: #6c4cff !important;
+  color: #ffffff !important;
+  border-color: #6c4cff !important;
+}
+
+/* ===== 8. CALLS ===== */
+html[data-lemmiq-theme="light"] #v2132CallReset {
+  background: #fef2f2 !important;
+  color: #b91c1c !important;
+  border: 1px solid #fca5a5 !important;
+  font-weight: 700;
+}
+.calls317-head h3 {
+  display: none;
+}
+
+/* ===== 9. MORE SCREEN DESKTOP GRID & PROFILE HERO SPACING ===== */
+.v314-more-profile-hero {
+  display: flex !important;
+  align-items: center !important;
+  gap: 14px !important;
+  text-align: left !important;
+}
+.v314-more-profile-hero > div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.v314-more-profile-hero strong {
+  display: block;
+  font-size: 16px;
+}
+.v314-more-profile-hero small {
+  display: block;
+}
+@media (min-width: 900px) {
+  #view-more .more-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 14px !important;
+    align-items: stretch;
+  }
+  #view-more .v314-more-profile-hero,
+  #view-more .v314-more-section-label,
+  #view-more .v211-settings-card {
+    grid-column: 1 / -1 !important;
+  }
+  #view-more .more-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    gap: 6px;
+    padding: 18px;
+    border-radius: 18px;
+  }
+}
+html[data-lemmiq-theme="light"] #view-more .more-card,
+html[data-lemmiq-theme="light"] #view-more .v211-settings-card {
+  background: #ffffff !important;
+  border: 1px solid #dbe1ee !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  color: #0f172a !important;
+}
+
+/* ===== 10. MY NETWORK BUSINESS & Q ADMIN (LIGHT + DARK FIXES) ===== */
+#v318UserReload {
+  background: rgba(255, 255, 255, 0.18) !important;
+  border: 1px solid rgba(255, 255, 255, 0.42) !important;
+  color: #ffffff !important;
+  font-weight: 700;
+}
+#v318UserReload:hover {
+  background: rgba(255, 255, 255, 0.28) !important;
+}
+@media (min-width: 900px) {
+  .v318-kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+  .v318-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .v318-toolbar select,
+  .v318-toolbar input {
+    width: auto !important;
+    min-width: 150px;
+  }
+}
+/* Fix Dark Mode white-on-white cards & tabs in My Network Business / Networker Admin */
+html[data-lemmiq-theme="dark"] .v318-card,
+html[data-lemmiq-theme="dark"] .v318-kpi {
+  background: rgba(24, 29, 56, 0.88) !important;
+  border-color: rgba(167, 139, 250, 0.22) !important;
+  color: #f8fafc !important;
+}
+html[data-lemmiq-theme="dark"] .v318-kpi strong {
+  color: #ffffff !important;
+}
+html[data-lemmiq-theme="dark"] .v318-kpi small,
+html[data-lemmiq-theme="dark"] .v318-kpi span {
+  color: #cbd5e1 !important;
+}
+html[data-lemmiq-theme="dark"] .v318-row {
+  background: rgba(15, 20, 42, 0.72) !important;
+  border-color: rgba(255, 255, 255, 0.10) !important;
+  color: #f1f5f9 !important;
+}
+html[data-lemmiq-theme="dark"] .v318-tabs button {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  color: #e2e8f0 !important;
+}
+html[data-lemmiq-theme="dark"] .v318-tabs button.active {
+  background: #6c4cff !important;
+  border-color: #6c4cff !important;
+  color: #ffffff !important;
+}
+html[data-lemmiq-theme="light"] .tp313-toolbar-select span {
+  color: #334155 !important;
+  font-weight: 700;
+}
+/* V502_UI_POLISH_INSTALLED */

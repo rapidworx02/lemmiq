@@ -328,7 +328,7 @@ class PaymentOrderIn(BaseModel):
 
 
 class PaymentSubmitIn(BaseModel):
-    tx_hash: str = Field(min_length=20, max_length=120)
+    tx_hash: str = Field(default="", max_length=120)
     note: str = Field(default="", max_length=240)
 
 
@@ -1323,11 +1323,16 @@ def register_v28(app, current_user, get_db):
                 raise HTTPException(409, "Create a new Q + USDT rebuy order; the previous Q lock has been released")
         except ImportError:
             pass
-        tx_hash = body.tx_hash.strip()
-        duplicate = db.scalar(select(QPaymentOrder).where(QPaymentOrder.submitted_tx_hash == tx_hash, QPaymentOrder.id != row.id))
-        if duplicate:
-            raise HTTPException(409, "This transaction hash has already been submitted")
-        row.submitted_tx_hash = tx_hash
+        tx_hash = (body.tx_hash or "").strip()
+        if tx_hash:
+            if len(tx_hash) < 12:
+                raise HTTPException(422, "Enter a valid transaction hash (12+ chars) or leave it blank")
+            duplicate = db.scalar(select(QPaymentOrder).where(QPaymentOrder.submitted_tx_hash == tx_hash, QPaymentOrder.id != row.id))
+            if duplicate:
+                raise HTTPException(409, "This transaction hash has already been submitted")
+            row.submitted_tx_hash = tx_hash
+        else:
+            row.submitted_tx_hash = None
         row.user_note = body.note.strip()
         row.status = "PENDING"
         row.submitted_at = _now()
@@ -2075,7 +2080,7 @@ def register_v28(app, current_user, get_db):
         row = db.get(QPaymentOrder, order_id)
         if not row:
             raise HTTPException(404, "Payment order not found")
-        if row.status != "PENDING" or not row.submitted_tx_hash:
+        if row.status != "PENDING":
             raise HTTPException(409, "Only a submitted pending payment can be approved")
         if db.scalar(select(QSubscriptionLot).where(QSubscriptionLot.payment_order_id == row.id)):
             raise HTTPException(409, "Package already activated for this payment")

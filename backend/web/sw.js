@@ -7,8 +7,12 @@
 /* V21360_CREATOR_UX */
 /* V21356_STUDIO_DELETE */
 /* V21354_CREATOR_AUTOPUBLISH */
-const CACHE = "lemmiq-501-r2";
+const CACHE = "lemmiq-502-r1";
 const SHELL = [
+  "/web/v502_ui_polish.css?v=5.0.2-r1",
+  "/web/brand-logo-light.svg?v=5.0.2",
+  "/web/brand-logo-dark.svg?v=5.0.2",
+  "/web/brand-icon.png?v=5.0.2",
   "/web/v318_networker.css?v=3.1.8-r1",
   "/web/v318_networker.js?v=3.1.8-r3",
   "/web/v317_features.css?v=3.1.7-r1",
@@ -38,7 +42,7 @@ const SHELL = [
   "/web/v306.css?v=3.0.6",
   "/web/v306.js?v=3.0.7",
   "/web/v21310_predict_q.css?v=3.1.9-r1",
-  "/web/v21310_predict_q.js?v=3.1.9-r1",
+  "/web/v21310_predict_q.js?v=5.0.2-r1",
   "/web/v21312_predict_q.js?v=3.1.2-qr-r5",
   "/web/v21312_predict_q.css?v=3.1.2-lock-r6",
   "/web/v301.css?v=3.0.1",

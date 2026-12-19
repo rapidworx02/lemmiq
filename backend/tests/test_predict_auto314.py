@@ -498,7 +498,7 @@ def test_v3110_fallbacks_cricket_cache_permissions_and_batch_chats(monkeypatch):
     with TestClient(main_mod.app) as client:
         # 1. Permissions-Policy must allow microphone & camera for self (fixes browser calling permission issues)
         h_resp = client.get("/health")
-        assert h_resp.status_code == 200 and h_resp.json()["version"] == "5.0.1"
+        assert h_resp.status_code == 200 and h_resp.json()["version"] == "5.0.2"
         pp = h_resp.headers.get("Permissions-Policy", "")
         assert "microphone=(self)" in pp and "camera=(self)" in pp
 
@@ -585,3 +585,21 @@ def test_v3110_fallbacks_cricket_cache_permissions_and_batch_chats(monkeypatch):
         chats_list = client.get("/chats", headers=h2).json()
         row = next(c for c in chats_list if c["id"] == chat["id"])
         assert row["last_message"] == "Fast batch hello!" and row["unread"] == 1
+
+        # 5. V5.0.2 Q Economy package order submission & admin approval with optional (blank) tx_hash
+        from app.v28 import QPaymentWallet
+        with SessionLocal() as db:
+            db.merge(QAdminRole(user_id=r1.json()["user"]["id"], role="MASTER_ADMIN", active=True))
+            if not db.scalar(select(QPaymentWallet).where(QPaymentWallet.network == "TRC20", QPaymentWallet.active.is_(True))):
+                db.add(QPaymentWallet(network="TRC20", label="Audit TRC20", address="TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE", active=True))
+            db.commit()
+        ord_res = client.post("/v28/payments/orders", headers=h2, json={"package_code": "STARTER_10", "network": "TRC20"})
+        assert ord_res.status_code == 200, ord_res.text
+        oid = ord_res.json()["id"]
+        sub_res = client.post(f"/v28/payments/orders/{oid}/submit", headers=h2, json={"tx_hash": "", "note": "Paid from exchange"})
+        assert sub_res.status_code == 200, sub_res.text
+        assert sub_res.json()["status"] == "PENDING" and sub_res.json()["tx_hash"] is None
+        app_res = client.post(f"/v28/admin/payment-orders/{oid}/approve", headers=h1)
+        assert app_res.status_code == 200, app_res.text
+        body_app = app_res.json()
+        assert body_app["ok"] is True and body_app["payment"]["status"] == "APPROVED" and body_app["subscription"]["package_code"] == "STARTER_10"

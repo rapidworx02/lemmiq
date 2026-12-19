@@ -2,7 +2,7 @@
  "manifest_version":3,
  "name":"LEMMIQ Q Shield",
  "description":"Review HTTPS links, remove tracking tags, open private windows and fill a chosen email alias. Includes a local text check.",
- "version":"5.0.1",
+ "version":"5.0.2",
  "icons":{"128":"icon.png"},
  "action":{"default_popup":"popup.html","default_title":"Q Shield"},
  "permissions":["activeTab","scripting"]

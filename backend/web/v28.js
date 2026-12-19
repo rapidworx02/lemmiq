@@ -173,16 +173,15 @@
   async function createPayment(code,network){
     try{
       const o=await qApi("/payments/orders",{method:"POST",body:JSON.stringify({package_code:code,network})});
-      $("modalContent").innerHTML=`<div class="q28-payment-box"><span class="eyebrow">PAYMENT ORDER</span><h2>Pay ${fmtQ(o.expected_usdt)} USDT</h2><div class="q28-payment-network">${escapeHtml(o.network)} · ${escapeHtml(o.order_code)}</div><img id="q28PaymentQr" class="q28-qr q28-qr-large" src="${escapeHtml(o.wallet.qr_url)}" alt="Payment QR"><small>Tap QR to enlarge</small><div class="q28-copy-card"><label>Wallet address</label><div class="q28-address">${escapeHtml(o.wallet.address)}</div><button id="q28CopyAddress" class="ghost full">📋 Copy address</button></div><div class="q28-copy-actions"><button id="q28CopyAmount" class="ghost">Copy ${fmtQ(o.expected_usdt)} USDT</button><button id="q28CopyOrder" class="ghost">Copy Order ID</button></div><p class="micro q28-warning">⚠ Send USDT using <strong>${escapeHtml(o.network)}</strong> only.</p><input id="q28TxHash" placeholder="Paste transaction hash"><textarea id="q28PaymentNote" placeholder="Optional note"></textarea><button id="q28SubmitPayment" class="primary full" disabled>Submit for verification</button><button id="q28CancelPayment" class="ghost full">Cancel</button><p class="micro">Admin manually verifies network, address and amount before activation.</p></div>`;
+      $("modalContent").innerHTML=`<div class="q28-payment-box"><span class="eyebrow">PAYMENT ORDER</span><h2>Pay ${fmtQ(o.expected_usdt)} USDT</h2><div class="q28-payment-network">${escapeHtml(o.network)} · ${escapeHtml(o.order_code)}</div><img id="q28PaymentQr" class="q28-qr q28-qr-large" src="${escapeHtml(o.wallet.qr_url)}" alt="Payment QR"><small>Tap QR to enlarge</small><div class="q28-copy-card"><label>Wallet address</label><div class="q28-address">${escapeHtml(o.wallet.address)}</div><button id="q28CopyAddress" class="ghost full">📋 Copy address</button></div><div class="q28-copy-actions"><button id="q28CopyAmount" class="ghost">Copy ${fmtQ(o.expected_usdt)} USDT</button><button id="q28CopyOrder" class="ghost">Copy Order ID</button></div><p class="micro q28-warning">⚠ Send USDT using <strong>${escapeHtml(o.network)}</strong> only.</p><input id="q28TxHash" placeholder="Transaction hash (optional)"><textarea id="q28PaymentNote" placeholder="Optional note"></textarea><button id="q28SubmitPayment" class="primary full">Submit for verification</button><button id="q28CancelPayment" class="ghost full">Cancel</button><p class="micro">Transaction hash is optional. Admin manually verifies network, address and amount before activation.</p></div>`;
       const copy=async(text,msg)=>{try{await navigator.clipboard.writeText(String(text));toast(msg)}catch{toast("Copy failed — select and copy manually",true)}};
       $("q28CopyAddress").onclick=()=>copy(o.wallet.address,"Address copied ✓");
       $("q28CopyAmount").onclick=()=>copy(o.expected_usdt,"Amount copied ✓");
       $("q28CopyOrder").onclick=()=>copy(o.order_code,"Order ID copied ✓");
       $("q28CancelPayment").onclick=()=>$("modal").close();
       $("q28PaymentQr").onclick=()=>{const w=window.open("","_blank");if(w)w.document.write(`<body style="margin:0;background:#fff;display:grid;place-items:center;height:100vh"><img src="${escapeHtml(o.wallet.qr_url)}" style="width:min(90vw,720px);height:auto"></body>`)};
-      $("q28TxHash").oninput=()=>{$("q28SubmitPayment").disabled=$("q28TxHash").value.trim().length<20};
       $("q28SubmitPayment").onclick=async()=>{
-        const tx=$("q28TxHash").value.trim();if(tx.length<20){toast("Enter the transaction hash",true);return}
+        const tx=$("q28TxHash").value.trim();if(tx&&tx.length<12){toast("Enter a valid transaction hash (12+ chars) or leave it blank",true);return}
         try{await qApi(`/payments/orders/${o.id}/submit`,{method:"POST",body:JSON.stringify({tx_hash:tx,note:$("q28PaymentNote").value})});$("modal").close();toast("Payment submitted for admin verification");await loadQEconomy()}catch(e){toast(e.message,true)}
       };
     }catch(e){toast(e.message,true)}
@@ -519,7 +518,7 @@
     const pending=v28.adminPayments.filter(x=>x.status==="PENDING");
     $("q28AdminPayments").innerHTML=pending.length?pending.map(o=>qRow(
       `${escapeHtml(o.package_name)} · ${fmtQ(o.expected_usdt)} USDT · ${o.network}`,
-      `${escapeHtml(o.order_code)} · User #${o.user?.id||o.user_id} · ${escapeHtml(o.user?.display_name||"")} · @${escapeHtml(o.user?.username||"")}<br>TX: ${escapeHtml(o.tx_hash||"")}`,
+      `${escapeHtml(o.order_code)} · User #${o.user?.id||o.user_id} · ${escapeHtml(o.user?.display_name||"")} · @${escapeHtml(o.user?.username||"")}<br>TX: ${o.tx_hash?escapeHtml(o.tx_hash):"Not provided (optional)"}`,
       o.explorer_url?`<a target="_blank" rel="noopener" href="${escapeHtml(o.explorer_url)}">Explorer ↗</a>`:"",
       `<button class="primary" data-admin-pay="approve" data-id="${o.id}">Approve</button><button class="danger" data-admin-pay="reject" data-id="${o.id}">Reject</button>`
     )).join(""):`<div class="empty-state"><p>No pending USDT payments.</p></div>`;
@@ -593,7 +592,7 @@
     const pending=v28.adminPayments.filter(x=>x.status==="PENDING");
     $("q28AdminPayments").innerHTML=pending.length?pending.map(o=>qRow(
       `${escapeHtml(o.package_name)} · ${fmtQ(o.expected_usdt)} USDT · ${o.network}`,
-      `${escapeHtml(o.order_code)} · User #${o.user?.id||o.user_id} · ${escapeHtml(o.user?.display_name||"")} · @${escapeHtml(o.user?.username||"")}<br>TX: ${escapeHtml(o.tx_hash||"")}`,
+      `${escapeHtml(o.order_code)} · User #${o.user?.id||o.user_id} · ${escapeHtml(o.user?.display_name||"")} · @${escapeHtml(o.user?.username||"")}<br>TX: ${o.tx_hash?escapeHtml(o.tx_hash):"Not provided (optional)"}`,
       o.explorer_url?`<a target="_blank" rel="noopener" href="${escapeHtml(o.explorer_url)}">Explorer ↗</a>`:"",
       `<button class="primary" data-admin-pay="approve" data-id="${o.id}">Approve</button><button class="danger" data-admin-pay="reject" data-id="${o.id}">Reject</button>`
     )).join(""):`<div class="empty-state"><p>No pending USDT payments.</p></div>`;

@@ -180,7 +180,7 @@ private fun Auth(vm:LemmiqViewModel){
                 BrandMark(88.dp)
                 Spacer(Modifier.height(12.dp))
                 Text("lemmiq",fontSize=36.sp,fontWeight=FontWeight.Black)
-                Text("Messaging with social IQ.",color=Muted)
+                Text("Stop Searching. Ask Q.",color=Muted)
                 Spacer(Modifier.height(24.dp))
                 OutlinedTextField(user,{user=it.filter{c->c.isLetterOrDigit()||c=='_'}},Modifier.fillMaxWidth(),label={Text("Username")},prefix={Text("@")},singleLine=true)
                 if(signup){

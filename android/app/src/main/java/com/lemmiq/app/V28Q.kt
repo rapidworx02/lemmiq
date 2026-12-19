@@ -495,7 +495,7 @@ private fun Q28PaymentDialog(vm:LemmiqViewModel,o:QPaymentOrderDto){
                     Text("Tap QR to enlarge",fontSize=10.sp,color=Q28Muted)
                     Spacer(Modifier.height(7.dp))
                     Text("Wallet address",fontSize=10.sp,color=Q28Muted,modifier=Modifier.fillMaxWidth())
-                    Text(w.address,fontSize=10.sp,modifier=Modifier.fillMaxWidth().padding(vertical=5.dp),color=Color(0xFF303040))
+                    Text(w.address,fontSize=10.sp,modifier=Modifier.fillMaxWidth().padding(vertical=5.dp),color=MaterialTheme.colorScheme.onSurface)
                     OutlinedButton(onClick={clipboard.setText(AnnotatedString(w.address));copied="Address copied ✓"},modifier=Modifier.fillMaxWidth()){Text("Copy address")}
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
@@ -505,13 +505,13 @@ private fun Q28PaymentDialog(vm:LemmiqViewModel,o:QPaymentOrderDto){
                 if(copied.isNotBlank())Text(copied,color=Q28Mint,fontSize=10.sp,modifier=Modifier.padding(top=4.dp))
                 Text("⚠ Send USDT using ${o.network} only.",fontSize=10.sp,color=Color(0xFFB7791F),modifier=Modifier.padding(vertical=8.dp))
                 if(!pending){
-                    OutlinedTextField(tx,{tx=it},label={Text("Transaction hash")},modifier=Modifier.fillMaxWidth(),singleLine=true)
-                    Text("Admin manually verifies network, address and amount before activation.",fontSize=10.sp,color=Q28Muted,modifier=Modifier.padding(top=7.dp))
+                    OutlinedTextField(tx,{tx=it},label={Text("Transaction hash (optional)")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+                    Text("Transaction hash is optional. Admin manually verifies network, address and amount before activation.",fontSize=10.sp,color=Q28Muted,modifier=Modifier.padding(top=7.dp))
                 }else Text("Status: ${o.status}. Package activates after admin verification.",fontSize=12.sp)
             }
         },
         confirmButton={
-            if(!pending)Button(onClick={vm.qSubmitPayment(o.id,tx)},enabled=tx.length>=20){Text("Submit for verification")}
+            if(!pending)Button(onClick={vm.qSubmitPayment(o.id,tx.trim())},enabled=tx.isBlank()||tx.trim().length>=12){Text("Submit for verification")}
             else Button(onClick={vm.qDismissPayment()}){Text("Close")}
         },
         dismissButton={if(!pending)TextButton(onClick={vm.qDismissPayment()}){Text("Cancel")}}
