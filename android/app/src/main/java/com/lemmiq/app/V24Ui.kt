@@ -311,7 +311,7 @@ fun V24GroupChat(vm:LemmiqViewModel){
             }
             vm.groupSuggestion?.let{s->Card(Modifier.fillMaxWidth().padding(8.dp),colors=CardDefaults.cardColors(containerColor=V24Soft)){Column(Modifier.padding(10.dp)){
                 Text("Q suggested reply",fontWeight=FontWeight.Bold,color=V24Purple);Text(s)
-                Row{TextButton({vm.groupSuggestion=null}){Text("Discard")};Spacer(Modifier.weight(1f));TextButton({draft=s;vm.groupSuggestion=null}){Text("Edit")};Button({vm.sendGroup(s);vm.groupSuggestion=null}){Text("Send")}}
+                Row{TextButton({vm.groupSuggestion=null}){Text("Discard")};Spacer(Modifier.weight(1f));TextButton({draft=s;vm.groupSuggestion=null}){Text("Edit")};Button({shieldSend(ctx,s){vm.sendGroup(s);vm.groupSuggestion=null}}){Text("Send")}}
             }}}
             Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically){
                 Text("+",fontSize=28.sp,color=V24Purple,modifier=Modifier.clickable{filePicker.launch("*/*")}.padding(5.dp))
@@ -322,7 +322,7 @@ fun V24GroupChat(vm:LemmiqViewModel){
                 },shape=CircleShape,color=if(recording)Color(0xFFFFE7EA) else V24Soft){Box(contentAlignment=Alignment.Center){Text(if(recording)"■" else "🎙")}}
                 Spacer(Modifier.width(7.dp))
                 OutlinedTextField(draft,{draft=it},Modifier.weight(1f),singleLine=false,minLines=1,maxLines=6,placeholder={Text("Message group")},trailingIcon={Text("📷",fontSize=18.sp,modifier=Modifier.clickable{openGroupCam317()}.padding(horizontal=8.dp,vertical=6.dp))})
-                Spacer(Modifier.width(6.dp));Button({if(draft.isNotBlank()){vm.sendGroup(draft);draft=""}}){Text("➤")}
+                Spacer(Modifier.width(6.dp));Button({if(draft.isNotBlank()){val pending=draft;shieldSend(ctx,pending){vm.sendGroup(pending);draft=""}}}){Text("➤")}
             }
         }}
     ){p->

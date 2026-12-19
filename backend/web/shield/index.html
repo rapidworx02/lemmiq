@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0b19" />
+    <title>Q Shield · LEMMIQ</title>
+    <link rel="icon" href="/web/icon-192.png" />
+    <link rel="stylesheet" href="shield.css" />
+    <script src="vendor/sodium.js" defer></script>
+    <script src="vendor/box.js" defer></script>
+    <script src="vendor/qr.js" defer></script>
+    <script src="../safe5.js" defer></script>
+    <script src="privacy-link.js" defer></script>
+    <script src="secure.js" defer></script>
+    <script src="shield.js" defer></script>
+  </head>
+  <body>
+    <div class="shell">
+      <header>
+        <a id="exit" href="/web/#more" aria-label="Back to LEMMIQ"
+          ><img src="/web/icon-192.png" alt="" />LEMMIQ</a
+        >
+        <span class="version">5.0.1</span><button id="lock" hidden>Lock now</button>
+      </header>
+      <main id="main" tabindex="-1"><p>Opening Q Shield…</p></main>
+      <footer>Q Shield · Public beta · Independent security review pending</footer>
+    </div>
+    <dialog id="modal"></dialog>
+    <aside id="toast" role="status" hidden></aside>
+  </body>
+</html>

@@ -6,6 +6,7 @@ action chips and drafts for the user to confirm.
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 from datetime import datetime, timezone
@@ -16,6 +17,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from . import shield
 from .models import Message, User
 from .trading313 import TradingAllocation313, schedule_state
 from .v28 import QUserWallet
@@ -71,7 +73,8 @@ def _call_claude_chat(system_prompt: str, turns: list[dict[str, str]], max_token
 
 
 def _build_user_pulse(db: Session, u: User) -> dict[str, Any]:
-    chats = _chat_list(db, u.id)
+    denied=shield.denied_ids(db,u.id)
+    chats = [c for c in _chat_list(db, u.id) if c["id"] not in denied]
     unread_chats = [c for c in chats if int(c.get("unread") or 0) > 0][:5]
     recent_chats = chats[:6]
 
@@ -197,7 +200,7 @@ def _detect_intents(text: str, mode: str) -> set[str]:
         intents.add("PREDICT")
     if any(w in t for w in ("scam", "fact", "fake", "verify", "check", "phish", "trust", "link")):
         intents.add("TRUST")
-    return intents or {"CHATS", "WALLET"}
+    return intents
 
 
 def _build_actions_and_followups(pulse: dict[str, Any], intents: set[str], user_msg: str) -> tuple[list[dict[str, Any]], list[str]]:
@@ -327,32 +330,31 @@ def register_q_assist315(app, current_user, get_db):
                 ]
                 extra_chat_snippet = f"\nLatest messages in chat with {pulse['unread_chats'][0]['display_name']}:\n" + "\n".join(lines)
 
-        context_block = (
-            f"User: {pulse['user']['display_name']} (@{pulse['user']['username']}, verified={pulse['user']['verified']})\n"
-            f"Unread chats ({pulse['unread_total']} total): {pulse['unread_chats']}\n"
-            f"Wallets: Q Economy={pulse['wallet']['economy_q']} Q, Q Predict={pulse['wallet']['predict_q']} Q\n"
-            f"AI Trading Pools: phase={pulse['pools']['phase']}, entry_open={pulse['pools']['entry_open']}, "
-            f"upcoming_week={pulse['pools']['upcoming_week_key']}, active_allocations={pulse['pools']['active_count']} ({pulse['pools']['active_q']} Q)\n"
-            f"Q Predict: {pulse['predict']['live_count']} live markets, open_demo={pulse['predict']['open_demo_positions']}, "
-            f"open_q={pulse['predict']['open_q_positions']}, top={pulse['predict']['top_markets']}"
-            + extra_chat_snippet
-        )
-
+        # Build only the requested context. Never inject previous turns across permission boundaries.
+        policy=shield.prefs(db,u.id)
+        context={}
+        if "CHATS" in intents and policy.chat_ai:
+            context["unread"] = pulse["unread_chats"]
+            context["snippet"] = extra_chat_snippet
+        if policy.wallet_ai:
+            for kind in ("wallet","pools","predict"):
+                if kind.upper() in intents:
+                    context[kind]=pulse[kind]
+        context_block=shield.mask(json.dumps(context,ensure_ascii=False))
         system = (
             "You are Q, the smart interactive personal assistant inside LEMMIQ messenger. "
             "Be warm, sharp, concise (under 120 words), and helpful. Use ONLY the verified live context provided — "
             "never invent balances, messages, or guaranteed profits. Never claim you sent a message or moved funds; "
             "instead give ready-to-use drafts or point to the action buttons."
         )
-        turns: list[dict[str, str]] = [
-            {"role": h.role, "content": h.text[:800]} for h in body.history[-6:]
-        ]
+        turns=[]
         turns.append({
             "role": "user",
-            "content": f"[Live user context]\n{context_block}\n\n[User message]\n{body.message.strip()}",
+            "content": f"[Live user context]\n{context_block}\n\n[User message]\n{shield.mask(body.message.strip())}",
         })
 
-        ai_reply = _call_claude_chat(system, turns, max_tokens=340)
+        private_finance=bool(intents & {"WALLET","POOLS","PREDICT"}) and not policy.wallet_ai
+        ai_reply = None if private_finance else _call_claude_chat(system, turns, max_tokens=340)
         answer = ai_reply if ai_reply else _deterministic_answer(pulse, intents, body.message)
 
         return {

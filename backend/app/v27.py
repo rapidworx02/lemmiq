@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from . import media_store
 from .chat_agent import daily_brief
+from . import shield
 from .models import QCoordinationRequest, SocialMemory, User, VisionMemory, PushDevice
 from . import push_service
 
@@ -218,7 +219,7 @@ def register_v27(app, current_user, get_db, push):
         brief = daily_brief(db, u.id)
         memories = db.scalars(
             select(SocialMemory)
-            .where(SocialMemory.user_id == u.id, SocialMemory.resolved == False)
+            .where(SocialMemory.user_id == u.id, shield.visible_memories(db,u.id), SocialMemory.resolved == False)
             .order_by(SocialMemory.created_at.desc()).limit(100)
         ).all()
         pending = db.scalars(
@@ -262,6 +263,7 @@ def register_v27(app, current_user, get_db, push):
         save: bool = Form(default=True),
         u=Depends(current_user), db: Session = Depends(dep_db),
     ):
+        shield.reject(not shield.prefs(db,u.id).files_ai,403,"Q image access is off")
         declared_mime = (file.content_type or "").split(";")[0].strip().lower()
         data = await file.read(MAX_VISION_BYTES + 1)
         if not data:
@@ -325,6 +327,7 @@ def register_v27(app, current_user, get_db, push):
 
     @router.post("/v27/vision/{vision_id}/ask")
     def vision_ask(vision_id: int, body: VisionAskIn, u=Depends(current_user), db: Session = Depends(dep_db)):
+        shield.reject(not shield.prefs(db,u.id).files_ai,403,"Q image access is off")
         row = db.get(VisionMemory, vision_id)
         if not row or row.user_id != u.id:
             raise HTTPException(404, "Vision memory not found")

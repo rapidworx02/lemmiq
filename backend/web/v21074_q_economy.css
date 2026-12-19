@@ -15,3 +15,19 @@
 .q21074-qr-lightbox{position:fixed;inset:0;z-index:99999;background:rgba(2,3,12,.94);display:grid;place-items:center;padding:24px}.q21074-qr-lightbox.hidden{display:none}.q21074-qr-stage{display:grid;place-items:center;gap:12px;max-width:min(94vw,680px)}.q21074-qr-stage img{width:min(88vw,600px);max-height:78vh;object-fit:contain;background:#fff;border-radius:22px;padding:10px;box-shadow:0 20px 80px rgba(0,0,0,.5)}.q21074-qr-stage p{color:#fff;opacity:.75;margin:0}.q21074-qr-close{position:fixed;top:max(18px,env(safe-area-inset-top));right:20px;width:48px;height:48px;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:34px;z-index:2}
 @media(max-width:900px){.q21074-admin-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.q21074-admin-filters{grid-template-columns:repeat(3,minmax(0,1fr))}.q21074-price-row{grid-template-columns:1fr 100px}.q21074-price-row>div{grid-column:1/-1}}
 @media(max-width:680px){.q21074-inline,.q21074-quote,.q21074-detail-grid{grid-template-columns:1fr}.q21074-admin-controls,.q21074-admin-filters{grid-template-columns:1fr 1fr}.q21074-withdraw-main{align-items:flex-start}.q21074-price-row{grid-template-columns:1fr 90px}.q21074-qr-lightbox{padding:12px}.q21074-qr-stage img{width:94vw}}
+
+#vaultAdmin501{padding:4px 0 23px;margin:0 0 21px;border-bottom:1px solid rgba(148,163,184,.24)}
+#vaultAdmin501 .vault-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));gap:10px;margin:16px 0}
+#vaultAdmin501 .vault-toggle,#vaultAdmin501 .vault-cost{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;background:rgba(132,117,236,.08);border:1px solid rgba(148,163,184,.2);border-radius:14px;color:inherit;font-size:14px;font-weight:600}
+#vaultAdmin501 .vault-toggle input{appearance:none;box-sizing:border-box;width:44px;min-width:44px;height:24px;min-height:24px;cursor:pointer;border-radius:20px;padding:3px;margin:0;background:#63657b;border:0}
+#vaultAdmin501 .vault-toggle input:checked{background:#7654f0}
+#vaultAdmin501 .vault-toggle input:before{content:'';display:block;width:18px;height:18px;border-radius:50%;background:white;transition:transform .15s}
+#vaultAdmin501 .vault-toggle input:checked:before{transform:translateX(20px)}
+#vaultAdmin501 .vault-toggle input:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#vaultAdmin501 input:disabled{opacity:.6;cursor:default}
+#vaultAdmin501 .vault-cost input{max-width:128px;min-width:70px;text-align:right}
+#vaultAdmin501 .vault-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0}
+#vaultAdmin501 p{margin:8px 0}
+#vaultAdmin501 .eyebrow{color:#8062ef}
+#vaultAdmin501{scroll-margin:100px 0}
+#view-q-economy .q28-hero a.ghost{display:inline-flex;align-items:center;justify-content:center;margin-top:10px;border-radius:14px;padding:9px 14px;text-decoration:none;color:inherit;border:1px solid rgba(145,127,235,.45);font-weight:600}

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Q Shield</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header><img src="icon.png" width="32" height="32" alt="" />LEMMIQ <span>Q Shield</span></header>
+    <h1>Private browser</h1>
+    <form id="checkLink">
+      <label for="link">Website address</label>
+      <input
+        id="link"
+        type="text"
+        autocomplete="off"
+        autocapitalize="off"
+        maxlength="4096"
+        spellcheck="false"
+        placeholder="shop.example.com"
+      />
+      <button type="button" id="useLink" hidden>Use reviewed link</button>
+      <label class="choice"><input id="strip" type="checkbox" checked /> Remove common tracking tags</label>
+      <button id="inspect" type="submit">Review website</button>
+    </form>
+    <div id="target" role="status"></div>
+    <button id="incognito" hidden>Open private window</button>
+    <small
+      >Private windows can share a session. Close all private windows when done. Websites still see your IP
+      address and submitted data.</small
+    >
+    <h2>Use a private email</h2>
+    <p id="site"></p>
+    <button id="generate">Open private email in LEMMIQ</button>
+    <p>
+      Create or copy an alias, return to this tab and paste it here. The website will receive this address
+      when you fill the field.
+    </p>
+    <label for="email">Your alias</label
+    ><input id="email" type="email" autocomplete="off" placeholder="alias@…" />
+    <button id="fill">Fill email only</button>
+    <p id="feedback" role="status"></p>
+    <details>
+      <summary>Check text locally</summary>
+      <textarea id="text" placeholder="Review text before sharing" aria-label="Text to check"></textarea>
+      <button id="scan">Review</button>
+      <p id="result"></p>
+    </details>
+    <small>Runs on request. Never submits a form or reads passwords.</small>
+    <script src="privacy-link.js"></script>
+    <script src="safe5.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

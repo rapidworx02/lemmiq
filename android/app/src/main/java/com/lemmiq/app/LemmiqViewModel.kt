@@ -203,7 +203,7 @@ class LemmiqViewModel(app:Application):AndroidViewModel(app){
     }}
     fun login(u:String,p:String)=viewModelScope.launch{action{pendingCredentialBackup=null;auth(api.login(u.trim().lowercase(),p))}}
     private var conversationGeneration300=0
-    fun logout(){
+    fun logout(){localDrafts.clear();
         ++conversationGeneration300; ++wsSerial; viewModelScope.coroutineContext.cancelChildren(); messages=emptyList();activeCalls=emptyList();replyTo=null;insideSearchResults=emptyList()
         // Revoke this device token before clearing credentials, best-effort.
         val credential=store.token
@@ -281,7 +281,7 @@ class LemmiqViewModel(app:Application):AndroidViewModel(app){
             if(target!=null)api.replyMessage(c.id,text.trim(),target.id) else api.send(c.id,text.trim())
         }.onSuccess{m->
             if(active?.id==c.id&&authenticated){if(messages.none{it.id==m.id})messages=messages+m;replyTo=null;suggestion=null}
-            runCatching{api.updateChatPreferences(c.id,mapOf("draft_text" to ""))}
+            localDrafts.remove(c.id)
             refreshChats()
         }.onFailure{error=it.message}
     }
@@ -906,9 +906,9 @@ class LemmiqViewModel(app:Application):AndroidViewModel(app){
         if(uid==store.userId)return@launch
         runCatching{
             val c=api.direct(uid)
-            val existingDraft=c.draft_text.trim()
+            val existingDraft=localDrafts[c.id].orEmpty().trim()
             val marketDraft=if(existingDraft.isNotBlank()) existingDraft else "Hi, is this available? Q Market · ${listing.title} · ${listing.price_q} Q"
-            if(existingDraft.isBlank())runCatching{api.updateChatPreferences(c.id,mapOf("draft_text" to marketDraft))}
+            localDrafts[c.id]=marketDraft
             activeGroup=null;active=c.copy(draft_text=marketDraft);replyTo=null;suggestion=null
             messages=api.messages(c.id);api.read(c.id);refreshChats()
         }.onFailure{error=it.message}
@@ -1132,7 +1132,8 @@ class LemmiqViewModel(app:Application):AndroidViewModel(app){
         if(q.length<2){insideSearchResults=emptyList();return@launch}
         runCatching{api.searchChat(c.id,q)}.onSuccess{insideSearchResults=it}.onFailure{error=it.message}
     }
-    fun saveDraft(text:String)=viewModelScope.launch{active?.let{c->runCatching{api.updateChatPreferences(c.id,mapOf("draft_text" to text))}}}
+    val localDrafts=mutableMapOf<Int,String>()
+    fun saveDraft(text:String){active?.let{ localDrafts[it.id]=text }}
     fun togglePin()=viewModelScope.launch{val c=active?:return@launch;runCatching{api.updateChatPreferences(c.id,mapOf("pinned" to !c.pinned));refreshChats()}.onFailure{error=it.message}}
     fun toggleFavourite()=viewModelScope.launch{val c=active?:return@launch;runCatching{api.updateChatPreferences(c.id,mapOf("favourite" to !c.favourite));refreshChats()}.onFailure{error=it.message}}
     fun toggleArchive()=viewModelScope.launch{val c=active?:return@launch;runCatching{api.updateChatPreferences(c.id,mapOf("archived" to !c.archived));refreshChats()}.onFailure{error=it.message}}
@@ -1163,7 +1164,7 @@ class LemmiqViewModel(app:Application):AndroidViewModel(app){
         try{
             val c=api.direct(userId)
             val draft="Replied to your status: ${statusText.take(240)}"
-            api.updateChatPreferences(c.id,mapOf("draft_text" to draft))
+            localDrafts[c.id]=draft
             activeGroup=null;active=c.copy(draft_text=draft);messages=api.messages(c.id);activeCalls=api.chatCalls(c.id);api.read(c.id)
             refreshChats()
         }catch(e:Exception){error=e.message}

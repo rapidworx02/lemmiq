@@ -43,7 +43,7 @@ def notify(tokens:list[str],sender_name:str,chat_id:int,body:str="New message",u
         try:
             messaging.send(messaging.Message(
                 token=_raw_token(token),
-                data={"type":"chat", "chat_id":str(chat_id), "sender_name":sender_name[:60], "body":(body or "New message")[:180], "unread_count":str(max(1,int(unread_count)))},
+                data=shield.sanitize_push(token,{"type":"chat", "chat_id":str(chat_id), "sender_name":sender_name[:60], "body":(body or "New message")[:180], "unread_count":str(max(1,int(unread_count)))}),
                 android=messaging.AndroidConfig(priority="high", ttl=3600),
             ))
         except Exception:
@@ -58,7 +58,9 @@ def notify_data(tokens:list[str], data:dict):
     payload={str(k):str(v)[:500] for k,v in data.items() if v is not None}
     for token in tokens:
         try:
-            messaging.send(messaging.Message(token=_raw_token(token),data=payload,
+            messaging.send(messaging.Message(token=_raw_token(token),data=shield.sanitize_push(token,payload),
                 android=messaging.AndroidConfig(priority="high", ttl=3600)))
         except Exception:
             LOG.warning("FCM data send failed for a device")
+
+from . import shield

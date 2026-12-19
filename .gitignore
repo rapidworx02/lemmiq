@@ -37,3 +37,7 @@ android/app/google-services.json
 *.zip
 BACKUP_BEFORE_*/
 _lemmiq_backups/
+
+.v5-preview/
+
+.kotlin/

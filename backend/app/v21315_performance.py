@@ -107,7 +107,7 @@ def _chat_list(db: Session, uid: int) -> list[dict]:
             'archived': bool(p.archived) if p else False,
             'favourite': bool(p.favourite) if p else False,
             'muted_until': p.muted_until.isoformat() if p and p.muted_until else None,
-            'draft_text': p.draft_text if p else '',
+            'draft_text': '',
         })
     return result
 

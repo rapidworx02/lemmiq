@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import select, or_, func
 from sqlalchemy.orm import Session
 
+from . import shield
 from .models import User, Chat, Message, ChatSetting, ChatMemorySummary
 from .insights import list_events
 
@@ -21,7 +22,7 @@ def _model():
 def _user_chats(db: Session, uid: int):
     return db.scalars(
         select(Chat)
-        .where(or_(Chat.user1_id == uid, Chat.user2_id == uid))
+        .where(or_(Chat.user1_id == uid, Chat.user2_id == uid), ~Chat.id.in_(shield.denied_ids(db,uid)))
         .order_by(Chat.updated_at.desc())
     ).all()
 
@@ -67,7 +68,7 @@ def smart_context(db: Session, uid: int, question: str, days: int = 30):
     chosen=sorted(selected.values(),key=lambda m:m.created_at)
 
     summaries=[]
-    if _anthropic():
+    if shield.prefs(db,uid).memory_days and _anthropic():
         for chat in _user_chats(db,uid)[:8]:
             chat_rows=[m for m in rows if m.chat_id==chat.id]
             if len(chat_rows)<=45:continue
@@ -244,6 +245,7 @@ def search_memory(db: Session, uid: int, query: str, limit: int = 30):
     return out
 
 def summarize_chat(db: Session, uid: int, chat_id: int):
+    shield.guard(db,chat_id)
     c = db.get(Chat, chat_id)
     if not c or uid not in (c.user1_id,c.user2_id):
         raise ValueError("Chat not found")
@@ -281,6 +283,7 @@ Conversation:
     return json.loads(raw)
 
 def ask_agent(db: Session, uid: int, question: str, days: int = 30, external_context: list | None = None):
+    shield.reject(not shield.prefs(db,uid).chat_ai,403,"Q chat access is off")
     question = (question or "").strip()
     if not question:
         return {"answer":"Ask me something about your messages.","references":[]}
@@ -300,6 +303,8 @@ def ask_agent(db: Session, uid: int, question: str, days: int = 30, external_con
             transcript.append(f"[external:{x['source']} contact:{str(x.get('contact',''))[:80]}] {str(x.get('text',''))[:500]}")
 
     structured=list_events(db, uid, days=min(days,30), limit=45)
+    if not shield.prefs(db,uid).wallet_ai:
+        structured=[e for e in structured if e.get("category") not in {"MONEY","BILL"} and not e.get("amount_cents")]
     if not transcript and not structured:
         return {"answer":"I don't have any messages or opted-in phone events to examine yet.","references":[]}
 
