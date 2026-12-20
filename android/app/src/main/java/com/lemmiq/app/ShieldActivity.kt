@@ -32,8 +32,8 @@ fun shieldSend(context: Context, text: String, proceed: () -> Unit) {
 /** Fixed, bundled client. No JS-to-native object, arbitrary URLs or bearer in a URL. */
 class ShieldActivity : ComponentActivity() {
     companion object {
-        fun open(ctx: Context, cid: Int = 0) {
-            ctx.startActivity(Intent(ctx, ShieldActivity::class.java).putExtra("chat",cid))
+        fun open(ctx: Context, cid: Int = 0, section: String = "") {
+            ctx.startActivity(Intent(ctx, ShieldActivity::class.java).putExtra("chat",cid).putExtra("section",section))
         }
     }
     private val base=BuildConfig.API_BASE_URL.trimEnd('/')
@@ -99,12 +99,14 @@ class ShieldActivity : ComponentActivity() {
             cacheMode=WebSettings.LOAD_NO_CACHE
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(w,false)
-        val page=base+"/web/shield/index.html?native=1&chat="+intent.getIntExtra("chat",0)
+        val sectionHash=if(intent.getStringExtra("section")=="vault")"#vault" else ""
+        val pageNoHash=base+"/web/shield/index.html?native=1&chat="+intent.getIntExtra("chat",0)
+        val page=pageNoHash+sectionHash
         w.webViewClient=object: WebViewClient(){
             override fun shouldOverrideUrlLoading(view:WebView, request:WebResourceRequest):Boolean{
                 val target = request.url
                 if (target.scheme == "lemmiq-private") {
-                    if (request.isForMainFrame && request.hasGesture() && delivered && view.url == page &&
+                    if (request.isForMainFrame && request.hasGesture() && delivered && view.url?.substringBefore('#') == pageNoHash &&
                         target.encodedAuthority == "open" && target.path.isNullOrEmpty()) {
                         PrivateBrowser.open(this@ShieldActivity, target.getQueryParameter("url").orEmpty())
                     }
@@ -117,7 +119,7 @@ class ShieldActivity : ComponentActivity() {
                 val u=request.url
                 val path=u.path?:""
                 fun denied()=WebResourceResponse("text/plain","utf-8",403,"Forbidden",emptyMap(),null)
-                if(request.isForMainFrame&&u.toString()!=page)return denied()
+                if(request.isForMainFrame&&u.toString().substringBefore('#')!=pageNoHash)return denied()
                 if(!sameOrigin(u))return if(u.scheme=="https"&&u.host=="app.addy.io"&&path.startsWith("/api/v1/")||u.scheme=="blob") null else denied()
                 if(path.startsWith("/v5/shield/")||path=="/me"||path=="/chats")return null
                 if(".." in path||!path.startsWith("/web/")||'\\' in path)return denied()
@@ -135,7 +137,7 @@ class ShieldActivity : ComponentActivity() {
                 ),stream)
             }
             override fun onPageFinished(view:WebView,url:String){
-                if(delivered||url!=page||view.url!=page)return
+                if(delivered||url.substringBefore('#')!=pageNoHash||view.url?.substringBefore('#')!=pageNoHash)return
                 val t=SessionStore(this@ShieldActivity).token?:return finish()
                 delivered=true
                 view.postWebMessage(WebMessage("LEMMIQ5:"+t),origin)
@@ -143,12 +145,12 @@ class ShieldActivity : ComponentActivity() {
         }
         w.webChromeClient=object: WebChromeClient(){
             override fun onShowFileChooser(view: WebView,callback:ValueCallback<Array<Uri>>,params:FileChooserParams):Boolean{
-                if(view.url!=page)return false
+                if(view.url?.substringBefore('#')!=pageNoHash)return false
                 choose?.onReceiveValue(null);choose=callback
                 picker.launch("*/*");return true
             }
             override fun onPermissionRequest(request:PermissionRequest){
-                if(!sameOrigin(request.origin)||w.url!=page||pending!=null){request.deny();return}
+                if(!sameOrigin(request.origin)||w.url?.substringBefore('#')!=pageNoHash||pending!=null){request.deny();return}
                 val permissions=request.resources.map {
                     when(it){
                         PermissionRequest.RESOURCE_AUDIO_CAPTURE -> Manifest.permission.RECORD_AUDIO

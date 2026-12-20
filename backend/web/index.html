@@ -71,7 +71,7 @@
   <link rel="stylesheet" href="/web/v316_auth_premium.css?v=3.1.6-r1">
   <link rel="stylesheet" href="/web/v317_features.css?v=3.1.7-r1">
   <link rel="stylesheet" href="/web/v318_networker.css?v=3.1.8-r1">
-  <link rel="stylesheet" href="/web/v502_ui_polish.css?v=5.0.2-r1">
+  <link rel="stylesheet" href="/web/v502_ui_polish.css?v=6.0.1">
 </head>
 <body>
   <div class="orb orb-a"></div>
@@ -83,7 +83,7 @@
       <div class="v502-brand-logo-wrap">
         <img class="v502-brand-svg v502-logo-light" src="/web/brand-logo-light.svg?v=5.0.2" alt="LEMMIQ — Stop Searching. Ask Q.">
         <img class="v502-brand-svg v502-logo-dark" src="/web/brand-logo-dark.svg?v=5.0.2" alt="LEMMIQ — Stop Searching. Ask Q.">
-        <span class="v502-ver-pill">Social IQ Messenger · V6.0.0</span>
+        <span class="v502-ver-pill">Social IQ Messenger · V6.0.1</span>
       </div>
       <h1>Stop Searching. Ask Q.</h1>
       <p>Private chat, smart Q assistant, scam verification, Q Shield, Q Predict &amp; AI Trading Pools — fast in any browser.</p>
@@ -120,7 +120,7 @@
     <aside class="sidebar glass">
       <div class="brand-row">
         <img src="/web/brand-icon.png?v=5.0.2" alt="LEMMIQ">
-        <div><strong>LEMMI<span class="v502-q-grad">Q</span></strong><small>Stop Searching. Ask Q. · V6.0.0</small></div>
+        <div><strong>LEMMI<span class="v502-q-grad">Q</span></strong><small>Stop Searching. Ask Q. · V6.0.1</small></div>
       </div>
       <nav id="nav">
         <button data-view="chats" class="active"><span>💬</span>Chats</button>
@@ -441,15 +441,16 @@
 
       <section id="view-q-economy" class="view">
         <div class="q28-hero glass">
-          <div><span class="eyebrow">LEMMIQ Q</span><h2>Q Economy</h2><p>Earn, transfer, subscribe and spend Q inside LEMMIQ.</p><a class="ghost" href="/web/shield/index.html#vault">Open Q Vault</a> <a class="ghost" href="/web/life/index.html">Q Services →</a></div>
+          <div><span class="eyebrow">LEMMIQ Q</span><h2>Q Economy</h2><p>Earn, transfer, store, exchange and spend Q inside LEMMIQ.</p></div>
           <div class="q28-balance"><small>Q Wallet</small><strong id="q28Balance">— Q</strong><span id="q28Usd">Reference —</span></div>
         </div>
         <div class="q28-tabs">
           <button class="active" data-q28-tab="wallet">Wallet</button>
           <button data-q28-tab="packages">Packages</button>
           <button data-q28-tab="market">Q Market</button>
+          <button data-q28-tab="vault">Q Vault</button>
+          <button data-q28-tab="services">Q Services</button>
           <button data-q28-tab="air">Q Air · Soon</button>
-
           <button data-q28-tab="refer">Refer & Earn</button>
           <button data-q28-tab="activity">Activity</button>
         </div>
@@ -459,7 +460,72 @@
             <article class="card glass"><div class="section-head"><div><span class="eyebrow">DAILY Q</span><h3>Basic mining</h3></div><button id="q28ClaimDaily" class="primary">Claim daily Q</button></div><p id="q28DailyInfo" class="micro"></p></article>
             <article class="card glass"><span class="eyebrow">SEND Q</span><h3>Transfer to a LEMMIQ user</h3><div class="q28-inline"><input id="q28SendUser" placeholder="@username"><input id="q28SendAmount" type="number" min="0.000001" step="0.01" placeholder="Q amount"><button id="q28SendBtn" class="primary">Send</button></div></article>
           </div>
+          <article class="card glass v601-qeco-quick">
+            <div class="section-head">
+              <div><span class="eyebrow">Q FINANCIAL TOOLS</span><h3>Q Exchange &amp; Q Card</h3><p class="micro">Swap funds, payouts, and virtual/physical cards live inside Q Economy · Q Services.</p></div>
+              <button type="button" class="ghost" data-v601-jump-tab="services">Open Q Services →</button>
+            </div>
+            <div class="v601-qeco-grid">
+              <a class="v601-qeco-card" href="/web/life/index.html#exchange">
+                <div class="v601-qeco-top"><strong>💱 Q Exchange</strong><span class="v601-badge" data-v601-svc-badge="exchange">Preview</span></div>
+                <p class="micro">Verified partner exchange &amp; payout handoffs.</p>
+              </a>
+              <a class="v601-qeco-card" href="/web/life/index.html#virtual">
+                <div class="v601-qeco-top"><strong>💳 Q Card</strong><span class="v601-badge" data-v601-svc-badge="virtual">Preview</span></div>
+                <p class="micro">Virtual &amp; physical spending cards via approved partners.</p>
+              </a>
+            </div>
+          </article>
           <article class="card glass"><div class="section-head"><div><h3>Recent Q activity</h3><p class="micro">Every transfer and reward is recorded in the Q ledger.</p></div><button id="q28RefreshLedger" class="ghost">↻</button></div><div class="q2106-wallet-period"><button class="active" data-q2106-wallet-period="TODAY">Today</button><button data-q2106-wallet-period="WEEK">Week</button><button data-q2106-wallet-period="MONTH">Month</button><button data-q2106-wallet-period="YEAR">Year</button><button data-q2106-wallet-period="ALL">All</button></div><div id="q28Ledger" class="q28-list"></div></article>
+        </div>
+
+        <div id="q28Tab-vault" class="q28-tab">
+          <article class="card glass">
+            <div class="section-head">
+              <div><span class="eyebrow">Q VAULT · ZERO-KNOWLEDGE</span><h3>Encrypted Restore Points &amp; Private Vault</h3><p class="micro">Protect your private rooms, keys and recovery snapshots with client-side encryption. Reading and recovery stay free.</p></div>
+            </div>
+            <div class="v601-qeco-grid">
+              <div class="v601-qeco-card">
+                <div class="v601-qeco-top"><strong>🔐 Q Vault Backups</strong><span class="v601-badge v601-badge-live">Protected</span></div>
+                <p class="micro">Create encrypted snapshots and restore anytime with your recovery phrase.</p>
+              </div>
+              <div class="v601-qeco-card">
+                <div class="v601-qeco-top"><strong>🛡️ Q Shield Rooms</strong><span class="v601-badge v601-badge-live">E2EE</span></div>
+                <p class="micro">End-to-end encrypted chats, alias protection and Private Browser controls.</p>
+              </div>
+            </div>
+            <div class="q28-inline" style="margin-top:12px">
+              <a class="primary" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center" href="/web/shield/index.html#vault">Open Q Vault →</a>
+              <a class="ghost" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center" href="/web/shield/index.html">Open Q Shield</a>
+            </div>
+          </article>
+        </div>
+
+        <div id="q28Tab-services" class="q28-tab">
+          <article class="card glass">
+            <div class="section-head">
+              <div><span class="eyebrow">Q SERVICES HUB</span><h3>Q Exchange, Q Card, Travel &amp; Daily Services</h3><p class="micro">All partner services are Master Admin controlled with verified external-browser checkout.</p></div>
+              <a class="primary" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center" href="/web/life/index.html">Open Q Services →</a>
+            </div>
+            <div class="v601-qeco-grid">
+              <a class="v601-qeco-card" href="/web/life/index.html#exchange">
+                <div class="v601-qeco-top"><strong>💱 Q Exchange &amp; Payout</strong><span class="v601-badge" data-v601-svc-badge="exchange">Preview</span></div>
+                <p class="micro">Redeem eligible rewards and open verified exchange partners.</p>
+              </a>
+              <a class="v601-qeco-card" href="/web/life/index.html#virtual">
+                <div class="v601-qeco-top"><strong>💳 Q Card (Virtual &amp; Physical)</strong><span class="v601-badge" data-v601-svc-badge="virtual">Preview</span></div>
+                <p class="micro">Virtual and physical card programs managed cleanly inside Q Economy.</p>
+              </a>
+              <a class="v601-qeco-card" href="/web/life/index.html#planner">
+                <div class="v601-qeco-top"><strong>✈️ Q Travel &amp; Planner</strong><span class="v601-badge" data-v601-svc-badge="planner">Preview</span></div>
+                <p class="micro">Trip planner, flights, hotels, tickets, rides and global eSIM.</p>
+              </a>
+              <a class="v601-qeco-card" href="/web/life/index.html#recharge">
+                <div class="v601-qeco-top"><strong>🛍️ Daily &amp; Bills</strong><span class="v601-badge" data-v601-svc-badge="recharge">Preview</span></div>
+                <p class="micro">Mobile recharge, utility bills, shopping, gift cards and deals.</p>
+              </a>
+            </div>
+          </article>
         </div>
 
         <div id="q28Tab-packages" class="q28-tab">
@@ -651,7 +717,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js" defer></script>
   <script src="/web/safe5.js?v=5.0.1" defer></script>
-  <script src="/web/app.js?v=6.0.0" defer></script>
+  <script src="/web/app.js?v=6.0.1" defer></script>
   <script src="/web/v28.js?v=5.0.2-r1" defer></script>
   <script src="/web/v29.js?v=3.0.7" defer></script>
   <script src="/web/v2104.js?v=2.10.7" defer></script>
@@ -660,7 +726,7 @@
   <script src="/web/v21071_admin.js?v=3.0.7" defer></script>
   <script src="/web/v21072_q_usage.js?v=3.0.7" defer></script>
   <script src="/web/v21073_wallets.js?v=2.10.7.3" defer></script>
-  <script src="/web/v21074_q_economy.js?v=6.0.0" defer></script>
+  <script src="/web/v21074_q_economy.js?v=6.0.1" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js" defer></script>
   <script src="/web/v21011.js?v=5.0.1" defer></script>
@@ -697,7 +763,7 @@
   <script src="/web/v301_admin.js?v=3.0.1" defer></script>
   <script src="/web/v307_admin.js?v=3.1.5-r1" defer></script>
   <script src="/web/v313_trading.js?v=3.1.6-r1" defer></script>
-  <script src="/web/v314_ui_polish.js?v=3.1.9-r1" defer></script>
+  <script src="/web/v314_ui_polish.js?v=6.0.1" defer></script>
   <script src="/web/v315_smart_ui.js?v=3.1.5-r1" defer></script>
   <script src="/web/v317_features.js?v=3.1.7-r1" defer></script>
   <script src="/web/v318_networker.js?v=3.1.8-r3" defer></script>

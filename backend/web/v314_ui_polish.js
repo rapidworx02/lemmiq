@@ -130,7 +130,7 @@
           <div><strong>${esc(c.label)}</strong> <small>(${c.published_today}/${c.daily_limit} today)</small><div class="micro">${esc(c.source)}${c.last_error?` · <span class="tp313-neg">${esc(c.last_error)}</span>`:''}</div></div>
           <label class="micro"><input type="checkbox" data-f="pub" ${c.auto_publish?'checked':''}> Publish</label>
           <label class="micro"><input type="checkbox" data-f="settle" ${c.auto_settle?'checked':''}> Settle</label>
-          <label class="micro">Daily <input type="number" data-f="lim" min="0" max="10" value="${Number(c.daily_limit||0)}" style="width:56px"></label>
+          <label class="micro">Daily <input type="number" data-f="lim" min="0" max="30" value="${Number(c.daily_limit||0)}" style="width:56px"></label>
           <button type="button" class="ghost" data-v314-save="${esc(c.category)}">Save</button>
         </div>`).join('')}
       </div>

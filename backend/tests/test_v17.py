@@ -19,7 +19,7 @@ from app.main import app
 
 def test_v17_media_contact_permissions_and_push_registration():
     with TestClient(app) as client:
-        assert client.get("/health").json()["version"]=="6.0.0"
+        assert client.get("/health").json()["version"]=="6.0.1"
         a=client.post("/register",json={"username":"tester_one","display_name":"One","password":secrets.token_urlsafe(24)})
         b=client.post("/register",json={"username":"tester_two","display_name":"Two","password":secrets.token_urlsafe(24)})
         assert a.status_code==200 and b.status_code==200,(a.text,b.text)

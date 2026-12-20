@@ -316,15 +316,43 @@
     await Promise.all([loadFeaturePricing(),loadAdminEconomyControls(),loadAdminWithdrawals()]);
   }
 
+  async function hydrateV601ServicesBadges(){
+    document.querySelectorAll("[data-v601-jump-tab]").forEach(btn=>{
+      if(btn.dataset.v601Bound)return;
+      btn.dataset.v601Bound="1";
+      btn.addEventListener("click",()=>{
+        const target=btn.dataset.v601JumpTab;
+        const tabBtn=document.querySelector(`[data-q28-tab="${target}"]`);
+        if(tabBtn)tabBtn.click();
+      });
+    });
+    const badges=document.querySelectorAll("[data-v601-svc-badge]");
+    if(!badges.length)return;
+    try{
+      const r=await fetch("/v6/catalog",{headers:authHeaders()});
+      if(!r.ok)return;
+      const d=await r.json();
+      const svcs=d?.services||{};
+      badges.forEach(el=>{
+        const key=el.dataset.v601SvcBadge;
+        const live=!!(svcs[key]?.live || svcs[key]?.available || svcs[key]?.enabled);
+        el.textContent=live?"Live":"Coming soon";
+        el.classList.toggle("v601-badge-live",live);
+        el.classList.toggle("v601-badge-soon",!live);
+      });
+    }catch{}
+  }
+
   // Wrap stable loaders after every previous extension has initialized.
   if(typeof previousLoadQEconomy==="function"){
-    window.loadQEconomy=async function(){await previousLoadQEconomy();await load21074Economy()};
+    window.loadQEconomy=async function(){await previousLoadQEconomy();await load21074Economy();hydrateV601ServicesBadges()};
   }
   if(typeof previousLoadQAdmin==="function"){
     window.loadQAdmin=async function(){await previousLoadQAdmin();adminAccess=null;await load21074Admin()};
   }
 
   installQrEnlarge();
+  hydrateV601ServicesBadges();
   if(location.hash==="#q-economy"&&state?.token)setTimeout(load21074Economy,180);
   window.v307LoadEconomy=async function(group,access){
     adminAccess=access;installQrEnlarge();ensureAdminCards();

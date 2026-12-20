@@ -7,9 +7,9 @@
 /* V21360_CREATOR_UX */
 /* V21356_STUDIO_DELETE */
 /* V21354_CREATOR_AUTOPUBLISH */
-const CACHE = "lemmiq-600-r1";
+const CACHE = "lemmiq-601-r1";
 const SHELL = [
-  "/web/v502_ui_polish.css?v=5.0.2-r1",
+  "/web/v502_ui_polish.css?v=6.0.1",
   "/web/brand-logo-light.svg?v=5.0.2",
   "/web/brand-logo-dark.svg?v=5.0.2",
   "/web/brand-icon.png?v=5.0.2",
@@ -21,7 +21,7 @@ const SHELL = [
   "/web/v315_smart_ui.css?v=3.1.5-r1",
   "/web/v315_smart_ui.js?v=3.1.5-r1",
   "/web/v314_ui_polish.css?v=3.1.10-r1",
-  "/web/v314_ui_polish.js?v=3.1.9-r1",
+  "/web/v314_ui_polish.js?v=6.0.1",
   "/web/v313_trading.css?v=3.1.3-r3",
   "/web/v313_trading.js?v=3.1.6-r1",
   "/web/v2136_creator_ux.js?v=3.0.4",
@@ -31,9 +31,9 @@ const SHELL = [
   "/web/",
   "/web/safe5.js?v=5.0.1",
   "/web/v21074_q_economy.css?v=5.0.1",
-  "/web/v21074_q_economy.js?v=6.0.0",
+  "/web/v21074_q_economy.js?v=6.0.1",
   "/web/v21011.js?v=5.0.1",
-  "/web/app.js?v=6.0.0",
+  "/web/app.js?v=6.0.1",
   "/web/v310_action.css?v=3.1.0",
   "/web/v311_predict.css?v=3.1.2-r2",
   "/web/v308_business.css?v=3.0.9",

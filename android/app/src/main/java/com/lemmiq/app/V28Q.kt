@@ -54,10 +54,7 @@ fun V28QEconomyScreen(vm:LemmiqViewModel){
         Surface(color=Color(0xFF15142A),modifier=Modifier.fillMaxWidth()){
             Column(Modifier.padding(13.dp)){
                 Text("LEMMIQ Q",color=Color(0xFFC9BFFF),fontSize=11.sp,fontWeight=FontWeight.Bold)
-                Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
-                    Text("Q Economy",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Black)
-                    TextButton({LifeActivity.open(servicesContext)}){Text("Q Services →",color=Color(0xFFC9BFFF),fontSize=13.sp)}
-                }
+                Text("Q Economy",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Black)
                 Spacer(Modifier.height(8.dp))
                 Text(if(w==null)"— Q" else "${q28Q(w.balance_q)} Q",color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Black)
                 Text("≈ ${q28Usd(w?.balance_usd_reference?:0.0)} reference · 1 Q ≈ ${q28Usd(w?.q_reference_usd?:0.05)}",color=Color(0xFFC4C1D2),fontSize=11.sp)
@@ -68,12 +65,13 @@ fun V28QEconomyScreen(vm:LemmiqViewModel){
             }
         }
         Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-            val sections=listOf("Wallet","Packages","Q Market","Refer & Earn","Activity")
-            sections.withIndex().chunked(3).forEach{row->
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    row.forEach{entry->FilterChip(tab==entry.index,{tab=entry.index},label={Text(entry.value,fontSize=11.sp)},modifier=Modifier.weight(1f))}
-                    repeat(3-row.size){Spacer(Modifier.weight(1f))}
-                }
+            val row1=listOf(0 to "Wallet",1 to "Packages",2 to "Q Market",3 to "Q Vault")
+            val row2=listOf(4 to "Q Services",5 to "Refer & Earn",6 to "Activity")
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                row1.forEach{(idx,label)->FilterChip(tab==idx,{tab=idx},label={Text(label,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)},modifier=Modifier.weight(1f))}
+            }
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                row2.forEach{(idx,label)->FilterChip(tab==idx,{tab=idx},label={Text(label,fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)},modifier=Modifier.weight(1f))}
             }
         }
         if(vm.qEconomyBusy)LinearProgressIndicator(Modifier.fillMaxWidth(),color=Q28Purple)
@@ -82,12 +80,14 @@ fun V28QEconomyScreen(vm:LemmiqViewModel){
         }
         Box(Modifier.weight(1f)){
             when(tab){
-                0->Q28WalletTab(vm)
+                0->Q28WalletTab(vm,onOpenServices={tab=4},onLaunchLife={LifeActivity.open(servicesContext)})
                 1->Q28PackagesTab(vm){buyPlan=it}
                 2->Q28MarketTab(vm){disputeOrder=it}
-                3->Q28ReferralTab(vm)
-                4->Q28ActivityTab(vm)
-                else->Q28WalletTab(vm)
+                3->Q28VaultTab(servicesContext)
+                4->Q28ServicesTab(servicesContext)
+                5->Q28ReferralTab(vm)
+                6->Q28ActivityTab(vm)
+                else->Q28WalletTab(vm,onOpenServices={tab=4},onLaunchLife={LifeActivity.open(servicesContext)})
             }
         }
     }
@@ -126,7 +126,7 @@ fun V28QEconomyScreen(vm:LemmiqViewModel){
 }
 
 @Composable
-private fun Q28WalletTab(vm:LemmiqViewModel){
+private fun Q28WalletTab(vm:LemmiqViewModel,onOpenServices:()->Unit={},onLaunchLife:()->Unit={}){
     val w=vm.qWallet
     val withdrawCfg=vm.qWithdrawalConfig
     var user by remember{mutableStateOf("")}
@@ -197,6 +197,23 @@ private fun Q28WalletTab(vm:LemmiqViewModel){
                                 if(x.status=="PENDING")TextButton(onClick={vm.qCancelWithdrawal(x.id)},enabled=!vm.qEconomyBusy){Text("Cancel",fontSize=10.sp)}
                             }
                         }
+                    }
+                }
+            }
+        }
+        item{
+            Card(shape=RoundedCornerShape(18.dp)){
+                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+                        Column(Modifier.weight(1f)){
+                            Text("Q Exchange & Q Card",fontWeight=FontWeight.Bold,fontSize=17.sp)
+                            Text("Exchange, payout & card services live inside Q Economy · Q Services.",fontSize=11.sp,color=Q28Muted)
+                        }
+                        TextButton(onClick=onOpenServices){Text("All →",fontSize=11.sp,color=Q28Purple)}
+                    }
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        OutlinedButton(onClick=onLaunchLife,modifier=Modifier.weight(1f)){Text("💱 Q Exchange",fontSize=12.sp,maxLines=1)}
+                        OutlinedButton(onClick=onLaunchLife,modifier=Modifier.weight(1f)){Text("💳 Q Card",fontSize=12.sp,maxLines=1)}
                     }
                 }
             }
@@ -722,6 +739,84 @@ private fun Q28ReferralTab(vm:LemmiqViewModel){
                     x.events.forEach{e->Row(Modifier.fillMaxWidth().padding(vertical=3.dp)){Text(e.label,fontSize=10.sp,modifier=Modifier.weight(1f));Text("+${q28Q(e.reward_q)} Q · ${e.status}",fontSize=10.sp,fontWeight=FontWeight.Bold)}}
                 }
             }}
+        }
+    }
+}
+
+@Composable
+private fun Q28VaultTab(context:android.content.Context){
+    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        item{
+            Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){
+                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    Text("Q VAULT · ZERO-KNOWLEDGE",fontSize=10.sp,fontWeight=FontWeight.Bold,color=Q28Purple)
+                    Text("Encrypted Restore Points & Vault",fontWeight=FontWeight.Black,fontSize=19.sp)
+                    Text("Back up encrypted private rooms, recovery keys, and restore points protected by your device screen lock. Reading and recovery stay free.",fontSize=12.sp,color=Q28Muted)
+                    Spacer(Modifier.height(4.dp))
+                    Button(onClick={ShieldActivity.open(context,0,"vault")},modifier=Modifier.fillMaxWidth()){Text("Open Q Vault →")}
+                    OutlinedButton(onClick={ShieldActivity.open(context,0)},modifier=Modifier.fillMaxWidth()){Text("Open Q Shield & Private Browser")}
+                }
+            }
+        }
+        item{
+            Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)){
+                Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    Text("What Q Vault protects",fontWeight=FontWeight.Bold,fontSize=14.sp)
+                    Text("• Client-side encrypted backup snapshots",fontSize=12.sp,color=Q28Muted)
+                    Text("• Q Shield E2EE room keys & aliases",fontSize=12.sp,color=Q28Muted)
+                    Text("• Private Browser & biometric screen-lock guard",fontSize=12.sp,color=Q28Muted)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Q28ServicesTab(context:android.content.Context){
+    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        item{
+            Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){
+                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    Text("Q SERVICES · FINANCIAL & LIFESTYLE",fontSize=10.sp,fontWeight=FontWeight.Bold,color=Q28Purple)
+                    Text("Q Exchange, Q Card & Q Services",fontWeight=FontWeight.Black,fontSize=19.sp)
+                    Text("Exchange, payout, virtual/physical cards, travel planning and daily partner services — managed cleanly inside Q Economy.",fontSize=12.sp,color=Q28Muted)
+                    Spacer(Modifier.height(4.dp))
+                    Button(onClick={LifeActivity.open(context)},modifier=Modifier.fillMaxWidth()){Text("Open Q Services Hub →")}
+                }
+            }
+        }
+        item{
+            Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)){
+                Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                        Text("💱 Q Exchange & Payout",fontWeight=FontWeight.Bold,fontSize=15.sp)
+                        Text("Q ECONOMY",fontSize=9.sp,fontWeight=FontWeight.Black,color=Q28Purple)
+                    }
+                    Text("Redeem eligible rewards and connect with verified external exchange & payout partners.",fontSize=12.sp,color=Q28Muted)
+                    OutlinedButton(onClick={LifeActivity.open(context)},modifier=Modifier.fillMaxWidth()){Text("Open Q Exchange")}
+                }
+            }
+        }
+        item{
+            Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)){
+                Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                        Text("💳 Q Card (Virtual & Physical)",fontWeight=FontWeight.Bold,fontSize=15.sp)
+                        Text("Q ECONOMY",fontSize=9.sp,fontWeight=FontWeight.Black,color=Q28Purple)
+                    }
+                    Text("Virtual and physical card programs powered by Master Admin approved partners.",fontSize=12.sp,color=Q28Muted)
+                    OutlinedButton(onClick={LifeActivity.open(context)},modifier=Modifier.fillMaxWidth()){Text("Open Q Card")}
+                }
+            }
+        }
+        item{
+            Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)){
+                Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    Text("✈️ Q Travel & Daily Services",fontWeight=FontWeight.Bold,fontSize=15.sp)
+                    Text("Trip Planner, Flights, Hotels, Tickets, Rides, eSIM, Mobile Recharge, Utility Bills, Shopping, Gift Cards and Deals.",fontSize=12.sp,color=Q28Muted)
+                    TextButton(onClick={LifeActivity.open(context)}){Text("Explore all 15 Q Services →",color=Q28Purple,fontWeight=FontWeight.Bold)}
+                }
+            }
         }
     }
 }

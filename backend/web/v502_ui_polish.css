@@ -478,4 +478,75 @@ html[data-lemmiq-theme="light"] .tp313-toolbar-select span {
   color: #334155 !important;
   font-weight: 700;
 }
+
+/* ===== V6.0.1 Q ECONOMY TABS + Q VAULT / Q SERVICES / Q EXCHANGE & Q CARD ===== */
+.v601-qeco-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.v601-qeco-card {
+  display: block;
+  text-decoration: none;
+  padding: 13px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(108, 76, 255, 0.22);
+  background: rgba(108, 76, 255, 0.06);
+  color: inherit;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+.v601-qeco-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(108, 76, 255, 0.5);
+}
+.v601-qeco-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.v601-qeco-top strong {
+  font-size: 14px;
+}
+.v601-badge {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(108, 76, 255, 0.16);
+  color: #5b21b6;
+  white-space: nowrap;
+}
+.v601-badge-live {
+  background: rgba(16, 185, 129, 0.18) !important;
+  color: #047857 !important;
+}
+.v601-badge-soon {
+  background: rgba(100, 116, 139, 0.16) !important;
+  color: #475569 !important;
+}
+html[data-lemmiq-theme="dark"] .v601-qeco-card {
+  background: rgba(24, 29, 56, 0.85);
+  border-color: rgba(167, 139, 250, 0.24);
+  color: #f8fafc;
+}
+html[data-lemmiq-theme="dark"] .v601-qeco-card p {
+  color: #cbd5e1 !important;
+}
+html[data-lemmiq-theme="dark"] .v601-badge {
+  background: rgba(167, 139, 250, 0.22);
+  color: #ddd6fe;
+}
+html[data-lemmiq-theme="dark"] .v601-badge-live {
+  background: rgba(16, 185, 129, 0.24) !important;
+  color: #6ee7b7 !important;
+}
+html[data-lemmiq-theme="dark"] .v601-badge-soon {
+  background: rgba(148, 163, 184, 0.18) !important;
+  color: #cbd5e1 !important;
+}
 /* V502_UI_POLISH_INSTALLED */

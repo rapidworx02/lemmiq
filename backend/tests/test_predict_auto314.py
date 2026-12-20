@@ -494,12 +494,13 @@ def test_v3110_fallbacks_cricket_cache_permissions_and_batch_chats(monkeypatch):
     import requests as req_lib
 
     monkeypatch.setenv("LEMMIQ_CRICKET_API_KEY", secrets.token_hex(16))
+    monkeypatch.setenv("LEMMIQ_CRICKET_CRICBUZZ_ENABLED", "false")
     pa._reset_cricket_cache_for_tests()
 
     with TestClient(main_mod.app) as client:
         # 1. Permissions-Policy must allow microphone & camera for self (fixes browser calling permission issues)
         h_resp = client.get("/health")
-        assert h_resp.status_code == 200 and h_resp.json()["version"] == "6.0.0"
+        assert h_resp.status_code == 200 and h_resp.json()["version"] == "6.0.1"
         pp = h_resp.headers.get("Permissions-Policy", "")
         assert "microphone=(self)" in pp and "camera=(self)" in pp
 
@@ -604,3 +605,132 @@ def test_v3110_fallbacks_cricket_cache_permissions_and_batch_chats(monkeypatch):
         assert app_res.status_code == 200, app_res.text
         body_app = app_res.json()
         assert body_app["ok"] is True and body_app["payment"]["status"] == "APPROVED" and body_app["subscription"]["package_code"] == "STARTER_10"
+
+
+def test_v601_cricbuzz_india_cricket_detailed_markets_and_settlement(monkeypatch):
+    import json
+
+    pa._reset_cricket_cache_for_tests()
+    monkeypatch.delenv("LEMMIQ_CRICKET_API_KEY", raising=False)
+    start_ms = int((datetime.now(timezone.utc) + timedelta(hours=36)).timestamp() * 1000)
+
+    mock_schedule_html = json.dumps({
+        "matches": [
+            {
+                "matchId": 991646,
+                "seriesName": "Sri Lanka tour of India, 2026",
+                "matchDesc": "1st T20I",
+                "matchFormat": "T20",
+                "startDate": str(start_ms),
+                "state": "Upcoming",
+                "team1": {"teamId": 2, "teamName": "India"},
+                "team2": {"teamId": 5, "teamName": "Sri Lanka"},
+            },
+            {
+                "matchId": 991999,
+                "seriesName": "U19 Asia Cup",
+                "matchDesc": "1st Youth ODI",
+                "matchFormat": "ODI",
+                "startDate": str(start_ms),
+                "state": "Upcoming",
+                "team1": {"teamId": 90, "teamName": "India Under-19"},
+                "team2": {"teamId": 91, "teamName": "Sri Lanka Under-19"},
+            },
+        ]
+    })
+    mock_comm_json = json.dumps({
+        "matchHeader": {
+            "matchId": 991646,
+            "complete": True,
+            "state": "Complete",
+            "status": "India won by 6 wkts",
+            "tossResults": {"tossWinnerName": "India", "decision": "Bowling"},
+            "result": {"resultType": "win", "winningTeam": "India"},
+        }
+    })
+    mock_scorecard_html = 'prefix "scoreCard":' + json.dumps([
+        {
+            "inningsId": 1,
+            "batTeamDetails": {
+                "batTeamName": "Sri Lanka",
+                "batsmenData": {
+                    "bat_1": {"batName": "Pathum Nissanka", "runs": 42, "balls": 31, "sixes": 3, "outDesc": "b Bumrah"},
+                    "bat_2": {"batName": "Kusal Mendis", "runs": 55, "balls": 39, "sixes": 4, "outDesc": "c Gill b Arshdeep"},
+                },
+            },
+            "bowlTeamDetails": {
+                "bowlTeamName": "India",
+                "bowlersData": {
+                    "bowl_1": {"bowlName": "Jasprit Bumrah", "overs": 4, "wickets": 3, "runs": 24},
+                    "bowl_2": {"bowlName": "Arshdeep Singh", "overs": 4, "wickets": 1, "runs": 31},
+                },
+            },
+            "scoreDetails": {"runs": 168, "wickets": 7, "overs": 20},
+            "partnershipsData": {"pat_1": {"totalRuns": 38}},
+        },
+        {
+            "inningsId": 2,
+            "batTeamDetails": {
+                "batTeamName": "India",
+                "batsmenData": {
+                    "bat_1": {"batName": "Abhishek Sharma", "runs": 58, "balls": 29, "sixes": 5, "outDesc": "c Mendis b Hasaranga"},
+                    "bat_2": {"batName": "Suryakumar Yadav", "runs": 44, "balls": 24, "sixes": 3, "outDesc": "not out"},
+                },
+            },
+            "bowlTeamDetails": {"bowlTeamName": "Sri Lanka", "bowlersData": {}},
+            "scoreDetails": {"runs": 172, "wickets": 4, "overs": 18.2},
+            "partnershipsData": {"pat_1": {"totalRuns": 64}},
+        },
+    ]) + " suffix"
+
+    def _mock_text(url: str, timeout: int = 15) -> str:
+        if "/schedule" in url or "/api/home" in url:
+            return mock_schedule_html
+        if "/api/mcenter/comm/991646" in url:
+            return mock_comm_json
+        if "/live-cricket-scorecard/991646" in url:
+            return mock_scorecard_html
+        raise AssertionError(f"Unexpected Cricbuzz URL: {url}")
+
+    with SessionLocal() as db, patch.object(pa, "_http_get_text", side_effect=_mock_text):
+        specs = pa._generate_india_cricket(db, remaining=10)
+        assert len(specs) == 10
+        kinds = [s.source_config["market_kind"] for s in specs]
+        assert kinds == [
+            "MATCH_WINNER", "TOSS_WINNER",
+            "PLAYER_RUNS", "PLAYER_RUNS",
+            "PLAYER_WICKETS", "PLAYER_WICKETS",
+            "TEAM_TOTAL", "MATCH_SIXES",
+            "TEAM_MILESTONE", "HIGHEST_OPENING_PARTNERSHIP",
+        ]
+        # Verify deterministic auto-settlement for every single market kind
+        expected = {
+            "MATCH_WINNER": "YES",
+            "TOSS_WINNER": "YES",
+            "PLAYER_RUNS": "YES",        # Suryakumar 44 >= 25, Abhishek 58 >= 25
+            "TEAM_TOTAL": "NO",          # 172 < 175
+            "MATCH_SIXES": "YES",        # 3+4+5+3 = 15 >= 14
+            "TEAM_MILESTONE": "YES",     # Abhishek 58 >= 50
+            "HIGHEST_OPENING_PARTNERSHIP": "YES",  # India 64 > SL 38
+        }
+        wkt_outcomes = []
+        for s in specs:
+            m = PredictMarket(source_type=s.source_type, source_config_json=json.dumps(s.source_config))
+            out, ev = pa.evaluate_market_source(db, m)
+            k = s.source_config["market_kind"]
+            if k == "PLAYER_WICKETS":
+                wkt_outcomes.append((s.source_config["player_name"], out))
+            else:
+                assert out == expected[k], f"{k} expected {expected[k]}, got {out} ({ev})"
+        # Bumrah 3 >= 2 (YES), Arshdeep 1 < 2 (NO)
+        assert ("Jasprit Bumrah", "YES") in wkt_outcomes
+        assert ("Arshdeep Singh", "NO") in wkt_outcomes
+        # Absent player settles VOID (100% refund)
+        absent_m = PredictMarket(
+            source_type="AUTO601_CRICBUZZ",
+            source_config_json=json.dumps({
+                "match_id": "991646", "market_kind": "PLAYER_RUNS",
+                "yes_team": "India", "no_team": "Sri Lanka", "player_name": "Bench Player", "target": 25,
+            }),
+        )
+        assert pa.evaluate_market_source(db, absent_m)[0] == "VOID"

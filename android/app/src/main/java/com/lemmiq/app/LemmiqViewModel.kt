@@ -564,8 +564,9 @@ class LemmiqViewModel(app:Application):AndroidViewModel(app){
                 0->{qLedger=api.qLedger();qEarningCycles=runCatching{api.qEarningCycles()}.getOrDefault(qEarningCycles);qWeeklyActive=runCatching{api.qWeeklyActive()}.getOrDefault(qWeeklyActive);qWithdrawalConfig=runCatching{api.qWithdrawalConfig()}.getOrDefault(qWithdrawalConfig);qWithdrawals=runCatching{api.qWithdrawals()}.getOrDefault(qWithdrawals);qRebuyOptions=runCatching{api.qRebuyOptions()}.getOrDefault(qRebuyOptions);qRebuyOrders=runCatching{api.qRebuyOrders()}.getOrDefault(qRebuyOrders);qFeatureCatalog=runCatching{api.qFeatureCatalog()}.getOrDefault(qFeatureCatalog)}
                 1->{qPaymentOrders=api.qPaymentOrders();qEarningCycles=runCatching{api.qEarningCycles()}.getOrDefault(qEarningCycles);qRebuyOptions=runCatching{api.qRebuyOptions()}.getOrDefault(qRebuyOptions);qRebuyOrders=runCatching{api.qRebuyOrders()}.getOrDefault(qRebuyOrders)}
                 2->{qMarketListings=api.qMarketListings();qMyListings=api.qMyListings();qMarketOrders=api.qMarketOrders()}
-                3->{qReferrals=api.qReferrals()}
-                4->{qLedger=api.qLedger();qFeatureCatalog=runCatching{api.qFeatureCatalog()}.getOrDefault(qFeatureCatalog)}
+                3,4->{}
+                5->{qReferrals=api.qReferrals()}
+                6->{qLedger=api.qLedger();qFeatureCatalog=runCatching{api.qFeatureCatalog()}.getOrDefault(qFeatureCatalog)}
             }
         }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){if(token==store.token)error=e.message}finally{if(token==store.token)qEconomyBusy=false}
     }

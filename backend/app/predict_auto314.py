@@ -51,7 +51,7 @@ TEMPLATE_PREFIX = "AUTO_V314_"
 
 CATEGORIES_314: tuple[tuple[str, str, str], ...] = (
     ("POLYMARKET", "Polymarket Trending", "Polymarket Gamma public binary markets & UMA Oracle"),
-    ("INDIA_CRICKET", "India Cricket", "Senior India & India Women international matches (CricketData.org)"),
+    ("INDIA_CRICKET", "India Cricket", "Senior India & India Women matches (Cricbuzz + CricketData · Match, Toss, Players & Innings)"),
     ("IPL", "IPL", "Official Indian Premier League franchise matches (CricketData.org)"),
     ("SPORTS", "Sports", "ESPN public scoreboard & global sports"),
     ("CRYPTO", "Crypto", "CoinGecko spot price at UTC close"),
@@ -129,7 +129,7 @@ class PredictAutoIssue314(Base):
 class CategoryConfigIn(BaseModel):
     auto_publish: bool
     auto_settle: bool
-    daily_limit: int = Field(ge=0, le=10)
+    daily_limit: int = Field(ge=0, le=30)
 
 
 def _ensure_configs(db: Session) -> dict[str, PredictAutoCategory314]:
@@ -137,13 +137,51 @@ def _ensure_configs(db: Session) -> dict[str, PredictAutoCategory314]:
     changed = False
     for code, _, _ in CATEGORIES_314:
         if code not in rows:
-            row = PredictAutoCategory314(category=code, auto_publish=True, auto_settle=True, daily_limit=2)
+            default_lim = 20 if code == "INDIA_CRICKET" else 2
+            row = PredictAutoCategory314(category=code, auto_publish=True, auto_settle=True, daily_limit=default_lim)
             db.add(row)
             rows[code] = row
             changed = True
     if changed:
         db.flush()
     return rows
+
+
+def _http_get_text(url: str, timeout: int = 15) -> str:
+    last_exc: Exception | None = None
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        "Accept": "text/html,application/json,text/plain,*/*",
+    }
+    for attempt in range(2):
+        current_url = url
+        try:
+            for _ in range(3):
+                r = requests.get(current_url, headers=headers, timeout=timeout, allow_redirects=False)
+                if r.status_code in (301, 302, 303, 307, 308):
+                    loc = (r.headers.get("location") or "").strip()
+                    if not loc.startswith("https://"):
+                        raise ValueError(f"Blocked non-HTTPS redirect ({r.status_code})")
+                    current_url = loc
+                    continue
+                if r.status_code in (429, 502, 503, 504) and attempt == 0:
+                    raise requests.HTTPError(f"Transient HTTP {r.status_code}", response=r)
+                r.raise_for_status()
+                if r.status_code != 200:
+                    raise ValueError(f"Unexpected HTTP {r.status_code}")
+                if len(r.content) > 2_500_000:
+                    raise ValueError("Provider text payload exceeds 2.5 MB limit")
+                return r.text
+            raise ValueError("Too many redirects from provider")
+        except (requests.Timeout, requests.ConnectionError, requests.HTTPError) as exc:
+            last_exc = exc
+            if attempt == 0:
+                time.sleep(0.5)
+                continue
+            raise
+    if last_exc:
+        raise last_exc
+    raise ValueError("Provider text request failed")
 
 
 def _http_get_json(url: str, params: dict | None = None, timeout: int = 15) -> Any:
@@ -685,10 +723,186 @@ def _next_utc_midnight_ts() -> float:
     return tomorrow.timestamp()
 
 
+_CRICBUZZ_CACHE_LOCK = threading.Lock()
+_CRICBUZZ_FIXTURES_CACHE: dict[str, Any] = {"fetched_at": 0.0, "rows": []}
+_CRICBUZZ_FIXTURES_TTL_SEC = 1800.0  # 30 minutes (free & unlimited)
+
+_INDIA_STARS_MEN_T20I = (
+    ("Suryakumar Yadav", "Abhishek Sharma", "Shubman Gill", "Tilak Varma"),
+    ("Jasprit Bumrah", "Arshdeep Singh", "Varun Chakravarthy", "Kuldeep Yadav"),
+)
+_INDIA_STARS_MEN_ODI = (
+    ("Shubman Gill", "Virat Kohli", "Rohit Sharma", "Shreyas Iyer"),
+    ("Jasprit Bumrah", "Kuldeep Yadav", "Mohammed Siraj", "Hardik Pandya"),
+)
+_INDIA_STARS_MEN_TEST = (
+    ("Yashasvi Jaiswal", "Shubman Gill", "KL Rahul", "Rishabh Pant"),
+    ("Jasprit Bumrah", "Mohammed Siraj", "Ravindra Jadeja", "Kuldeep Yadav"),
+)
+_INDIA_STARS_WOMEN = (
+    ("Smriti Mandhana", "Harmanpreet Kaur", "Jemimah Rodrigues", "Shafali Verma"),
+    ("Deepti Sharma", "Renuka Singh", "Radha Yadav", "Pooja Vastrakar"),
+)
+
+
 def _reset_cricket_cache_for_tests() -> None:
     with _CRICKET_CACHE_LOCK:
         _CRICKET_FIXTURES_CACHE.update({"key": "", "fetched_at": 0.0, "rows": [], "quota_until": 0.0})
         _CRICKET_MATCH_LAST_POLL.clear()
+    with _CRICBUZZ_CACHE_LOCK:
+        _CRICBUZZ_FIXTURES_CACHE.update({"fetched_at": 0.0, "rows": []})
+
+
+def _extract_json_after(text: str, marker: str) -> Any:
+    idx = text.find(marker)
+    if idx < 0:
+        return None
+    start = idx + len(marker)
+    dec = json.JSONDecoder()
+    try:
+        obj, _ = dec.raw_decode(text[start:])
+        return obj
+    except Exception:
+        return None
+
+
+def _parse_cricbuzz_matches_from_text(raw_text: str) -> list[dict[str, Any]]:
+    """Extract matchInfo objects from Cricbuzz RSC HTML or JSON payloads."""
+    if not raw_text:
+        return []
+    unesc = raw_text.replace('\\"', '"')
+    dec = json.JSONDecoder()
+    found: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    pos = 0
+    while True:
+        idx = unesc.find('{"matchId":', pos)
+        if idx < 0:
+            break
+        try:
+            obj, end_off = dec.raw_decode(unesc[idx:])
+            pos = idx + max(1, end_off)
+            if isinstance(obj, dict):
+                mid = str(obj.get("matchId") or "").strip()
+                t1 = obj.get("team1") or {}
+                t2 = obj.get("team2") or {}
+                if mid and mid not in seen_ids and isinstance(t1, dict) and isinstance(t2, dict) and t1.get("teamName") and t2.get("teamName"):
+                    seen_ids.add(mid)
+                    found.append(obj)
+        except Exception:
+            pos = idx + 11
+    return found
+
+
+def _fetch_cricbuzz_india_fixtures(force: bool = False) -> list[dict[str, Any]]:
+    """Fetch upcoming & live Senior India Men/Women international matches from Cricbuzz (no API key needed)."""
+    if os.getenv("LEMMIQ_CRICKET_CRICBUZZ_ENABLED", "true").strip().lower() in ("false", "0", "no", "off"):
+        return []
+    now_ts = time.time()
+    with _CRICBUZZ_CACHE_LOCK:
+        if not force and (now_ts - _CRICBUZZ_FIXTURES_CACHE["fetched_at"]) < _CRICBUZZ_FIXTURES_TTL_SEC and _CRICBUZZ_FIXTURES_CACHE["rows"]:
+            return list(_CRICBUZZ_FIXTURES_CACHE["rows"])
+
+    from .cricket312 import country as senior_country
+
+    raw_matches: list[dict[str, Any]] = []
+    for url in (
+        "https://www.cricbuzz.com/cricket-team/india/2/schedule",
+        "https://www.cricbuzz.com/cricket-team/india-women/97/schedule",
+        "https://www.cricbuzz.com/api/home",
+    ):
+        try:
+            txt = _http_get_text(url, timeout=12)
+            raw_matches.extend(_parse_cricbuzz_matches_from_text(txt))
+        except Exception as exc:
+            LOG.warning("Cricbuzz fetch failed for %s: %s", url, exc)
+
+    normalized: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    for obj in raw_matches:
+        mid = str(obj.get("matchId") or "").strip()
+        if not mid or mid in seen_ids:
+            continue
+        t1_name = str((obj.get("team1") or {}).get("teamName") or "").strip()
+        t2_name = str((obj.get("team2") or {}).get("teamName") or "").strip()
+        series_name = str(obj.get("seriesName") or "").strip()
+        match_desc = str(obj.get("matchDesc") or "").strip()
+        combined_low = f"{series_name} {match_desc} {t1_name} {t2_name}".lower()
+        if any(w in combined_low for w in _INDIA_CRICKET_BLOCK):
+            continue
+        c0, c1 = senior_country(t1_name), senior_country(t2_name)
+        if not c0 or not c1 or c0 == c1 or "india" not in (c0, c1):
+            continue
+        state_low = str(obj.get("state") or "").strip().lower()
+        if state_low in ("complete", "abandon", "abandoned", "cancelled", "canceled", "no result"):
+            continue
+        start_ms = obj.get("startDate")
+        start_dt: datetime | None = None
+        if start_ms is not None:
+            try:
+                start_dt = datetime.fromtimestamp(int(str(start_ms)) / 1000.0, tz=timezone.utc)
+            except Exception:
+                start_dt = None
+        if not start_dt:
+            continue
+        seen_ids.add(mid)
+        normalized.append(
+            {
+                "id": mid,
+                "provider": "cricbuzz",
+                "name": f"{t1_name} vs {t2_name}, {match_desc} ({series_name})".strip(),
+                "matchDesc": match_desc,
+                "seriesName": series_name,
+                "matchType": str(obj.get("matchFormat") or "").strip().lower(),
+                "teams": [t1_name, t2_name],
+                "dateTimeGMT": start_dt.isoformat(),
+                "matchStarted": state_low in ("in progress", "live", "stumps", "innings break", "tea", "lunch", "rain", "delay"),
+                "matchEnded": False,
+                "state": str(obj.get("state") or ""),
+            }
+        )
+
+    normalized.sort(
+        key=lambda x: (
+            str(x.get("dateTimeGMT") or "")[:10],
+            1 if any("women" in str(t).lower() for t in (x.get("teams") or [])) else 0,
+            str(x.get("dateTimeGMT") or ""),
+        )
+    )
+    with _CRICBUZZ_CACHE_LOCK:
+        _CRICBUZZ_FIXTURES_CACHE.update({"fetched_at": now_ts, "rows": normalized})
+    return list(normalized)
+
+
+def _cricket_player_match(target_name: str, candidate_name: str) -> bool:
+    """Match cricket player names tolerating spelling variants (e.g., Chakravarthy vs Chakaravarthy)."""
+    a = re.sub(r"[^a-z\s]", "", str(target_name or "").lower()).strip()
+    b = re.sub(r"[^a-z\s]", "", str(candidate_name or "").lower()).strip()
+    if not a or not b:
+        return False
+    if a == b or a in b or b in a:
+        return True
+    at, bt = a.split(), b.split()
+    if len(at) >= 2 and len(bt) >= 2:
+        # First name matches and last name shares prefix (handles Chakravarthy / Chakaravarthy)
+        if at[0] == bt[0] and at[-1][:4] == bt[-1][:4]:
+            return True
+        if at[-1] == bt[-1] and at[0][0] == bt[0][0]:
+            return True
+    return False
+
+
+def _pick_india_star_players(yes_team: str, fmt_label: str) -> tuple[str, str, str, str]:
+    is_women = "women" in yes_team.lower()
+    if is_women:
+        bats, bowls = _INDIA_STARS_WOMEN
+    elif fmt_label == "T20I":
+        bats, bowls = _INDIA_STARS_MEN_T20I
+    elif fmt_label == "TEST":
+        bats, bowls = _INDIA_STARS_MEN_TEST
+    else:
+        bats, bowls = _INDIA_STARS_MEN_ODI
+    return bats[0], bats[1], bowls[0], bowls[1]
 
 
 def _fetch_cricket_fixtures(force: bool = False) -> list[dict[str, Any]]:
@@ -714,7 +928,18 @@ def _fetch_cricket_fixtures(force: bool = False) -> list[dict[str, Any]]:
                 return list(_CRICKET_FIXTURES_CACHE["rows"])
         raise ValueError(f"CricketData API failure: {reason}")
     rows = data.get("data") or []
-    clean_rows = rows if isinstance(rows, list) else []
+    clean_rows = list(rows) if isinstance(rows, list) else []
+    # If page 1 is full (25 rows), fetch page 2 once inside the 3-hour cache so India matches aren't pushed off page 1
+    if len(clean_rows) >= 25:
+        try:
+            d2 = _http_get_json("https://api.cricapi.com/v1/matches", {"apikey": api_key, "offset": 25})
+            if isinstance(d2, dict) and str(d2.get("status") or "").lower() != "failure":
+                r2 = d2.get("data") or []
+                if isinstance(r2, list):
+                    seen = {str(x.get("id") or "") for x in clean_rows if isinstance(x, dict)}
+                    clean_rows.extend(x for x in r2 if isinstance(x, dict) and str(x.get("id") or "") not in seen)
+        except Exception:
+            pass
     with _CRICKET_CACHE_LOCK:
         _CRICKET_FIXTURES_CACHE.update({"key": api_key, "fetched_at": now_ts, "rows": clean_rows, "quota_until": 0.0})
     return list(clean_rows)
@@ -813,15 +1038,194 @@ def _generate_polymarket(db: Session, remaining: int) -> list[PredictMarketIn]:
     return specs
 
 
+def _build_cricbuzz_india_market_suite(
+    db: Session,
+    mid: str,
+    yes_team: str,
+    no_team: str,
+    fmt_label: str,
+    match_desc: str,
+    start_dt: datetime,
+    current: datetime,
+    remaining: int,
+) -> list[PredictMarketIn]:
+    """Generate up to 10 detailed auto-settleable India Cricket markets for a Cricbuzz match."""
+    out: list[PredictMarketIn] = []
+    if remaining <= 0:
+        return out
+    tpl = f"{TEMPLATE_PREFIX}INDIA_CRICKET"
+    is_women = "women" in yes_team.lower()
+    desc_tag = match_desc.strip() if match_desc and fmt_label.lower() in match_desc.lower() else (f"{match_desc.strip()} · {fmt_label}" if match_desc else fmt_label)
+    resolve_hours = 5 if fmt_label == "T20I" else 9 if fmt_label == "ODI" else 120 if fmt_label == "TEST" else 9
+    match_close = start_dt - timedelta(minutes=5)
+    match_resolve = start_dt + timedelta(hours=resolve_hours)
+    src_url = f"https://www.cricbuzz.com/live-cricket-scorecard/{mid}"
+    src_name = "Cricbuzz Official Scorecard"
+
+    def _add(tag: str, question: str, close_at: datetime, resolve_after: datetime, rule: str, kind: str, extra_cfg: dict, trend: int = 92) -> None:
+        if len(out) >= remaining:
+            return
+        if close_at <= current + timedelta(minutes=2):
+            return
+        if _exists_key(db, tpl, tag):
+            return
+        cfg = {
+            "unique_tag": tag,
+            "match_id": mid,
+            "provider": "cricbuzz",
+            "market_kind": kind,
+            "yes_team": yes_team,
+            "no_team": no_team,
+            "format": fmt_label,
+            "competition": "INDIA_CRICKET",
+            **extra_cfg,
+        }
+        out.append(
+            PredictMarketIn(
+                question=question[:255],
+                category="INDIA_CRICKET",
+                template_code=tpl,
+                close_at=close_at,
+                resolve_after=resolve_after,
+                resolution_source_name=src_name,
+                resolution_source_url=src_url,
+                resolution_rule=rule,
+                source_type="AUTO601_CRICBUZZ",
+                source_config=cfg,
+                trend_score=trend,
+                resolution_confidence=95,
+                auto_resolve=True,
+            )
+        )
+
+    # 1. Match Winner
+    _add(
+        f"india_cricket:cb:{mid}:winner",
+        f"Will {yes_team} defeat {no_team} ({desc_tag})?",
+        match_close,
+        match_resolve,
+        f"YES if {yes_team} wins the official {desc_tag} match against {no_team}; NO if {no_team} wins; VOID for draw, tie without winner, abandonment or no result.",
+        "MATCH_WINNER",
+        {},
+        trend=96,
+    )
+
+    # 2. Toss Winner (closes 35 min before start, resolves right after toss)
+    _add(
+        f"india_cricket:cb:{mid}:toss",
+        f"Will {yes_team} win the toss vs {no_team} ({desc_tag})?",
+        start_dt - timedelta(minutes=35),
+        start_dt - timedelta(minutes=10),
+        f"YES if {yes_team} wins the official coin toss before {yes_team} vs {no_team} ({desc_tag}); NO if {no_team} wins the toss; VOID if match is abandoned without a toss.",
+        "TOSS_WINNER",
+        {},
+        trend=94,
+    )
+
+    bat1, bat2, bowl1, bowl2 = _pick_india_star_players(yes_team, fmt_label)
+    run_line = 25 if fmt_label == "T20I" else 35 if fmt_label == "ODI" else 45
+    if is_women:
+        run_line = max(20, run_line - 5)
+    wkt_line = 3 if fmt_label == "TEST" else 2
+
+    # 3 & 4. 2 Top Batsmen Scoring Markets
+    for idx, batter in enumerate((bat1, bat2), start=1):
+        _add(
+            f"india_cricket:cb:{mid}:bat{idx}",
+            f"Will {batter} score {run_line}+ runs vs {no_team} ({desc_tag})?",
+            match_close,
+            match_resolve,
+            f"YES if {batter} scores {run_line} or more official runs for {yes_team} in {desc_tag} vs {no_team}; NO if {batter} bats and scores fewer than {run_line} runs; VOID (100% refund) if {batter} is not in the Playing XI, does not bat, or the match has no result.",
+            "PLAYER_RUNS",
+            {"player_name": batter, "target": run_line},
+            trend=93,
+        )
+
+    # 5 & 6. 2 Top Bowlers Wicket-Taking Markets
+    for idx, bowler in enumerate((bowl1, bowl2), start=1):
+        _add(
+            f"india_cricket:cb:{mid}:bowl{idx}",
+            f"Will {bowler} take {wkt_line}+ wickets vs {no_team} ({desc_tag})?",
+            match_close,
+            match_resolve,
+            f"YES if {bowler} takes {wkt_line} or more official wickets for {yes_team} in {desc_tag} vs {no_team}; NO if {bowler} bowls and takes fewer than {wkt_line} wickets; VOID (100% refund) if {bowler} is not in the Playing XI, does not bowl, or the match has no result.",
+            "PLAYER_WICKETS",
+            {"player_name": bowler, "target": wkt_line},
+            trend=93,
+        )
+
+    # 7. India Team Total Runs (1st innings)
+    team_line = (150 if is_women else 175) if fmt_label == "T20I" else (245 if is_women else 280) if fmt_label == "ODI" else (270 if is_women else 320)
+    _add(
+        f"india_cricket:cb:{mid}:team_total",
+        f"Will {yes_team} score {team_line}+ runs in their 1st innings vs {no_team} ({desc_tag})?",
+        match_close,
+        match_resolve,
+        f"YES if {yes_team}'s official 1st innings total is {team_line} or more runs vs {no_team} ({desc_tag}); NO if below {team_line}; VOID if {yes_team} does not bat or the match is abandoned/no result.",
+        "TEAM_TOTAL",
+        {"target": team_line},
+        trend=91,
+    )
+
+    # 8. Total Match Sixes
+    six_line = (6 if is_women else 14) if fmt_label == "T20I" else (6 if is_women else 12) if fmt_label == "ODI" else (4 if is_women else 10)
+    _add(
+        f"india_cricket:cb:{mid}:sixes",
+        f"Will {six_line}+ sixes be hit in {yes_team} vs {no_team} ({desc_tag})?",
+        match_close,
+        match_resolve,
+        f"YES if combined official sixes hit by both teams across the match total {six_line} or more; NO if fewer than {six_line}; VOID if match is abandoned/no result.",
+        "MATCH_SIXES",
+        {"target": six_line},
+        trend=90,
+    )
+
+    # 9. India Batter Milestone (50+ in T20I / Century 100+ in ODI & Test)
+    ms_target = 50 if fmt_label == "T20I" else 100
+    ms_text = "50+ runs" if ms_target == 50 else "a century (100+ runs)"
+    _add(
+        f"india_cricket:cb:{mid}:milestone",
+        f"Will any {yes_team} batter score {ms_text} vs {no_team} ({desc_tag})?",
+        match_close,
+        match_resolve,
+        f"YES if at least one {yes_team} batter scores {ms_target} or more runs in an innings vs {no_team} ({desc_tag}); NO otherwise; VOID if {yes_team} does not bat or the match has no result.",
+        "TEAM_MILESTONE",
+        {"target": ms_target},
+        trend=90,
+    )
+
+    # 10. Highest Opening Partnership
+    _add(
+        f"india_cricket:cb:{mid}:opening_pat",
+        f"Will {yes_team} have a higher opening partnership than {no_team} ({desc_tag})?",
+        match_close,
+        match_resolve,
+        f"YES if {yes_team}'s official 1st-wicket opening partnership (1st innings) exceeds {no_team}'s 1st-wicket opening partnership; NO if {no_team}'s is higher; VOID if tied or either team does not bat / match has no result.",
+        "HIGHEST_OPENING_PARTNERSHIP",
+        {},
+        trend=89,
+    )
+
+    return out
+
+
 def _generate_india_cricket(db: Session, remaining: int) -> list[PredictMarketIn]:
     if remaining <= 0:
         return []
     from .cricket312 import country as senior_country
 
-    fixtures = _fetch_cricket_fixtures()
     specs: list[PredictMarketIn] = []
     current = now()
-    for item in fixtures:
+    seen_match_keys: set[tuple[str, str, str]] = set()
+
+    # 1. CricketData.org fixtures (when API key is configured)
+    cd_fixtures: list[dict[str, Any]] = []
+    try:
+        cd_fixtures = _fetch_cricket_fixtures()
+    except Exception as exc:
+        LOG.warning("CricketData fixture fetch failed (will use Cricbuzz): %s", exc)
+
+    for item in cd_fixtures:
         if len(specs) >= remaining:
             break
         if not isinstance(item, dict) or item.get("matchEnded") or item.get("matchStarted"):
@@ -836,17 +1240,16 @@ def _generate_india_cricket(db: Session, remaining: int) -> list[PredictMarketIn
         if len(teams) != 2:
             continue
         c0, c1 = senior_country(teams[0]), senior_country(teams[1])
-        if not c0 or not c1 or c0 == c1:
-            continue
-        if "india" not in (c0, c1):
+        if not c0 or not c1 or c0 == c1 or "india" not in (c0, c1):
             continue
         yes_team = str(teams[0] if c0 == "india" else teams[1]).strip()
         no_team = str(teams[1] if c0 == "india" else teams[0]).strip()
         start_dt = _parse_iso_dt(item.get("dateTimeGMT") or item.get("date"))
-        if not start_dt or not (current + timedelta(minutes=30) <= start_dt <= current + timedelta(days=14)):
+        if not start_dt or not (current + timedelta(minutes=10) <= start_dt <= current + timedelta(days=14)):
             continue
         raw_fmt = str(item.get("matchType") or "").strip().lower()
         fmt_label = "T20I" if raw_fmt in ("t20", "t20i") else "ODI" if raw_fmt == "odi" else "TEST" if raw_fmt == "test" else "INTL"
+        seen_match_keys.add((c1 if c0 == "india" else c0, fmt_label, start_dt.date().isoformat()))
         tag = f"india_cricket:{mid}"
         if _exists_key(db, f"{TEMPLATE_PREFIX}INDIA_CRICKET", tag):
             continue
@@ -878,6 +1281,41 @@ def _generate_india_cricket(db: Session, remaining: int) -> list[PredictMarketIn
                 auto_resolve=True,
             )
         )
+
+    # 2. Cricbuzz Senior India Men & Women fixtures -> full 10-market suite per match
+    if len(specs) < remaining:
+        cb_fixtures = _fetch_cricbuzz_india_fixtures()
+        for item in cb_fixtures:
+            if len(specs) >= remaining:
+                break
+            mid = str(item.get("id") or "").strip()
+            teams = item.get("teams") or []
+            if not mid or len(teams) != 2:
+                continue
+            c0, c1 = senior_country(teams[0]), senior_country(teams[1])
+            if not c0 or not c1 or c0 == c1 or "india" not in (c0, c1):
+                continue
+            yes_team = str(teams[0] if c0 == "india" else teams[1]).strip()
+            no_team = str(teams[1] if c0 == "india" else teams[0]).strip()
+            start_dt = _parse_iso_dt(item.get("dateTimeGMT"))
+            if not start_dt or not (current + timedelta(minutes=10) <= start_dt <= current + timedelta(days=14)):
+                continue
+            raw_fmt = str(item.get("matchType") or "").strip().lower()
+            fmt_label = "T20I" if raw_fmt in ("t20", "t20i") else "ODI" if raw_fmt == "odi" else "TEST" if raw_fmt == "test" else "INTL"
+            match_desc = str(item.get("matchDesc") or "").strip()
+            suite = _build_cricbuzz_india_market_suite(
+                db,
+                mid=mid,
+                yes_team=yes_team,
+                no_team=no_team,
+                fmt_label=fmt_label,
+                match_desc=match_desc,
+                start_dt=start_dt,
+                current=current,
+                remaining=remaining - len(specs),
+            )
+            specs.extend(suite)
+
     return specs
 
 
@@ -1246,6 +1684,203 @@ def evaluate_market_source(db: Session, m: PredictMarket) -> tuple[str | None, s
             return "NO", f"CricketData official result: {status_txt or winner_field}"
         return None, f"ambiguous_cricket_result: {status_txt[:120]}"
 
+    if st == "AUTO601_CRICBUZZ":
+        match_id = str(cfg.get("match_id") or "").strip()
+        market_kind = str(cfg.get("market_kind") or "MATCH_WINNER").strip().upper()
+        yes_team = str(cfg.get("yes_team") or "India").strip()
+        no_team = str(cfg.get("no_team") or "").strip()
+        if not match_id:
+            return None, "invalid_cricbuzz_config"
+
+        comm_raw = _http_get_text(f"https://www.cricbuzz.com/api/mcenter/comm/{match_id}", timeout=15)
+        if not comm_raw or not comm_raw.strip().startswith("{"):
+            return None, "match_not_started"
+        comm = json.loads(comm_raw)
+        mh = comm.get("matchHeader") or {}
+        if not isinstance(mh, dict) or not mh:
+            return None, "missing_cricbuzz_header"
+
+        state_low = str(mh.get("state") or "").strip().lower()
+        status_txt = str(mh.get("status") or "").strip()
+        status_low = status_txt.lower()
+        is_complete = bool(mh.get("complete")) or state_low == "complete"
+        void_words = ("abandoned", "no result", "cancelled", "canceled", "washed out")
+        is_abandoned = any(w in status_low for w in void_words) or any(w in state_low for w in void_words)
+
+        def _team_eq(a: str, b: str) -> bool:
+            al, bl = a.strip().lower(), b.strip().lower()
+            if not al or not bl:
+                return False
+            if al == bl:
+                return True
+            # Distinguish India vs India Women cleanly
+            if ("women" in al) != ("women" in bl):
+                return False
+            return al in bl or bl in al
+
+        # 1. TOSS_WINNER resolves as soon as toss happens (no need to wait for match end)
+        if market_kind == "TOSS_WINNER":
+            toss = mh.get("tossResults") or {}
+            toss_winner = str(toss.get("tossWinnerName") or "").strip()
+            if toss_winner:
+                if _team_eq(toss_winner, yes_team):
+                    return "YES", f"Cricbuzz official toss: {toss_winner} won toss ({toss.get('decision') or 'elected'})"
+                if no_team and _team_eq(toss_winner, no_team):
+                    return "NO", f"Cricbuzz official toss: {toss_winner} won toss ({toss.get('decision') or 'elected'})"
+                return "NO", f"Cricbuzz official toss: {toss_winner} won toss"
+            if is_abandoned or is_complete:
+                return "VOID", f"Cricbuzz toss unavailable / match ended: {status_txt or state_low}"
+            return None, "toss_not_completed"
+
+        # All other cricket markets require match completion or abandonment
+        if is_abandoned:
+            return "VOID", f"Cricbuzz official status: {status_txt or state_low}"
+        if not is_complete:
+            return None, "match_not_final"
+
+        # 2. MATCH_WINNER
+        if market_kind == "MATCH_WINNER":
+            res = mh.get("result") or {}
+            res_type = str(res.get("resultType") or "").strip().lower()
+            winner_name = str(res.get("winningTeam") or "").strip()
+            if res_type in ("draw", "tie", "noresult", "abandon") and not winner_name:
+                return "VOID", f"Cricbuzz official result: {status_txt}"
+            if any(w in status_low for w in ("match drawn", "drawn", "match tied", "tied")) and "won" not in status_low and "super over" not in status_low:
+                return "VOID", f"Cricbuzz official result: {status_txt}"
+            if winner_name:
+                if _team_eq(winner_name, yes_team):
+                    return "YES", f"Cricbuzz official result: {status_txt or winner_name}"
+                if no_team and _team_eq(winner_name, no_team):
+                    return "NO", f"Cricbuzz official result: {status_txt or winner_name}"
+            if re.search(rf"\b{re.escape(yes_team.lower())}\s+won\b", status_low):
+                return "YES", f"Cricbuzz official result: {status_txt}"
+            if no_team and re.search(rf"\b{re.escape(no_team.lower())}\s+won\b", status_low):
+                return "NO", f"Cricbuzz official result: {status_txt}"
+            return None, f"ambiguous_cricbuzz_result: {status_txt[:120]}"
+
+        # Scorecard-dependent markets (PLAYER_RUNS, PLAYER_WICKETS, TEAM_TOTAL, MATCH_SIXES, TEAM_MILESTONE, HIGHEST_OPENING_PARTNERSHIP)
+        sc_html = _http_get_text(f"https://www.cricbuzz.com/live-cricket-scorecard/{match_id}", timeout=15)
+        sc_list = _extract_json_after(sc_html.replace('\\"', '"'), '"scoreCard":')
+        if not isinstance(sc_list, list) or not sc_list:
+            return None, "missing_cricbuzz_scorecard"
+
+        yes_innings = [
+            inn for inn in sc_list
+            if isinstance(inn, dict) and _team_eq(str((inn.get("batTeamDetails") or {}).get("batTeamName") or ""), yes_team)
+        ]
+        opp_innings = [
+            inn for inn in sc_list
+            if isinstance(inn, dict) and not _team_eq(str((inn.get("batTeamDetails") or {}).get("batTeamName") or ""), yes_team)
+        ]
+
+        if market_kind == "PLAYER_RUNS":
+            player_name = str(cfg.get("player_name") or "").strip()
+            target = int(cfg.get("target") or 30)
+            if not yes_innings:
+                return "VOID", f"Cricbuzz scorecard: {yes_team} did not bat"
+            batted = False
+            total_runs = 0
+            matched_display = player_name
+            for inn in yes_innings:
+                bats = ((inn.get("batTeamDetails") or {}).get("batsmenData") or {}).values()
+                for b in bats:
+                    if not isinstance(b, dict):
+                        continue
+                    bname = str(b.get("batName") or b.get("batShortName") or "").strip()
+                    if _cricket_player_match(player_name, bname):
+                        matched_display = bname
+                        balls = int(b.get("balls") or 0)
+                        runs = int(b.get("runs") or 0)
+                        out_desc = str(b.get("outDesc") or "").strip().lower()
+                        if balls > 0 or runs > 0 or (out_desc and "did not bat" not in out_desc):
+                            batted = True
+                            total_runs += runs
+            if not batted:
+                return "VOID", f"Cricbuzz scorecard: {player_name} did not bat (100% refund)"
+            outcome = "YES" if total_runs >= target else "NO"
+            return outcome, f"Cricbuzz scorecard: {matched_display} scored {total_runs} runs (line {target}+)"
+
+        if market_kind == "PLAYER_WICKETS":
+            player_name = str(cfg.get("player_name") or "").strip()
+            target = int(cfg.get("target") or 2)
+            if not opp_innings:
+                return "VOID", f"Cricbuzz scorecard: {yes_team} did not bowl"
+            bowled = False
+            total_wkts = 0
+            matched_display = player_name
+            for inn in opp_innings:
+                bowls = ((inn.get("bowlTeamDetails") or {}).get("bowlersData") or {}).values()
+                for bw in bowls:
+                    if not isinstance(bw, dict):
+                        continue
+                    bname = str(bw.get("bowlName") or bw.get("bowlShortName") or "").strip()
+                    if _cricket_player_match(player_name, bname):
+                        matched_display = bname
+                        overs_val = float(bw.get("overs") or 0)
+                        wkts = int(bw.get("wickets") or 0)
+                        if overs_val > 0 or wkts > 0:
+                            bowled = True
+                            total_wkts += wkts
+            if not bowled:
+                return "VOID", f"Cricbuzz scorecard: {player_name} did not bowl (100% refund)"
+            outcome = "YES" if total_wkts >= target else "NO"
+            return outcome, f"Cricbuzz scorecard: {matched_display} took {total_wkts} wickets (line {target}+)"
+
+        if market_kind == "TEAM_TOTAL":
+            target = int(cfg.get("target") or 175)
+            if not yes_innings:
+                return "VOID", f"Cricbuzz scorecard: {yes_team} did not bat"
+            first_sd = yes_innings[0].get("scoreDetails") or {}
+            runs = int(first_sd.get("runs") or 0)
+            wkts = int(first_sd.get("wickets") or 0)
+            outcome = "YES" if runs >= target else "NO"
+            return outcome, f"Cricbuzz scorecard: {yes_team} scored {runs}/{wkts} (line {target}+)"
+
+        if market_kind == "MATCH_SIXES":
+            target = int(cfg.get("target") or 12)
+            total_sixes = 0
+            for inn in sc_list:
+                if not isinstance(inn, dict):
+                    continue
+                bats = ((inn.get("batTeamDetails") or {}).get("batsmenData") or {}).values()
+                for b in bats:
+                    if isinstance(b, dict):
+                        total_sixes += int(b.get("sixes") or 0)
+            outcome = "YES" if total_sixes >= target else "NO"
+            return outcome, f"Cricbuzz scorecard: {total_sixes} total match sixes (line {target}+)"
+
+        if market_kind == "TEAM_MILESTONE":
+            target = int(cfg.get("target") or 50)
+            if not yes_innings:
+                return "VOID", f"Cricbuzz scorecard: {yes_team} did not bat"
+            best_runs = 0
+            best_name = ""
+            for inn in yes_innings:
+                bats = ((inn.get("batTeamDetails") or {}).get("batsmenData") or {}).values()
+                for b in bats:
+                    if isinstance(b, dict):
+                        r = int(b.get("runs") or 0)
+                        if r >= best_runs:
+                            best_runs = r
+                            best_name = str(b.get("batName") or "").strip()
+            outcome = "YES" if best_runs >= target else "NO"
+            return outcome, f"Cricbuzz scorecard: top {yes_team} score {best_name} {best_runs} (line {target}+)"
+
+        if market_kind == "HIGHEST_OPENING_PARTNERSHIP":
+            if not yes_innings or not opp_innings:
+                return "VOID", "Cricbuzz scorecard: both teams did not bat"
+            p_yes = (yes_innings[0].get("partnershipsData") or {}).get("pat_1") or {}
+            p_opp = (opp_innings[0].get("partnershipsData") or {}).get("pat_1") or {}
+            if "totalRuns" not in p_yes or "totalRuns" not in p_opp:
+                return "VOID", "Cricbuzz scorecard: opening partnership unavailable"
+            ry, ro = int(p_yes.get("totalRuns") or 0), int(p_opp.get("totalRuns") or 0)
+            if ry == ro:
+                return "VOID", f"Cricbuzz scorecard: opening partnerships tied at {ry}"
+            outcome = "YES" if ry > ro else "NO"
+            return outcome, f"Cricbuzz scorecard: opening partnership {yes_team} {ry} vs {no_team} {ro}"
+
+        return None, f"unsupported_cricbuzz_kind: {market_kind}"
+
     return None, "unsupported_source_type"
 
 
@@ -1579,7 +2214,7 @@ def register_predict_auto314(app, current_user, get_db):
                 {
                     "category": code,
                     "label": label,
-                    "source": src + ("" if cricket_key_ok or code not in ("INDIA_CRICKET", "IPL") else " · Set LEMMIQ_CRICKET_API_KEY in Render"),
+                    "source": src + ("" if cricket_key_ok or code != "IPL" else " · Set LEMMIQ_CRICKET_API_KEY in Render"),
                     "auto_publish": bool(cfgs[code].auto_publish),
                     "auto_settle": bool(cfgs[code].auto_settle),
                     "daily_limit": int(cfgs[code].daily_limit),
