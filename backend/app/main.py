@@ -30,7 +30,7 @@ from .business_agent import (profile_for, profile_json, knowledge_json, chat_set
 SECRET = os.getenv("LEMMIQ_JWT_SECRET", "")
 if len(SECRET) < 32 or SECRET.startswith("CHANGE_"):
     raise RuntimeError("Set a long random LEMMIQ_JWT_SECRET in backend/.env before starting the server")
-app = FastAPI(title="LEMMIQ Server", version="6.0.1")
+app = FastAPI(title="LEMMIQ Server", version="6.0.2")
 from fastapi.middleware.gzip import GZipMiddleware
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 connections: Dict[int, Set[WebSocket]] = {}
@@ -1577,3 +1577,5 @@ def rewrite5(body: ShieldRewrite, u: User = Depends(current_user), db: Session =
 
 from .life6 import register_life6
 register_life6(app, current_user, get_db)
+from .groups602 import register_groups602
+register_groups602(app, current_user, get_db, push)

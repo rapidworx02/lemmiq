@@ -197,15 +197,19 @@ class LemmiqCallActivity:ComponentActivity(){
                 }
             }
             if(!pip306)Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha=.44f)).navigationBarsPadding().padding(16.dp),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=.78f))))
+                    .navigationBarsPadding().padding(horizontal=14.dp,vertical=18.dp),
                 horizontalAlignment=Alignment.CenterHorizontally
             ){
                 if(status.value!="Connected")Text(status.value,color=Color.White,fontSize=12.sp)
-                else Text(formatSeconds(seconds.intValue),color=Color.White.copy(alpha=.88f),fontSize=13.sp)
-                Spacer(Modifier.height(6.dp))
-                CallControls(video=true)
+                else Text(formatSeconds(seconds.intValue),color=Color.White.copy(alpha=.9f),fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+                Spacer(Modifier.height(10.dp))
+                Surface(shape=RoundedCornerShape(999.dp),color=Color(0xB80E1020)){
+                    Box(Modifier.padding(horizontal=12.dp,vertical=8.dp)){CallControls(video=true)}
+                }
+                Spacer(Modifier.height(4.dp))
                 Minimise306()
-                Text("LEMMIQ V${BuildConfig.VERSION_NAME}",color=Color.White.copy(alpha=.7f),fontSize=10.sp)
             }
         }
     }
@@ -243,17 +247,19 @@ class LemmiqCallActivity:ComponentActivity(){
             }
             return
         }
-        Row(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
+        val btnSize=if(video) 52.dp else 58.dp
+        val btnGap=if(video) 10.dp else 14.dp
+        Row(horizontalArrangement=Arrangement.spacedBy(btnGap),verticalAlignment=Alignment.CenterVertically){
             FilledTonalButton(onClick={
                 muted.value=!muted.value
                 lifecycleScope.launch{room?.localParticipant?.setMicrophoneEnabled(!muted.value)}
-            },shape=CircleShape,modifier=Modifier.size(58.dp)){Text(if(muted.value)"🔇" else "🎙",fontSize=18.sp)}
+            },shape=CircleShape,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(btnSize)){Text(if(muted.value)"🔇" else "🎙",fontSize=18.sp)}
             if(video){
-                FilledTonalButton(onClick={toggleCamera()},shape=CircleShape,modifier=Modifier.size(58.dp)){Text(if(cameraEnabled.value)"📷" else "🚫",fontSize=17.sp)}
-                FilledTonalButton(onClick={flipCamera()},enabled=cameraEnabled.value,shape=CircleShape,modifier=Modifier.size(58.dp)){Text("🔄",fontSize=17.sp)}
+                FilledTonalButton(onClick={toggleCamera()},shape=CircleShape,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(btnSize)){Text(if(cameraEnabled.value)"📷" else "🚫",fontSize=17.sp)}
+                FilledTonalButton(onClick={flipCamera()},enabled=cameraEnabled.value,shape=CircleShape,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(btnSize)){Text("🔄",fontSize=17.sp)}
             }
-            FilledTonalButton(onClick={toggleSpeaker()},shape=CircleShape,modifier=Modifier.size(58.dp)){Text(if(speaker.value)"🔊" else "📱",fontSize=18.sp)}
-            Button(onClick=endCall(),shape=CircleShape,modifier=Modifier.size(58.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFD13B50))){Text("☎",fontSize=18.sp)}
+            FilledTonalButton(onClick={toggleSpeaker()},shape=CircleShape,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(btnSize)){Text(if(speaker.value)"🔊" else "📱",fontSize=18.sp)}
+            Button(onClick=endCall(),shape=CircleShape,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(btnSize),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFD13B50))){Text("☎",fontSize=18.sp)}
         }
     }
 

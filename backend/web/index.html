@@ -66,12 +66,13 @@
   <link rel="stylesheet" href="/web/v307_admin.css?v=3.0.7">
   <link rel="stylesheet" href="/web/v308_business.css?v=3.0.9">
   <link rel="stylesheet" href="/web/v301.css?v=3.0.1">
-  <link rel="stylesheet" href="/web/v314_ui_polish.css?v=3.1.10-r1">
+  <link rel="stylesheet" href="/web/v314_ui_polish.css?v=6.0.2">
   <link rel="stylesheet" href="/web/v315_smart_ui.css?v=3.1.5-r1">
   <link rel="stylesheet" href="/web/v316_auth_premium.css?v=3.1.6-r1">
   <link rel="stylesheet" href="/web/v317_features.css?v=3.1.7-r1">
   <link rel="stylesheet" href="/web/v318_networker.css?v=3.1.8-r1">
-  <link rel="stylesheet" href="/web/v502_ui_polish.css?v=6.0.1">
+  <link rel="stylesheet" href="/web/v502_ui_polish.css?v=6.0.2">
+  <link rel="stylesheet" href="/web/v602_groups.css?v=6.0.2">
 </head>
 <body>
   <div class="orb orb-a"></div>
@@ -83,7 +84,7 @@
       <div class="v502-brand-logo-wrap">
         <img class="v502-brand-svg v502-logo-light" src="/web/brand-logo-light.svg?v=5.0.2" alt="LEMMIQ — Stop Searching. Ask Q.">
         <img class="v502-brand-svg v502-logo-dark" src="/web/brand-logo-dark.svg?v=5.0.2" alt="LEMMIQ — Stop Searching. Ask Q.">
-        <span class="v502-ver-pill">Social IQ Messenger · V6.0.1</span>
+        <span class="v502-ver-pill">Social IQ Messenger · V6.0.2</span>
       </div>
       <h1>Stop Searching. Ask Q.</h1>
       <p>Private chat, smart Q assistant, scam verification, Q Shield, Q Predict &amp; AI Trading Pools — fast in any browser.</p>
@@ -120,7 +121,7 @@
     <aside class="sidebar glass">
       <div class="brand-row">
         <img src="/web/brand-icon.png?v=5.0.2" alt="LEMMIQ">
-        <div><strong>LEMMI<span class="v502-q-grad">Q</span></strong><small>Stop Searching. Ask Q. · V6.0.1</small></div>
+        <div><strong>LEMMI<span class="v502-q-grad">Q</span></strong><small>Stop Searching. Ask Q. · V6.0.2</small></div>
       </div>
       <nav id="nav">
         <button data-view="chats" class="active"><span>💬</span>Chats</button>
@@ -157,6 +158,7 @@
               <input id="chatFilter" placeholder="Search chats or ask Q">
               <button id="chatAskQBtn" class="ghost q-search-btn" title="Ask Q using this text">Q</button>
               <button id="newGroupBtn" class="ghost" title="New group">👥</button>
+              <button id="joinGroupLinkBtn" class="ghost" title="Join group by invite link">🔗</button>
               <button id="newChatBtn" class="primary" title="New chat">＋</button>
             </div>
             <div class="chat-filters"><button data-chat-filter="ALL" class="active">All</button><button data-chat-filter="UNREAD">Unread</button><button data-chat-filter="GROUPS">Groups</button></div>
@@ -182,10 +184,13 @@
             </div>
             <div id="activeGroup" class="hidden chat-inner">
               <div class="chat-head"><div class="chat-person"><div id="groupAvatar" class="avatar big"></div><div><strong id="groupName">Group</strong><small id="groupMeta">LEMMIQ group</small></div></div>
-                <div class="chat-head-actions"><button id="groupSuggestTop" class="ghost">✨</button><button id="groupCatchupBtn" class="ghost">🧠</button><button id="groupQBtn" class="ghost">Q</button><button id="groupSettingsBtn" class="ghost">⋮</button></div></div>
+                <div class="chat-head-actions"><button id="groupSearchBtn" class="ghost" title="Search group messages">🔎</button><button id="groupPollBtn" class="ghost" title="Create poll">📊</button><button id="groupSuggestTop" class="ghost">✨</button><button id="groupCatchupBtn" class="ghost">🧠</button><button id="groupQBtn" class="ghost">Q</button><button id="groupSettingsBtn" class="ghost">⋮</button></div></div>
+              <div id="groupPinnedBanner" class="v602-pin-banner hidden"></div>
               <div id="groupMessageList" class="messages"></div>
               <div id="groupAssistBar" class="assist-bar hidden"><button id="groupSuggestBtn" class="ghost">✨ Suggest reply</button><span>Group ASSIST drafts only.</span></div>
               <div id="groupSuggestionCard" class="suggestion hidden"></div>
+              <div id="groupReplyPreview" class="reply-preview hidden"></div>
+              <div id="groupAdminsOnlyBanner" class="v602-admins-only hidden">📣 Only group admins can send messages</div>
               <div class="composer"><label class="attach-btn">＋<input id="groupFileInput" type="file" hidden></label><label class="attach-btn camera-btn" title="Take photo with camera">📷<input id="groupCameraInput" type="file" accept="image/*" capture="environment" hidden></label><button id="groupVoiceBtn" class="ghost voice-btn">🎙</button><textarea id="groupMessageInput" rows="1" placeholder="Message group"></textarea><button id="groupSendBtn" class="primary send">➤</button></div>
             </div>
           </div>
@@ -717,7 +722,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js" defer></script>
   <script src="/web/safe5.js?v=5.0.1" defer></script>
-  <script src="/web/app.js?v=6.0.1" defer></script>
+  <script src="/web/app.js?v=6.0.2" defer></script>
   <script src="/web/v28.js?v=5.0.2-r1" defer></script>
   <script src="/web/v29.js?v=3.0.7" defer></script>
   <script src="/web/v2104.js?v=2.10.7" defer></script>
@@ -767,6 +772,7 @@
   <script src="/web/v315_smart_ui.js?v=3.1.5-r1" defer></script>
   <script src="/web/v317_features.js?v=3.1.7-r1" defer></script>
   <script src="/web/v318_networker.js?v=3.1.8-r3" defer></script>
+  <script src="/web/v602_groups.js?v=6.0.2" defer></script>
 </body>
 </html>
 <!-- V21318_MEDIA_INSTALLED -->

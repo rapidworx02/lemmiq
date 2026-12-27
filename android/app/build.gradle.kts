@@ -60,8 +60,8 @@ android {
         manifestPlaceholders["appLabel"] = "LEMMIQ"
         minSdk=26
         targetSdk=37
-        versionCode=116
-        versionName="6.0.1"
+        versionCode=117
+        versionName="6.0.2"
         buildConfigField("String", "API_BASE_URL", "\"${lemmiqApiBaseUrl}\"")
         buildConfigField("boolean", "FCM_CONFIGURED", lemmiqFirebaseConfigured.toString())
     }

@@ -311,6 +311,90 @@ body:not(.v314-on-chats) #globalQOrb{
   margin-top:8px !important;
 }
 
+/* 5b. V6.0.2 Video Call Bottom Dock Fix (never float controls in the middle of the video screen) */
+#callOverlay:not(.v306-min-call) #callCard.v602-video-call,
+#callOverlay:not(.v306-min-call) #callCard.v2135-video-connected,
+#callOverlay:not(.v306-min-call) #callCard:has(#callVideoStage:not(.hidden)){
+  max-width:100vw !important;
+  width:100vw !important;
+  height:100dvh !important;
+  max-height:100dvh !important;
+  padding:calc(62px + env(safe-area-inset-top, 0px)) 16px calc(110px + env(safe-area-inset-bottom, 0px)) !important;
+  justify-content:flex-start !important;
+  background:#05070b !important;
+}
+#callOverlay:not(.v306-min-call) #callCard.v602-video-call #callVideoStage,
+#callOverlay:not(.v306-min-call) #callCard.v2135-video-connected #callVideoStage,
+#callOverlay:not(.v306-min-call) #callCard:has(#callVideoStage:not(.hidden)) #callVideoStage{
+  position:fixed !important;
+  inset:0 !important;
+  width:100vw !important;
+  height:100dvh !important;
+  border-radius:0 !important;
+  z-index:0 !important;
+}
+#callOverlay:not(.v306-min-call) #callCard.v602-video-call .call-actions,
+#callOverlay:not(.v306-min-call) #callCard.v2135-video-connected .call-actions,
+#callOverlay:not(.v306-min-call) #callCard:has(#callVideoStage:not(.hidden)) .call-actions{
+  position:fixed !important;
+  left:50% !important;
+  transform:translateX(-50%) !important;
+  bottom:calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index:20 !important;
+  margin:0 !important;
+  width:min(calc(100vw - 24px), 420px) !important;
+  padding:10px 14px !important;
+  gap:10px !important;
+  justify-content:space-evenly !important;
+  background:rgba(10,12,24,.72) !important;
+  backdrop-filter:blur(16px) !important;
+  border:1px solid rgba(255,255,255,.16) !important;
+  border-radius:999px !important;
+  box-shadow:0 12px 32px rgba(0,0,0,.45) !important;
+}
+#callOverlay:not(.v306-min-call) #callCard.v602-video-call .call-actions button.round,
+#callOverlay:not(.v306-min-call) #callCard.v2135-video-connected .call-actions button.round,
+#callOverlay:not(.v306-min-call) #callCard:has(#callVideoStage:not(.hidden)) .call-actions button.round{
+  width:clamp(46px, 11vw, 56px) !important;
+  height:clamp(46px, 11vw, 56px) !important;
+  font-size:20px !important;
+}
+#callOverlay:not(.v306-min-call) #callCard.v602-video-call #callTimer,
+#callOverlay:not(.v306-min-call) #callCard.v2135-video-connected #callTimer,
+#callOverlay:not(.v306-min-call) #callCard:has(#callVideoStage:not(.hidden)) #callTimer{
+  position:fixed !important;
+  top:calc(58px + env(safe-area-inset-top, 0px)) !important;
+  left:14px !important;
+  z-index:20 !important;
+  margin:0 !important;
+  font-size:13px !important;
+  font-weight:700 !important;
+  padding:6px 12px !important;
+  border-radius:999px !important;
+  background:rgba(0,0,0,.55) !important;
+  backdrop-filter:blur(10px) !important;
+}
+#callOverlay:not(.v306-min-call) #callCard.v602-video-call #v306MinCall,
+#callOverlay:not(.v306-min-call) #callCard.v2135-video-connected #v306MinCall,
+#callOverlay:not(.v306-min-call) #callCard:has(#callVideoStage:not(.hidden)) #v306MinCall{
+  position:fixed !important;
+  top:calc(14px + env(safe-area-inset-top, 0px)) !important;
+  left:14px !important;
+  z-index:20 !important;
+}
+#callOverlay:not(.v306-min-call) #callCard.v602-video-call #localVideo,
+#callOverlay:not(.v306-min-call) #callCard.v2135-video-connected #localVideo,
+#callOverlay:not(.v306-min-call) #callCard:has(#callVideoStage:not(.hidden)) #localVideo{
+  top:calc(14px + env(safe-area-inset-top, 0px)) !important;
+  right:14px !important;
+  z-index:15 !important;
+}
+#callOverlay:not(.v306-min-call) #callCard.v602-video-call #callFoot,
+#callOverlay:not(.v306-min-call) #callCard.v2135-video-connected #callFoot,
+#callOverlay:not(.v306-min-call) #callCard:has(#callVideoStage:not(.hidden)) #callFoot{
+  display:none !important;
+}
+
 /* 6. WhatsApp / Telegram-style Sleek TOP Minimised Call Bar */
 #callOverlay.v306-min-call:not(.hidden){
   position:fixed !important;

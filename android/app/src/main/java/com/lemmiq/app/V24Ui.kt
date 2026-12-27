@@ -84,6 +84,7 @@ fun V24Inbox(vm:LemmiqViewModel,onNewGroup:()->Unit,onAskQ:(String)->Unit,onQThr
     LaunchedEffect(Unit){vm.refreshChats()}
     var search by remember{mutableStateOf("")}
     var mode by remember{mutableStateOf("ALL")}
+    var joinGroup602 by remember{mutableStateOf(false)}
     val unreadTotal=vm.chats.sumOf{it.unread}+vm.groups.sumOf{it.unread}+vm.qThread.unread_count
     val conversations=remember(vm.chats,vm.groups,search,mode){
         buildList<Pair<String,Any>>{
@@ -113,12 +114,13 @@ fun V24Inbox(vm:LemmiqViewModel,onNewGroup:()->Unit,onAskQ:(String)->Unit,onQThr
                     placeholder={Text("Search chats or ask Q")},shape=RoundedCornerShape(24.dp))
                 FilledTonalButton(onClick={onAskQ(search.trim())},contentPadding=PaddingValues(horizontal=14.dp,vertical=12.dp)){Text("Q",fontWeight=FontWeight.Black,color=V24Purple)}
             }
-            Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+            Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
                 listOf("ALL" to "All","UNREAD" to "Unread ${if(unreadTotal>0)unreadTotal else ""}".trim(),"GROUPS" to "Groups").forEach{(value,label)->
-                    FilterChip(mode==value,{mode=value},{Text(label)})
+                    FilterChip(mode==value,{mode=value},{Text(label,fontSize=11.sp)})
                 }
                 Spacer(Modifier.weight(1f))
-                TextButton(onNewGroup){Text("👥 New group")}
+                TextButton({joinGroup602=true},contentPadding=PaddingValues(horizontal=5.dp)){Text("🔗",fontSize=15.sp)}
+                TextButton(onNewGroup,contentPadding=PaddingValues(horizontal=6.dp)){Text("👥+",fontSize=14.sp)}
             }
         }
         val qPreview=vm.qThread.items.firstOrNull()
@@ -172,6 +174,7 @@ fun V24Inbox(vm:LemmiqViewModel,onNewGroup:()->Unit,onAskQ:(String)->Unit,onQThr
                 }
             }
         }
+        if(joinGroup602)V602JoinGroupDialog(vm){joinGroup602=false}
     }
 }
 
@@ -274,6 +277,12 @@ fun V24GroupChat(vm:LemmiqViewModel){
     var settings by remember{mutableStateOf(false)}
     var askQ by remember{mutableStateOf(false)}
     var question by remember{mutableStateOf("")}
+    var meta602 by remember(g.id){mutableStateOf<GroupMeta602Dto?>(null)}
+    var replyTo602 by remember(g.id){mutableStateOf<GroupMessageDto?>(null)}
+    var showPoll602 by remember{mutableStateOf(false)}
+    var showSearch602 by remember{mutableStateOf(false)}
+    fun reloadMeta602(){scope306.launch{runCatching{V602GroupApi.fetchMeta(ctx,g.id)}.onSuccess{meta602=it}}}
+    LaunchedEffect(g.id,vm.groupMessages.size){reloadMeta602()}
     val recorder=remember{LemmiqVoiceRecorder(ctx)}
     var recording by remember{mutableStateOf(false)}
     val mic=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ok->
@@ -300,12 +309,23 @@ fun V24GroupChat(vm:LemmiqViewModel){
             Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically){
                 Text("‹",fontSize=34.sp,modifier=Modifier.clickable{vm.close()}.padding(8.dp))
                 V24GroupAvatar(g,44)
-                Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f)){Text(g.name,fontWeight=FontWeight.Bold);Text("${g.member_count} members · Q ${g.ai_mode}",fontSize=10.sp,color=V24Muted)}
-                Text("Q",color=V24Purple,fontWeight=FontWeight.Black,fontSize=20.sp,modifier=Modifier.clickable{askQ=true}.padding(8.dp))
-                Text("⋮",fontSize=24.sp,modifier=Modifier.clickable{settings=true}.padding(8.dp))
+                Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f)){
+                    Text(meta602?.name?.ifBlank{g.name}?:g.name,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    val modeTag=if(meta602?.admins_only_send==true)" · 📣 Admins" else ""
+                    Text("${meta602?.member_count?:g.member_count} members · Q ${g.ai_mode}$modeTag",fontSize=10.sp,color=V24Muted,maxLines=1,overflow=TextOverflow.Ellipsis)
+                }
+                Text("🔎",fontSize=18.sp,modifier=Modifier.clickable{showSearch602=true}.padding(6.dp))
+                if(meta602?.can_send!=false)Text("📊",fontSize=18.sp,modifier=Modifier.clickable{showPoll602=true}.padding(6.dp))
+                Text("Q",color=V24Purple,fontWeight=FontWeight.Black,fontSize=19.sp,modifier=Modifier.clickable{askQ=true}.padding(6.dp))
+                Text("⋮",fontSize=23.sp,modifier=Modifier.clickable{settings=true}.padding(6.dp))
             }
         }},
         bottomBar={Column(Modifier.background(Color.White).navigationBarsPadding().imePadding()){
+            if(meta602?.can_send==false){
+                Surface(color=V24Soft,modifier=Modifier.fillMaxWidth()){
+                    Text("📣 Only group admins can send messages",modifier=Modifier.padding(14.dp),fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=V24Purple)
+                }
+            }else{
             if(g.ai_mode=="ASSIST")Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=2.dp)){
                 FilledTonalButton({vm.suggestGroup()},enabled=!vm.groupBusy){Text(if(vm.groupBusy)"Please wait…" else "✨ Suggest reply",fontSize=12.sp)}
             }
@@ -313,6 +333,17 @@ fun V24GroupChat(vm:LemmiqViewModel){
                 Text("Q suggested reply",fontWeight=FontWeight.Bold,color=V24Purple);Text(s)
                 Row{TextButton({vm.groupSuggestion=null}){Text("Discard")};Spacer(Modifier.weight(1f));TextButton({draft=s;vm.groupSuggestion=null}){Text("Edit")};Button({shieldSend(ctx,s){vm.sendGroup(s);vm.groupSuggestion=null}}){Text("Send")}}
             }}}
+            replyTo602?.let{rep->
+                Surface(color=V24Soft,modifier=Modifier.fillMaxWidth()){
+                    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
+                        Column(Modifier.weight(1f)){
+                            Text("Replying to ${rep.sender?.display_name?:"Member"}",fontSize=10.sp,fontWeight=FontWeight.Bold,color=V24Purple)
+                            Text(rep.text,fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=V24Muted)
+                        }
+                        Text("✕",modifier=Modifier.clickable{replyTo602=null}.padding(6.dp),color=V24Muted)
+                    }
+                }
+            }
             Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically){
                 Text("+",fontSize=28.sp,color=V24Purple,modifier=Modifier.clickable{filePicker.launch("*/*")}.padding(5.dp))
                 Surface(Modifier.size(42.dp).clickable{
@@ -322,11 +353,29 @@ fun V24GroupChat(vm:LemmiqViewModel){
                 },shape=CircleShape,color=if(recording)Color(0xFFFFE7EA) else V24Soft){Box(contentAlignment=Alignment.Center){Text(if(recording)"■" else "🎙")}}
                 Spacer(Modifier.width(7.dp))
                 OutlinedTextField(draft,{draft=it},Modifier.weight(1f),singleLine=false,minLines=1,maxLines=6,placeholder={Text("Message group")},trailingIcon={Text("📷",fontSize=18.sp,modifier=Modifier.clickable{openGroupCam317()}.padding(horizontal=8.dp,vertical=6.dp))})
-                Spacer(Modifier.width(6.dp));Button({if(draft.isNotBlank()){val pending=draft;shieldSend(ctx,pending){vm.sendGroup(pending);draft=""}}}){Text("➤")}
+                Spacer(Modifier.width(6.dp));Button({if(draft.isNotBlank()){
+                    val pending=draft;val repId=replyTo602?.id
+                    shieldSend(ctx,pending){
+                        if(repId!=null){
+                            draft="";replyTo602=null
+                            scope306.launch{
+                                runCatching{V602GroupApi.sendReply(ctx,g.id,pending,repId)}
+                                    .onSuccess{vm.openGroup(g);reloadMeta602()}
+                                    .onFailure{vm.error=it.message}
+                            }
+                        }else{vm.sendGroup(pending);draft=""}
+                    }
+                }}){Text("➤")}
+            }
             }
         }}
     ){p->
         Column(Modifier.fillMaxSize().padding(p)){
+            meta602?.pinned?.let{pin->
+                V602PinnedBanner(pin,g.role=="ADMIN"){
+                    scope306.launch{runCatching{V602GroupApi.pinMessage(ctx,g.id,null)}.onSuccess{meta602=it}}
+                }
+            }
             Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically){
                 /* V303: ASSIST action is next to the composer. */
                 FilledTonalButton({vm.summarizeGroup()}){Text("🧠 Catch me up")}
@@ -338,7 +387,22 @@ fun V24GroupChat(vm:LemmiqViewModel){
                     val index=vm.groupMessages.lastIndex-reverseIndex
                     val day=v24FriendlyDay(m.created_at)
                     val prev=vm.groupMessages.getOrNull(index-1)?.let{v24FriendlyDay(it.created_at)}
-                    Column{if(day!=prev)V24DateSeparator(day);V24GroupBubble(m,vm)}
+                    val midKey=m.id.toString()
+                    Column{
+                        if(day!=prev)V24DateSeparator(day)
+                        V24GroupBubble(
+                            m=m,vm=vm,
+                            isAdmin=g.role=="ADMIN",
+                            reply602=meta602?.replies?.get(midKey),
+                            reactions602=meta602?.reactions?.get(midKey)?:emptyList(),
+                            poll602=meta602?.polls?.get(midKey),
+                            onReply602={replyTo602=m},
+                            onReact602={emoji->scope306.launch{runCatching{V602GroupApi.reactMessage(ctx,g.id,m.id,emoji)}.onSuccess{reloadMeta602()}}},
+                            onPin602={scope306.launch{runCatching{V602GroupApi.pinMessage(ctx,g.id,m.id)}.onSuccess{meta602=it;android.widget.Toast.makeText(ctx,"Pinned to top",android.widget.Toast.LENGTH_SHORT).show()}}},
+                            onVotePoll602={pid,idx->scope306.launch{runCatching{V602GroupApi.votePoll(ctx,g.id,pid,idx)}.onSuccess{reloadMeta602()}}},
+                            onClosePoll602={pid->scope306.launch{runCatching{V602GroupApi.closePoll(ctx,g.id,pid)}.onSuccess{reloadMeta602()}}}
+                        )
+                    }
                 }
                 if(vm.canLoadOlderGroup306)item(key="group306_history"){TextButton({vm.loadOlderGroup306()},enabled=!vm.loadingOlderGroup306){Text(if(vm.loadingOlderGroup306)"Loading…" else "Load earlier messages")}}
             }
@@ -351,11 +415,25 @@ fun V24GroupChat(vm:LemmiqViewModel){
     if(askQ)AlertDialog(onDismissRequest={askQ=false},title={Text("Q · Group")},
         text={Column{OutlinedTextField(question,{question=it},Modifier.fillMaxWidth(),label={Text("Ask about this group")});vm.groupAnswer?.let{Text(it.answer,modifier=Modifier.padding(top=10.dp))}}},
         confirmButton={Button({vm.askGroup(question)}){Text("Ask")}},dismissButton={TextButton({askQ=false;vm.groupAnswer=null}){Text("Close")}})
-    if(settings)V24GroupSettings(vm){settings=false}
+    if(showPoll602)V602CreatePollDialog(g.id,onCreated={vm.openGroup(g);reloadMeta602()},onDismiss={showPoll602=false})
+    if(showSearch602)V602GroupSearchDialog(g.id,meta602?.name?.ifBlank{g.name}?:g.name,onDismiss={showSearch602=false})
+    if(settings)V24GroupSettings(vm,meta602,{meta602=it}){settings=false}
 }
 
 @Composable
-private fun V24GroupBubble(m:GroupMessageDto,vm:LemmiqViewModel){
+private fun V24GroupBubble(
+    m:GroupMessageDto,
+    vm:LemmiqViewModel,
+    isAdmin:Boolean=false,
+    reply602:GroupReply602Dto?=null,
+    reactions602:List<GroupReaction602Dto> = emptyList(),
+    poll602:GroupPoll602Dto?=null,
+    onReply602:()->Unit={},
+    onReact602:(String)->Unit={},
+    onPin602:()->Unit={},
+    onVotePoll602:(Int,Int)->Unit={_,_->},
+    onClosePoll602:(Int)->Unit={},
+){
     val mine=m.sender_id==vm.store.userId
     val ctx=LocalContext.current
     val a=m.attachment
@@ -387,6 +465,14 @@ private fun V24GroupBubble(m:GroupMessageDto,vm:LemmiqViewModel){
         Surface(color=if(isPhoto&&mine)V24Soft else if(mine)V24Purple else Color.White,shape=RoundedCornerShape(18.dp),shadowElevation=if(mine)0.dp else 1.dp){
             Column(Modifier.widthIn(max=330.dp).padding(if(isPhoto)4.dp else 11.dp)){
                 if(!mine)Text(m.sender?.display_name?:"Member",fontSize=9.sp,color=V24Purple,fontWeight=FontWeight.Bold,modifier=Modifier.padding(horizontal=if(isPhoto)6.dp else 0.dp,vertical=if(isPhoto)4.dp else 0.dp))
+                reply602?.let{rep->
+                    Surface(color=if(mine)Color.White.copy(alpha=.16f) else V24Soft,shape=RoundedCornerShape(8.dp),modifier=Modifier.fillMaxWidth().padding(bottom=5.dp)){
+                        Column(Modifier.padding(horizontal=8.dp,vertical=4.dp)){
+                            Text(rep.sender_name,fontSize=9.sp,fontWeight=FontWeight.Bold,color=if(mine)Color.White else V24Purple)
+                            Text(rep.text,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=if(mine)Color.White.copy(alpha=.85f) else V24Muted)
+                        }
+                    }
+                }
                 if(m.forwarded)Text("↗ Forwarded",fontSize=10.sp,color=if(mine&&!isPhoto)Color.White else V24Muted)
                 when{
                     a?.kind=="VOICE" -> V24VoiceContent(a,m.id,true,vm,mine)
@@ -415,11 +501,36 @@ private fun V24GroupBubble(m:GroupMessageDto,vm:LemmiqViewModel){
                     }
                     else -> V2138LinkedText(m.text,if(mine)Color.White else V24Ink)
                 }
-                if(!isPhoto&&m.text.isNotBlank())TextButton(onClick={
-                    val cb=ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                    cb.setPrimaryClip(android.content.ClipData.newPlainText("LEMMIQ group message",m.text))
-                    android.widget.Toast.makeText(ctx,"Message copied",android.widget.Toast.LENGTH_SHORT).show()
-                }){Text("Copy",fontSize=10.sp,color=if(mine)Color.White else V24Purple)}
+                poll602?.let{p->V602PollCard(p,{idx->onVotePoll602(p.id,idx)},{onClosePoll602(p.id)})}
+                if(reactions602.isNotEmpty()){
+                    Row(Modifier.padding(top=5.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                        reactions602.forEach{rx->
+                            Surface(
+                                shape=RoundedCornerShape(999.dp),
+                                color=if(rx.mine)Color(0xFFEEE9FF) else Color(0x22000000),
+                                modifier=Modifier.clickable{onReact602(rx.emoji)}
+                            ){Text("${rx.emoji} ${rx.count}",fontSize=11.sp,color=if(rx.mine)V24Purple else if(mine)Color.White else V24Ink,modifier=Modifier.padding(horizontal=7.dp,vertical=2.dp))}
+                        }
+                    }
+                }
+                var showEmojis by remember(m.id){mutableStateOf(false)}
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){
+                    TextButton(onClick=onReply602,contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp)){Text("↩",fontSize=12.sp,color=if(mine&&!isPhoto)Color.White else V24Purple)}
+                    TextButton(onClick={showEmojis=!showEmojis},contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp)){Text("☺",fontSize=12.sp,color=if(mine&&!isPhoto)Color.White else V24Purple)}
+                    if(isAdmin)TextButton(onClick=onPin602,contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp)){Text("📌",fontSize=11.sp,color=if(mine&&!isPhoto)Color.White else V24Purple)}
+                    if(!isPhoto&&m.text.isNotBlank())TextButton(onClick={
+                        val cb=ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        cb.setPrimaryClip(android.content.ClipData.newPlainText("LEMMIQ group message",m.text))
+                        android.widget.Toast.makeText(ctx,"Message copied",android.widget.Toast.LENGTH_SHORT).show()
+                    },contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp)){Text("Copy",fontSize=10.sp,color=if(mine)Color.White else V24Purple)}
+                }
+                if(showEmojis){
+                    Row(horizontalArrangement=Arrangement.spacedBy(6.dp),modifier=Modifier.padding(bottom=4.dp)){
+                        listOf("👍","❤️","😂","🔥","👏","😮").forEach{em->
+                            Text(em,fontSize=16.sp,modifier=Modifier.clickable{showEmojis=false;onReact602(em)}.padding(2.dp))
+                        }
+                    }
+                }
                 Text(v24Time(m.created_at),fontSize=9.sp,color=if(mine&&!isPhoto)Color.White.copy(alpha=.75f) else V24Muted,modifier=Modifier.align(Alignment.End).padding(horizontal=if(isPhoto)7.dp else 0.dp,vertical=if(isPhoto)3.dp else 0.dp))
             }
         }
@@ -435,14 +546,15 @@ private fun V24GroupBubble(m:GroupMessageDto,vm:LemmiqViewModel){
 }
 
 @Composable
-private fun V24GroupSettings(vm:LemmiqViewModel,dismiss:()->Unit){
+private fun V24GroupSettings(vm:LemmiqViewModel,meta602:GroupMeta602Dto?=null,onMetaUpdated:(GroupMeta602Dto)->Unit={},dismiss:()->Unit){
     val g=vm.activeGroup?:return
     val photoPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null)vm.uploadGroupPhoto(uri)}
     var mode by remember{mutableStateOf(g.ai_mode)}
     var tone by remember{mutableStateOf(g.tone)}
     var search by remember{mutableStateOf("")}
     AlertDialog(onDismissRequest=dismiss,title={Text("Group settings")},
-        text={LazyColumn{
+        text={LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            item{V602GroupSettingsCard(vm,g,meta602,onMetaUpdated,onLeft=dismiss)}
             item{Text("AI mode",fontWeight=FontWeight.Bold);Row{listOf("OFF","ASSIST","SUMMARY").forEach{x->FilterChip(mode==x,{mode=x},{Text(x)},modifier=Modifier.padding(end=4.dp))}};OutlinedTextField(tone,{tone=it},Modifier.fillMaxWidth(),label={Text("Tone")})}
             if(g.role=="ADMIN"){
                 item{OutlinedButton({photoPicker.launch("image/*")},Modifier.fillMaxWidth()){Text("🖼 Change group photo")}}

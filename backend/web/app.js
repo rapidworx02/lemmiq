@@ -340,6 +340,8 @@ async function connectSocket(){
           state.messages=state.messages.map(m=>m.id===p.data.id?p.data:m);renderMessages(false);
         }
         scheduleChatListRefresh();
+      }else if(p.type==="group_meta_updated"){
+        window.v602OnGroupMetaUpdated?.(p.group_id);
       }else if(p.type==="group_message"){
         if(state.activeGroup&&p.group_id===state.activeGroup.id&&p.data?.id&&!state.groupMessages.some(m=>m.id===p.data.id)){
           const host=$("groupMessageList"),near=host.scrollHeight-host.scrollTop-host.clientHeight<130;state.groupMessages.push(p.data);renderGroupMessages(near);
@@ -1260,6 +1262,7 @@ function renderGroupMessages(scrollToBottom=true){
   if(state.groupHasMore)html=`<div class="load-older-wrap"><button class="ghost load-older-btn" onclick="loadOlderGroupMessages()">↑ Load older messages</button></div>`+html;
   $("groupMessageList").innerHTML=html;hydrateMediaPreviews("groupMessageList");v306Restore(host306,snap306,scrollToBottom);
 }
+window.renderGroupMessages=renderGroupMessages;
 async function loadOlderGroupMessages(){
   if(!state.activeGroup||!state.groupHasMore||!state.groupMessages.length)return;
   const epoch=conversationEpoch300,token=state.token,gid=state.activeGroup.id;
@@ -1274,6 +1277,7 @@ async function loadOlderGroupMessages(){
 }
 window.loadOlderGroupMessages=loadOlderGroupMessages;
 async function sendGroupMessage(){
+  if(typeof window.v602SendGroupMessage==="function"){const handled=await window.v602SendGroupMessage();if(handled)return;}
   const text=$("groupMessageInput").value.trim();if(!text||!state.activeGroup||!safe5.allow(text))return;
   const gid=state.activeGroup.id,token=state.token;
   $("groupMessageInput").value="";
@@ -1447,12 +1451,13 @@ async function startVoiceCall(){if(state.activeChat)await beginVoiceCall(state.a
 async function startVideoCall(){if(state.activeChat)await beginVideoCall(state.activeChat.id,state.activeChat.other_user)}
 function prepareCallUi(user,stateText="Ringing…"){
   const video=state.callType==="VIDEO";
+  $("callCard")?.classList.toggle("v602-video-call",video);
   $("callState").textContent=stateText;$("callTimer").textContent="";
   $("callOverlay").classList.remove("hidden");
   $("callPerson").textContent=user?.display_name||"LEMMIQ user";
   $("callAvatar").innerHTML=user?.avatar_url?`<img src="${escapeHtml(user.avatar_url)}">`:escapeHtml(initials(user?.display_name||"LEMMIQ"));
   $("callEyebrow").textContent=video?"LEMMIQ VIDEO":"LEMMIQ VOICE";
-  $("callFoot").textContent="LEMMIQ V6.0.0";
+  $("callFoot").textContent="LEMMIQ V6.0.2";
   $("callVideoStage").classList.toggle("hidden",!video);
   $("callAvatar").classList.toggle("hidden",video);
   $("cameraCallBtn").classList.toggle("hidden",!video);

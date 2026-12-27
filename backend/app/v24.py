@@ -256,7 +256,8 @@ def register_routes(current_user):
 
     @router.post("/v24/groups/{gid}/messages")
     async def group_send(gid:int,body:TextIn,background:BackgroundTasks,u=Depends(current_user),db:Session=Depends(dep_db)):
-        g,_=gmember(db,gid,u.id);m=GroupMessage(group_id=gid,sender_id=u.id,text=body.text.strip());g.updated_at=datetime.now(timezone.utc);db.add(m);db.commit();db.refresh(m);data=gmjson(db,m)
+        from .groups602 import enforce_group_can_send
+        g,gm=gmember(db,gid,u.id);enforce_group_can_send(db,gid,gm);m=GroupMessage(group_id=gid,sender_id=u.id,text=body.text.strip());g.updated_at=datetime.now(timezone.utc);db.add(m);db.commit();db.refresh(m);data=gmjson(db,m)
         await gpush(db,gid,{"type":"group_message","group_id":gid,"data":data})
         for x in db.scalars(select(GroupMember).where(GroupMember.group_id==gid,GroupMember.user_id!=u.id)).all():
             background.add_task(push_service.notify_data,_push_tokens(db,x.user_id),{"type":"group","group_id":gid,"group_name":g.name,"sender_name":u.display_name,"body":m.text})
@@ -349,7 +350,8 @@ def register_routes(current_user):
 
     @router.post("/v24/groups/{gid}/attachments")
     async def group_attachment(gid:int,background:BackgroundTasks,file:UploadFile=File(...),u=Depends(current_user),db:Session=Depends(dep_db)):
-        g,_=gmember(db,gid,u.id);mime=(file.content_type or "").split(";")[0].lower();kind="PHOTO" if mime.startswith("image/") else "VIDEO" if mime.startswith("video/") else "FILE";payload=await file.read(20*1024*1024+1)
+        from .groups602 import enforce_group_can_send
+        g,gm=gmember(db,gid,u.id);enforce_group_can_send(db,gid,gm);mime=(file.content_type or "").split(";")[0].lower();kind="PHOTO" if mime.startswith("image/") else "VIDEO" if mime.startswith("video/") else "FILE";payload=await file.read(20*1024*1024+1)
         if not payload or len(payload)>20*1024*1024:raise HTTPException(413,"File must be 20 MB or less")
         key=media_store.store(payload);name=re.sub(r"[^A-Za-z0-9 .()\-]","_",(file.filename or "Attachment").split("/")[-1])[:190]
         m=GroupMessage(group_id=gid,sender_id=u.id,text=f"[{kind.title()}] {name}");g.updated_at=datetime.now(timezone.utc);db.add(m);db.flush();db.add(GroupMessageAttachment(message_id=m.id,kind=kind,object_key=key,original_name=name,mime_type=mime,size_bytes=len(payload)));db.commit();db.refresh(m);data=gmjson(db,m);await gpush(db,gid,{"type":"group_message","group_id":gid,"data":data})
@@ -385,7 +387,8 @@ def register_routes(current_user):
 
     @router.post("/v24/groups/{gid}/voice")
     async def group_voice(gid:int,background:BackgroundTasks,file:UploadFile=File(...),duration_ms:int=Form(0),u=Depends(current_user),db:Session=Depends(dep_db)):
-        g,_=gmember(db,gid,u.id);mime=(file.content_type or "audio/webm").split(";")[0].lower();payload=await file.read(12*1024*1024+1)
+        from .groups602 import enforce_group_can_send
+        g,gm=gmember(db,gid,u.id);enforce_group_can_send(db,gid,gm);mime=(file.content_type or "audio/webm").split(";")[0].lower();payload=await file.read(12*1024*1024+1)
         if not payload or len(payload)>12*1024*1024:raise HTTPException(413,"Voice note must be 12 MB or less")
         key=media_store.store(payload);transcript=await asyncio.to_thread(do_transcribe,payload,file.filename or "voice.webm",mime) if shield.group_allowed(db,gid,True) else ""
         m=GroupMessage(group_id=gid,sender_id=u.id,text="🎙 Voice message");g.updated_at=datetime.now(timezone.utc);db.add(m);db.flush();db.add(GroupMessageAttachment(message_id=m.id,kind="VOICE",object_key=key,original_name="voice-note",mime_type=mime,size_bytes=len(payload)));db.add(GroupVoiceNote(message_id=m.id,duration_ms=max(0,min(duration_ms,3600000)),transcript=transcript,transcribed_at=datetime.now(timezone.utc) if transcript else None));db.commit();db.refresh(m);data=gmjson(db,m);await gpush(db,gid,{"type":"group_message","group_id":gid,"data":data})
