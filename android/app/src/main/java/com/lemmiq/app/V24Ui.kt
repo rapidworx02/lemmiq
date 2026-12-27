@@ -309,7 +309,7 @@ fun V24GroupChat(vm:LemmiqViewModel){
             Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically){
                 Text("‹",fontSize=34.sp,modifier=Modifier.clickable{vm.close()}.padding(8.dp))
                 V24GroupAvatar(g,44)
-                Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f)){
+                Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f).clickable{settings=true}){
                     Text(meta602?.name?.ifBlank{g.name}?:g.name,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
                     val modeTag=if(meta602?.admins_only_send==true)" · 📣 Admins" else ""
                     Text("${meta602?.member_count?:g.member_count} members · Q ${g.ai_mode}$modeTag",fontSize=10.sp,color=V24Muted,maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -548,27 +548,87 @@ private fun V24GroupBubble(
 @Composable
 private fun V24GroupSettings(vm:LemmiqViewModel,meta602:GroupMeta602Dto?=null,onMetaUpdated:(GroupMeta602Dto)->Unit={},dismiss:()->Unit){
     val g=vm.activeGroup?:return
+    val ctx=LocalContext.current
+    val scope=rememberCoroutineScope()
     val photoPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null)vm.uploadGroupPhoto(uri)}
+    var tab by remember{mutableIntStateOf(0)}
+    var localMeta by remember(g.id,meta602){mutableStateOf(meta602)}
+    var loadingMeta by remember(g.id){mutableStateOf(meta602==null)}
+    var metaErr by remember(g.id){mutableStateOf<String?>(null)}
+    fun fetchLatest(){
+        scope.launch{
+            loadingMeta=true;metaErr=null
+            runCatching{V602GroupApi.fetchMeta(ctx,g.id)}
+                .onSuccess{localMeta=it;onMetaUpdated(it)}
+                .onFailure{metaErr=it.message?:"Unable to load group details"}
+            loadingMeta=false
+        }
+    }
+    LaunchedEffect(g.id){fetchLatest()}
     var mode by remember{mutableStateOf(g.ai_mode)}
     var tone by remember{mutableStateOf(g.tone)}
     var search by remember{mutableStateOf("")}
-    AlertDialog(onDismissRequest=dismiss,title={Text("Group settings")},
-        text={LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){
-            item{V602GroupSettingsCard(vm,g,meta602,onMetaUpdated,onLeft=dismiss)}
-            item{Text("AI mode",fontWeight=FontWeight.Bold);Row{listOf("OFF","ASSIST","SUMMARY").forEach{x->FilterChip(mode==x,{mode=x},{Text(x)},modifier=Modifier.padding(end=4.dp))}};OutlinedTextField(tone,{tone=it},Modifier.fillMaxWidth(),label={Text("Tone")})}
-            if(g.role=="ADMIN"){
-                item{OutlinedButton({photoPicker.launch("image/*")},Modifier.fillMaxWidth()){Text("🖼 Change group photo")}}
-                item{OutlinedTextField(search,{search=it;vm.search(it)},Modifier.fillMaxWidth(),label={Text("Add member by username")})}
-                items(vm.users.filter{u->g.members.none{it.id==u.id}}.take(8),key={it.id}){u->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("${u.display_name} @${u.username}",Modifier.weight(1f),fontSize=11.sp);TextButton({vm.addGroupMember(u.id)}){Text("Add")}}}
+    val reqCount=localMeta?.pending_request_count?:0
+    AlertDialog(
+        onDismissRequest=dismiss,
+        title={
+            Row(verticalAlignment=Alignment.CenterVertically){
+                V24GroupAvatar(g,40)
+                Spacer(Modifier.width(10.dp))
+                Column{
+                    Text(localMeta?.name?.ifBlank{g.name}?:g.name,fontWeight=FontWeight.Bold,fontSize=17.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    Text("${localMeta?.member_count?:g.member_count} members · ${g.role}",fontSize=11.sp,color=V24Muted)
+                }
             }
-            item{Text("Members",fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=8.dp))}
-            items(g.members,key={it.id}){m->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                V24Avatar(UserDto(m.id,m.username,m.display_name,m.avatar,m.avatar_url),34);Spacer(Modifier.width(7.dp))
-                Text("${m.display_name} · ${m.role}",Modifier.weight(1f),fontSize=11.sp)
-                if(g.role=="ADMIN"&&m.id!=vm.store.userId&&m.id!=g.created_by){TextButton({vm.setGroupRole(m.id,if(m.role=="ADMIN")"MEMBER" else "ADMIN")}){Text(if(m.role=="ADMIN")"Member" else "Admin",fontSize=9.sp)};TextButton({vm.removeGroupMember(m.id)}){Text("Remove",fontSize=9.sp)}}
-            }}
-            item{Button({vm.saveGroupSettings(mode,tone);dismiss()},Modifier.fillMaxWidth()){Text("Save")};Text("Group AUTO replies remain disabled.",fontSize=10.sp,color=V24Muted)}
-        }},confirmButton={})
+        },
+        text={
+            Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                    FilterChip(tab==0,{tab=0},label={Text(if(reqCount>0)"🔗 Link ($reqCount)" else "🔗 Link",fontSize=10.sp,maxLines=1)},modifier=Modifier.weight(1f))
+                    FilterChip(tab==1,{tab=1},label={Text("👥 (${g.members.size})",fontSize=10.sp,maxLines=1)},modifier=Modifier.weight(1f))
+                    FilterChip(tab==2,{tab=2},label={Text("⚙ Edit",fontSize=10.sp,maxLines=1)},modifier=Modifier.weight(1f))
+                }
+                LazyColumn(Modifier.heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    when(tab){
+                        0->{
+                            item{
+                                V602GroupInviteOverview(
+                                    vm=vm,g=g,meta=localMeta,loading=loadingMeta,errorText=metaErr,
+                                    onRetry={fetchLatest()},
+                                    onMetaUpdated={localMeta=it;onMetaUpdated(it)},
+                                    onLeft=dismiss
+                                )
+                            }
+                        }
+                        1->{
+                            if(g.role=="ADMIN"){
+                                item{OutlinedTextField(search,{search=it;vm.search(it)},Modifier.fillMaxWidth(),singleLine=true,label={Text("Add member by username")})}
+                                items(vm.users.filter{u->g.members.none{it.id==u.id}}.take(8),key={it.id}){u->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("${u.display_name} @${u.username}",Modifier.weight(1f),fontSize=11.sp);TextButton({vm.addGroupMember(u.id)}){Text("Add")}}}
+                            }
+                            items(g.members,key={it.id}){m->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                                V24Avatar(UserDto(m.id,m.username,m.display_name,m.avatar,m.avatar_url),34);Spacer(Modifier.width(7.dp))
+                                Text("${m.display_name} · ${if(m.id==g.created_by)"OWNER" else m.role}",Modifier.weight(1f),fontSize=11.sp)
+                                if(g.role=="ADMIN"&&m.id!=vm.store.userId&&m.id!=g.created_by){TextButton({vm.setGroupRole(m.id,if(m.role=="ADMIN")"MEMBER" else "ADMIN")}){Text(if(m.role=="ADMIN")"Member" else "Admin",fontSize=9.sp)};TextButton({vm.removeGroupMember(m.id)}){Text("Remove",fontSize=9.sp)}}
+                            }}
+                        }
+                        else->{
+                            item{V602GroupPermissionsForm(vm,g,localMeta){localMeta=it;onMetaUpdated(it)}}
+                            if(g.role=="ADMIN")item{OutlinedButton({photoPicker.launch("image/*")},Modifier.fillMaxWidth()){Text("🖼 Change group photo")}}
+                            item{
+                                Text("Q Assistant in Group",fontWeight=FontWeight.Bold,fontSize=13.sp)
+                                Row{listOf("OFF","ASSIST","SUMMARY").forEach{x->FilterChip(mode==x,{mode=x},{Text(x,fontSize=10.sp)},modifier=Modifier.padding(end=4.dp))}}
+                                OutlinedTextField(tone,{tone=it},Modifier.fillMaxWidth(),singleLine=true,label={Text("Tone")})
+                                Spacer(Modifier.height(6.dp))
+                                Button({vm.saveGroupSettings(mode,tone);dismiss()},Modifier.fillMaxWidth()){Text("Save AI settings")}
+                                Text("Group AUTO replies remain disabled.",fontSize=10.sp,color=V24Muted)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton={TextButton(onClick=dismiss){Text("Done")}}
+    )
 }
 
 @Composable

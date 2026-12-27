@@ -98,3 +98,46 @@ html[data-lemmiq-theme="dark"] .v602-invite-url{background:rgba(255,255,255,.08)
   padding:9px 10px;border-radius:10px;border:1px solid var(--line);margin:6px 0;cursor:pointer;
 }
 .v602-search-res:hover{border-color:#6c4cff;background:rgba(108,76,255,.08)}
+
+/* V6.0.3 Premium WhatsApp/Telegram Group Info Modal */
+.v602-gi-head{
+  display:flex;align-items:center;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:10px;
+}
+.v602-gi-head .avatar{width:54px;height:54px;flex-shrink:0;font-size:20px}
+.v602-gi-head-txt{flex:1;min-width:0}
+.v602-gi-head-txt h3{margin:0;font-size:18px;line-height:1.25}
+.v602-gi-head-txt p{margin:3px 0 0;font-size:12px;opacity:.78}
+.v602-gi-tabs{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0 12px;
+}
+.v602-gi-tabs button{
+  border:1px solid var(--line);background:rgba(108,76,255,.06);color:inherit;
+  border-radius:10px;padding:8px 6px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;
+}
+.v602-gi-tabs button.active{
+  background:#6c4cff;border-color:#6c4cff;color:#fff;
+}
+.v602-gi-panel{display:none}
+.v602-gi-panel.active{display:block}
+.v602-pill{
+  display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:800;
+  padding:2px 8px;border-radius:999px;text-transform:uppercase;letter-spacing:.03em;
+}
+.v602-pill-on{background:rgba(16,185,129,.18);color:#047857}
+.v602-pill-warn{background:rgba(245,158,11,.18);color:#b45309}
+.v602-pill-off{background:rgba(100,116,139,.18);color:#475569}
+html[data-lemmiq-theme="dark"] .v602-pill-on{color:#6ee7b7}
+html[data-lemmiq-theme="dark"] .v602-pill-warn{color:#fcd34d}
+html[data-lemmiq-theme="dark"] .v602-pill-off{color:#cbd5e1}
+.v602-gi-quick{
+  display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;
+}
+.v602-member-card{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:8px 10px;border:1px solid var(--line);border-radius:12px;margin:6px 0;
+}
+.v602-member-left{display:flex;align-items:center;gap:9px;min-width:0;flex:1}
+.v602-member-left span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.v602-member-actions{display:flex;align-items:center;gap:5px;flex-shrink:0}
+#activeGroup .chat-person{cursor:pointer}
+

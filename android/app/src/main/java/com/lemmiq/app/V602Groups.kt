@@ -515,101 +515,92 @@ fun V602GroupSearchDialog(gid: Int, groupName: String, onDismiss: () -> Unit) {
 }
 
 @Composable
-fun V602GroupSettingsCard(
+fun V602GroupInviteOverview(
     vm: LemmiqViewModel,
     g: GroupDto,
     meta: GroupMeta602Dto?,
+    loading: Boolean,
+    errorText: String?,
+    onRetry: () -> Unit,
     onMetaUpdated: (GroupMeta602Dto) -> Unit,
     onLeft: () -> Unit,
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val isAdmin = g.role == "ADMIN"
-    var editName by remember(g.id, meta?.name) { mutableStateOf(meta?.name?.ifBlank { g.name } ?: g.name) }
-    var editDesc by remember(g.id, meta?.description) { mutableStateOf(meta?.description ?: "") }
-    var adminsOnly by remember(g.id, meta?.admins_only_send) { mutableStateOf(meta?.admins_only_send ?: false) }
-    var approvalReq by remember(g.id, meta?.approval_required) { mutableStateOf(meta?.approval_required ?: false) }
-    var inviteEnabled by remember(g.id, meta?.invite_enabled) { mutableStateOf(meta?.invite_enabled ?: true) }
     var busy by remember { mutableStateOf(false) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // 1. Invite Link Card
-        Surface(shape = RoundedCornerShape(12.dp), color = G602Soft, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("🔗 Group Invite Link", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = G602Purple)
-                val url = meta?.invite_url.orEmpty()
-                if (url.isNotBlank()) {
-                    Text(url, fontSize = 11.sp, color = G602Ink)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Button(onClick = {
-                            val cb = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cb.setPrimaryClip(ClipData.newPlainText("LEMMIQ Group Invite", url))
-                            Toast.makeText(ctx, "Invite link copied", Toast.LENGTH_SHORT).show()
-                        }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text("Copy", fontSize = 11.sp) }
-                        OutlinedButton(onClick = {
-                            val send = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, "Join \"${g.name}\" on LEMMIQ:\n$url")
-                            }
-                            ctx.startActivity(Intent.createChooser(send, "Share group invite"))
-                        }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text("Share", fontSize = 11.sp) }
-                        if (isAdmin) {
-                            OutlinedButton(onClick = {
-                                scope.launch {
-                                    busy = true
-                                    runCatching { V602GroupApi.resetInvite(ctx, g.id) }
-                                        .onSuccess { onMetaUpdated(it); Toast.makeText(ctx, "Invite link reset", Toast.LENGTH_SHORT).show() }
-                                        .onFailure { Toast.makeText(ctx, it.message ?: "Reset failed", Toast.LENGTH_SHORT).show() }
-                                    busy = false
-                                }
-                            }, enabled = !busy, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text("↻ Reset", fontSize = 11.sp) }
-                        }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (!meta?.description.isNullOrBlank()) {
+            Text(meta?.description.orEmpty(), fontSize = 12.sp, color = G602Muted)
+        }
+
+        // Hero Invite Link Card
+        Surface(shape = RoundedCornerShape(14.dp), color = G602Soft, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("🔗 Group Invite Link", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = G602Purple)
+                    val badge = when {
+                        loading && meta == null -> "LOADING"
+                        errorText != null && meta == null -> "RETRY"
+                        meta?.invite_url.isNullOrBlank() -> "OFF"
+                        meta?.approval_required == true -> "🔒 APPROVAL"
+                        else -> "● ACTIVE"
                     }
+                    Text(badge, fontSize = 10.sp, fontWeight = FontWeight.Black, color = G602Purple)
+                }
+                if (loading && meta == null) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text("Loading invite link…", fontSize = 11.sp, color = G602Muted)
+                } else if (errorText != null && meta == null) {
+                    Text(errorText, fontSize = 11.sp, color = Color(0xFFC62828))
+                    OutlinedButton(onClick = onRetry) { Text("↻ Retry", fontSize = 11.sp) }
                 } else {
-                    Text("Invite link is currently disabled.", fontSize = 11.sp, color = G602Muted)
-                }
-            }
-        }
-
-        // 2. Admin Info & Permissions
-        if (isAdmin) {
-            Surface(shape = RoundedCornerShape(12.dp), color = G602Soft, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Group Info & Permissions", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    OutlinedTextField(editName, { editName = it.take(100) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Group name") })
-                    OutlinedTextField(editDesc, { editDesc = it.take(500) }, Modifier.fillMaxWidth(), minLines = 2, maxLines = 3, label = { Text("Description / rules") })
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("📣 Only admins can send messages", Modifier.weight(1f), fontSize = 12.sp)
-                        Switch(checked = adminsOnly, onCheckedChange = { adminsOnly = it })
-                    }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("🔒 Approve new members joining via link", Modifier.weight(1f), fontSize = 12.sp)
-                        Switch(checked = approvalReq, onCheckedChange = { approvalReq = it })
-                    }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("🔗 Enable invite link", Modifier.weight(1f), fontSize = 12.sp)
-                        Switch(checked = inviteEnabled, onCheckedChange = { inviteEnabled = it })
-                    }
-                    Button(onClick = {
-                        scope.launch {
-                            busy = true
-                            runCatching { V602GroupApi.updateMeta(ctx, g.id, editName, editDesc, inviteEnabled, approvalReq, adminsOnly) }
-                                .onSuccess {
-                                    onMetaUpdated(it)
-                                    vm.refreshGroups()
-                                    Toast.makeText(ctx, "Group info updated", Toast.LENGTH_SHORT).show()
-                                }
-                                .onFailure { Toast.makeText(ctx, it.message ?: "Save failed", Toast.LENGTH_SHORT).show() }
-                            busy = false
+                    val url = meta?.invite_url.orEmpty()
+                    if (url.isNotBlank()) {
+                        Text(
+                            "Share this link so people can ${if (meta?.approval_required == true) "request to join" else "join"} on LEMMIQ.",
+                            fontSize = 11.sp, color = G602Muted
+                        )
+                        Surface(shape = RoundedCornerShape(10.dp), color = Color.White, modifier = Modifier.fillMaxWidth()) {
+                            Text(url, fontSize = 11.sp, color = G602Ink, modifier = Modifier.padding(9.dp))
                         }
-                    }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Save Group Info & Permissions") }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Button(onClick = {
+                                val cb = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cb.setPrimaryClip(ClipData.newPlainText("LEMMIQ Group Invite", url))
+                                Toast.makeText(ctx, "Invite link copied", Toast.LENGTH_SHORT).show()
+                            }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text("Copy", fontSize = 11.sp) }
+                            OutlinedButton(onClick = {
+                                val send = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, "Join \"${meta?.name?.ifBlank { g.name } ?: g.name}\" on LEMMIQ:\n$url")
+                                }
+                                ctx.startActivity(Intent.createChooser(send, "Share group invite"))
+                            }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text("Share", fontSize = 11.sp) }
+                            if (isAdmin) {
+                                OutlinedButton(onClick = {
+                                    scope.launch {
+                                        busy = true
+                                        runCatching { V602GroupApi.resetInvite(ctx, g.id) }
+                                            .onSuccess { onMetaUpdated(it); Toast.makeText(ctx, "Invite link reset", Toast.LENGTH_SHORT).show() }
+                                            .onFailure { Toast.makeText(ctx, it.message ?: "Reset failed", Toast.LENGTH_SHORT).show() }
+                                        busy = false
+                                    }
+                                }, enabled = !busy, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text("↻ Reset", fontSize = 11.sp) }
+                            }
+                        }
+                    } else {
+                        Text(
+                            if (isAdmin) "Invite link is currently off. Enable it in the Settings tab." else "Invite link is disabled by group admin.",
+                            fontSize = 11.sp, color = G602Muted
+                        )
+                    }
                 }
             }
-        } else if (!meta?.description.isNullOrBlank()) {
-            Text(meta!!.description, fontSize = 12.sp, color = G602Muted)
         }
 
-        // 3. Pending Join Requests (Admin only)
+        // Pending Join Requests (Admin only)
         if (isAdmin && (meta?.pending_requests?.isNotEmpty() == true)) {
             Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFFFF8E1), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -638,7 +629,7 @@ fun V602GroupSettingsCard(
             }
         }
 
-        // 4. Leave Group
+        // Leave Group
         Button(
             onClick = {
                 scope.launch {
@@ -658,5 +649,60 @@ fun V602GroupSettingsCard(
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD13B50)),
             modifier = Modifier.fillMaxWidth()
         ) { Text("🚪 Leave Group") }
+    }
+}
+
+@Composable
+fun V602GroupPermissionsForm(
+    vm: LemmiqViewModel,
+    g: GroupDto,
+    meta: GroupMeta602Dto?,
+    onMetaUpdated: (GroupMeta602Dto) -> Unit,
+) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val isAdmin = g.role == "ADMIN"
+    var editName by remember(g.id, meta?.name) { mutableStateOf(meta?.name?.ifBlank { g.name } ?: g.name) }
+    var editDesc by remember(g.id, meta?.description) { mutableStateOf(meta?.description ?: "") }
+    var adminsOnly by remember(g.id, meta?.admins_only_send) { mutableStateOf(meta?.admins_only_send ?: false) }
+    var approvalReq by remember(g.id, meta?.approval_required) { mutableStateOf(meta?.approval_required ?: false) }
+    var inviteEnabled by remember(g.id, meta?.invite_enabled) { mutableStateOf(meta?.invite_enabled ?: true) }
+    var busy by remember { mutableStateOf(false) }
+
+    if (!isAdmin) {
+        Text("Only group admins can edit group info and invite permissions.", fontSize = 12.sp, color = G602Muted)
+        return
+    }
+    Surface(shape = RoundedCornerShape(12.dp), color = G602Soft, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Group Info & Permissions", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            OutlinedTextField(editName, { editName = it.take(100) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Group name") })
+            OutlinedTextField(editDesc, { editDesc = it.take(500) }, Modifier.fillMaxWidth(), minLines = 2, maxLines = 3, label = { Text("Description / rules") })
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("📣 Only admins can send messages", Modifier.weight(1f), fontSize = 12.sp)
+                Switch(checked = adminsOnly, onCheckedChange = { adminsOnly = it })
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("🔒 Approve new members joining via link", Modifier.weight(1f), fontSize = 12.sp)
+                Switch(checked = approvalReq, onCheckedChange = { approvalReq = it })
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("🔗 Enable invite link", Modifier.weight(1f), fontSize = 12.sp)
+                Switch(checked = inviteEnabled, onCheckedChange = { inviteEnabled = it })
+            }
+            Button(onClick = {
+                scope.launch {
+                    busy = true
+                    runCatching { V602GroupApi.updateMeta(ctx, g.id, editName, editDesc, inviteEnabled, approvalReq, adminsOnly) }
+                        .onSuccess {
+                            onMetaUpdated(it)
+                            vm.refreshGroups()
+                            Toast.makeText(ctx, "Group info updated", Toast.LENGTH_SHORT).show()
+                        }
+                        .onFailure { Toast.makeText(ctx, it.message ?: "Save failed", Toast.LENGTH_SHORT).show() }
+                    busy = false
+                }
+            }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Save Group Info & Permissions") }
+        }
     }
 }

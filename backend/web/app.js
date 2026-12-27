@@ -1303,6 +1303,7 @@ async function groupSuggestReply(){
 async function groupCatchup(){try{const r=await api(`/v24/groups/${state.activeGroup.id}/summary`,{method:"POST"});openModal(`<h3>🧠 Catch me up</h3><p>${escapeHtml(r.summary||"")}</p>${(r.decisions||[]).map(x=>`<p>✓ ${escapeHtml(x)}</p>`).join("")}${(r.actions||[]).map(x=>`<p>→ ${escapeHtml(x)}</p>`).join("")}`)}catch(e){toast(e.message,true)}}
 async function groupAsk(){openModal(`<h3>Q · ${escapeHtml(state.activeGroup.name)}</h3><textarea id="gqText" placeholder="What did everyone decide?"></textarea><button id="gqGo" class="primary full">Ask Q</button><div id="gqAns"></div>`);$("gqGo").onclick=async()=>{try{const r=await api(`/v24/groups/${state.activeGroup.id}/ask`,{method:"POST",body:JSON.stringify({question:$("gqText").value})});$("gqAns").innerHTML=`<div class="answer-box">${escapeHtml(r.answer)}</div>`}catch(e){$("gqAns").textContent=e.message}}}
 async function groupSettings(){
+  if(typeof window.openUpgradedGroupSettings==="function")return window.openUpgradedGroupSettings();
   const g=state.activeGroup;
   openModal(`<h3>👥 ${escapeHtml(g.name)}</h3><label>AI mode<select id="gMode"><option>OFF</option><option>ASSIST</option><option>SUMMARY</option></select></label><label>Tone<input id="gTone" value="${escapeHtml(g.tone)}"></label>
   ${g.role==="ADMIN"?`<label class="upload">🖼 Change group photo<input id="gPhoto" type="file" accept="image/*" hidden></label><label>Add member<input id="gAdd" placeholder="Search username"></label><div id="gAddResults"></div>`:""}
@@ -1457,7 +1458,7 @@ function prepareCallUi(user,stateText="Ringing…"){
   $("callPerson").textContent=user?.display_name||"LEMMIQ user";
   $("callAvatar").innerHTML=user?.avatar_url?`<img src="${escapeHtml(user.avatar_url)}">`:escapeHtml(initials(user?.display_name||"LEMMIQ"));
   $("callEyebrow").textContent=video?"LEMMIQ VIDEO":"LEMMIQ VOICE";
-  $("callFoot").textContent="LEMMIQ V6.0.2";
+  $("callFoot").textContent="LEMMIQ V6.0.3";
   $("callVideoStage").classList.toggle("hidden",!video);
   $("callAvatar").classList.toggle("hidden",video);
   $("cameraCallBtn").classList.toggle("hidden",!video);

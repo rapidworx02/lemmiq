@@ -35,7 +35,7 @@ OPEN = ("creating", "pending")
 HOME = "https://app.lemmiq.com/web/life/index.html"
 META = "/v6"
 MAX_INT = 100000000
-API_VERSION = "6.0.2"
+API_VERSION = "6.0.3"
 
 
 def fail(when, status, detail):

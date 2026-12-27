@@ -377,64 +377,137 @@
     byId('v602JoinInput').focus();
   }
 
-  async function openUpgradedGroupSettings(){
+  async function openUpgradedGroupSettings(initialTab = 'overview'){
     const g = state.activeGroup;
     if (!g) return;
     const isAdmin = g.role === 'ADMIN';
     let meta = groupMeta;
-    try{ meta = await api(`/v602/groups/${g.id}/meta`); groupMeta = meta; }catch{}
+    let metaErr = '';
+    try{
+      meta = await api(`/v602/groups/${g.id}/meta`);
+      groupMeta = meta;
+    }catch(err){
+      metaErr = err?.message || 'Unable to load group invite details';
+    }
     const invUrl = meta?.invite_url || '';
     const reqs = meta?.pending_requests || [];
+    const displayName = meta?.name || g.name;
+    const mCount = meta?.member_count || g.member_count || (g.members || []).length;
+    const avHtml = g.photo_url
+      ? `<div class="avatar"><img src="${esc(g.photo_url)}" alt=""></div>`
+      : `<div class="avatar">${esc(initials(displayName))}</div>`;
+    const linkStatusPill = metaErr
+      ? '<span class="v602-pill v602-pill-warn">Retry needed</span>'
+      : !invUrl
+        ? '<span class="v602-pill v602-pill-off">Disabled</span>'
+        : meta?.approval_required
+          ? '<span class="v602-pill v602-pill-warn">🔒 Approval On</span>'
+          : '<span class="v602-pill v602-pill-on">● Active</span>';
 
-    openModal(`<h3>👥 ${esc(g.name)}</h3>
-      ${meta?.description && !isAdmin ? `<p class="micro" style="margin-bottom:8px">${esc(meta.description)}</p>` : ''}
-
-      ${isAdmin ? `<div class="v602-box">
-        <strong>Group Info &amp; Permissions</strong>
-        <label>Group name<input id="v602EditName" maxlength="100" value="${esc(g.name)}"></label>
-        <label>Description / Rules<textarea id="v602EditDesc" rows="2" maxlength="500" placeholder="Add a group description or rules…">${esc(meta?.description || '')}</textarea></label>
-        <label class="v602-toggle"><span>📣 Only admins can send messages</span><input type="checkbox" id="v602AdminsOnly" ${meta?.admins_only_send ? 'checked' : ''}></label>
-        <label class="v602-toggle"><span>🔒 Approve new members joining via link</span><input type="checkbox" id="v602ApprovalReq" ${meta?.approval_required ? 'checked' : ''}></label>
-        <label class="v602-toggle"><span>🔗 Enable group invite link</span><input type="checkbox" id="v602InviteEnabled" ${meta?.invite_enabled !== false ? 'checked' : ''}></label>
-        <button type="button" id="v602SaveMeta" class="primary full" style="margin-top:6px">Save Group Info &amp; Permissions</button>
-      </div>` : ''}
-
-      <div class="v602-box">
-        <strong>🔗 Group Invite Link</strong>
-        ${invUrl
-          ? `<div class="v602-invite-url" id="v602InvUrlText">${esc(invUrl)}</div>
-             <div class="v602-row">
-               <button type="button" id="v602CopyInv" class="primary">Copy Link</button>
-               ${navigator.share ? '<button type="button" id="v602ShareInv" class="ghost">Share</button>' : ''}
-               ${isAdmin ? '<button type="button" id="v602ResetInv" class="ghost">↻ Reset Link</button>' : ''}
-             </div>`
-          : `<p class="micro">Invite link is currently disabled by group admin.</p>`}
+    openModal(`
+      <div class="v602-gi-head">
+        ${avHtml}
+        <div class="v602-gi-head-txt">
+          <h3>${esc(displayName)}</h3>
+          <p>${mCount} member(s) · Your role: <strong>${esc(g.role)}</strong>${meta?.admins_only_send ? ' · 📣 Announcements' : ''}</p>
+          ${meta?.description ? `<p style="opacity:.92;margin-top:4px">${esc(meta.description)}</p>` : ''}
+        </div>
       </div>
 
-      ${isAdmin && reqs.length ? `<div class="v602-box">
-        <strong>⏳ Pending Join Requests (${reqs.length})</strong>
-        ${reqs.map(r => `<div class="v602-req-item">
-          <span><strong>${esc(r.display_name)}</strong> <small>@${esc(r.username)}</small></span>
-          <span><button type="button" class="mini" data-v602-req="${r.id}" data-act="APPROVE">✓ Approve</button> <button type="button" class="mini" data-v602-req="${r.id}" data-act="DECLINE">✕</button></span>
-        </div>`).join('')}
-      </div>` : ''}
-
-      <div class="v602-box">
-        <strong>Q Assistant in Group</strong>
-        <label>AI mode<select id="gMode"><option>OFF</option><option>ASSIST</option><option>SUMMARY</option></select></label>
-        <label>Tone<input id="gTone" value="${esc(g.tone || 'Natural')}"></label>
-        <button type="button" id="gSave" class="ghost">Save AI settings</button>
+      <div class="v602-gi-tabs">
+        <button type="button" data-gi-tab="overview" class="${initialTab==='overview'?'active':''}">🔗 Overview${reqs.length ? ` (${reqs.length})` : ''}</button>
+        <button type="button" data-gi-tab="members" class="${initialTab==='members'?'active':''}">👥 Members (${mCount})</button>
+        <button type="button" data-gi-tab="perms" class="${initialTab==='perms'?'active':''}">⚙ Settings</button>
       </div>
 
-      ${isAdmin ? `<div class="v602-box">
-        <label class="upload">🖼 Change group photo<input id="gPhoto" type="file" accept="image/*" hidden></label>
-        <label style="margin-top:8px">Add member directly<input id="gAdd" placeholder="Search username"></label>
-        <div id="gAddResults"></div>
-      </div>` : ''}
+      <div class="v602-gi-panel ${initialTab==='overview'?'active':''}" id="v602Gi-overview">
+        <div class="v602-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <strong>🔗 Group Invite Link</strong>
+            ${linkStatusPill}
+          </div>
+          ${metaErr
+            ? `<p class="micro" style="margin-top:6px;color:#e11d48">${esc(metaErr)}</p>
+               <button type="button" id="v602RetryMeta" class="ghost" style="margin-top:6px">↻ Retry loading invite link</button>`
+            : invUrl
+              ? `<p class="micro" style="margin-top:4px">Anyone with this link can ${meta?.approval_required ? 'request to join' : 'join'} this group on LEMMIQ.</p>
+                 <div class="v602-invite-url" id="v602InvUrlText">${esc(invUrl)}</div>
+                 <div class="v602-row">
+                   <button type="button" id="v602CopyInv" class="primary">📋 Copy Link</button>
+                   ${navigator.share ? '<button type="button" id="v602ShareInv" class="ghost">📤 Share</button>' : ''}
+                   ${isAdmin ? '<button type="button" id="v602ResetInv" class="ghost">↻ Reset Link</button>' : ''}
+                 </div>`
+              : `<p class="micro" style="margin-top:6px">Invite link is turned off. ${isAdmin ? 'Enable it in the <strong>Settings</strong> tab.' : 'Ask a group admin to enable it.'}</p>`}
+        </div>
 
-      <div class="group-member-list">${(g.members || []).map(m => `<div class="group-member"><span>${avatarHtml(m)} ${esc(m.display_name)} @${esc(m.username)}</span><span><strong>${m.role}</strong>${isAdmin && m.id !== state.user.id && m.id !== g.created_by ? ` <button class="mini" data-role="${m.id}">${m.role === 'ADMIN' ? 'Make member' : 'Make admin'}</button><button class="mini" data-remove="${m.id}">Remove</button>` : ''}</span></div>`).join('')}</div>
+        ${isAdmin && reqs.length ? `<div class="v602-box">
+          <strong>⏳ Pending Join Requests (${reqs.length})</strong>
+          ${reqs.map(r => `<div class="v602-req-item">
+            <span><strong>${esc(r.display_name)}</strong> <small>@${esc(r.username)}</small></span>
+            <span><button type="button" class="mini" data-v602-req="${r.id}" data-act="APPROVE">✓ Approve</button> <button type="button" class="mini" data-v602-req="${r.id}" data-act="DECLINE">✕</button></span>
+          </div>`).join('')}
+        </div>` : ''}
 
-      <div style="margin-top:14px"><button type="button" id="v602LeaveGroup" class="danger full">🚪 Leave Group</button></div>`);
+        <div class="v602-box">
+          <strong>Quick Group Tools</strong>
+          <div class="v602-gi-quick">
+            <button type="button" id="v602QuickPoll" class="ghost" ${meta?.can_send === false ? 'disabled' : ''}>📊 Create Poll</button>
+            <button type="button" id="v602QuickSearch" class="ghost">🔎 Search Chat</button>
+          </div>
+        </div>
+
+        <div style="margin-top:12px">
+          <button type="button" id="v602LeaveGroup" class="danger full">🚪 Leave Group</button>
+        </div>
+      </div>
+
+      <div class="v602-gi-panel ${initialTab==='members'?'active':''}" id="v602Gi-members">
+        ${isAdmin ? `<div class="v602-box">
+          <strong>➕ Add Member Directly</strong>
+          <input id="gAdd" placeholder="Search LEMMIQ username…" style="margin-top:6px">
+          <div id="gAddResults" style="margin-top:6px"></div>
+        </div>` : ''}
+        <div class="group-member-list">${(g.members || []).map(m => `<div class="v602-member-card">
+          <div class="v602-member-left">${avatarHtml(m)}<span><strong>${esc(m.display_name)}</strong> <small>@${esc(m.username)}</small></span></div>
+          <div class="v602-member-actions">
+            <span class="v602-pill ${m.role === 'ADMIN' ? 'v602-pill-on' : 'v602-pill-off'}">${m.id === g.created_by ? 'Owner' : m.role}</span>
+            ${isAdmin && m.id !== state.user.id && m.id !== g.created_by ? `<button class="mini" data-role="${m.id}">${m.role === 'ADMIN' ? 'Demote' : 'Make admin'}</button><button class="mini" data-remove="${m.id}">Remove</button>` : ''}
+          </div>
+        </div>`).join('')}</div>
+      </div>
+
+      <div class="v602-gi-panel ${initialTab==='perms'?'active':''}" id="v602Gi-perms">
+        ${isAdmin ? `<div class="v602-box">
+          <strong>Group Info &amp; Permissions</strong>
+          <label style="margin-top:6px">Group name<input id="v602EditName" maxlength="100" value="${esc(displayName)}"></label>
+          <label>Description / Rules<textarea id="v602EditDesc" rows="2" maxlength="500" placeholder="Add group description or rules…">${esc(meta?.description || '')}</textarea></label>
+          <label class="v602-toggle"><span>📣 Only admins can send messages</span><input type="checkbox" id="v602AdminsOnly" ${meta?.admins_only_send ? 'checked' : ''}></label>
+          <label class="v602-toggle"><span>🔒 Approve new members joining via link</span><input type="checkbox" id="v602ApprovalReq" ${meta?.approval_required ? 'checked' : ''}></label>
+          <label class="v602-toggle"><span>🔗 Enable group invite link</span><input type="checkbox" id="v602InviteEnabled" ${meta?.invite_enabled !== false ? 'checked' : ''}></label>
+          <button type="button" id="v602SaveMeta" class="primary full" style="margin-top:8px">Save Group Info &amp; Permissions</button>
+          <label class="upload" style="margin-top:10px;display:inline-block">🖼 Change group photo<input id="gPhoto" type="file" accept="image/*" hidden></label>
+        </div>` : `<div class="v602-box"><p class="micro">Only group admins can edit group info, invite link permissions, and photo.</p></div>`}
+
+        <div class="v602-box">
+          <strong>Q Assistant in Group</strong>
+          <label style="margin-top:6px">AI mode<select id="gMode"><option>OFF</option><option>ASSIST</option><option>SUMMARY</option></select></label>
+          <label>Tone<input id="gTone" value="${esc(g.tone || 'Natural')}"></label>
+          <button type="button" id="gSave" class="ghost" style="margin-top:6px">Save AI settings</button>
+        </div>
+      </div>`);
+
+    // Bind inner tabs
+    document.querySelectorAll('[data-gi-tab]').forEach(btn => {
+      btn.onclick = () => {
+        const t = btn.dataset.giTab;
+        document.querySelectorAll('[data-gi-tab]').forEach(x => x.classList.toggle('active', x === btn));
+        document.querySelectorAll('.v602-gi-panel').forEach(p => p.classList.toggle('active', p.id === `v602Gi-${t}`));
+      };
+    });
+
+    if (byId('v602RetryMeta')) byId('v602RetryMeta').onclick = () => openUpgradedGroupSettings('overview');
+    if (byId('v602QuickPoll')) byId('v602QuickPoll').onclick = () => { closeModal(); openCreatePollModal(); };
+    if (byId('v602QuickSearch')) byId('v602QuickSearch').onclick = () => { closeModal(); openGroupSearchModal(); };
 
     byId('gMode').value = g.ai_mode;
     byId('gSave').onclick = async () => {
@@ -449,7 +522,7 @@
       };
     }
     if (byId('v602ShareInv')){
-      byId('v602ShareInv').onclick = () => navigator.share({ title: g.name, text: `Join "${g.name}" on LEMMIQ`, url: invUrl }).catch(() => {});
+      byId('v602ShareInv').onclick = () => navigator.share({ title: displayName, text: `Join "${displayName}" on LEMMIQ`, url: invUrl }).catch(() => {});
     }
     if (byId('v602ResetInv')){
       byId('v602ResetInv').onclick = async () => {
@@ -457,7 +530,7 @@
         try{
           groupMeta = await api(`/v602/groups/${g.id}/invite/reset`, { method:'POST' });
           toast('Invite link reset');
-          openUpgradedGroupSettings();
+          openUpgradedGroupSettings('overview');
         }catch(err){ toast(err.message, true); }
       };
     }
@@ -489,7 +562,7 @@
             });
             toast(btn.dataset.act === 'APPROVE' ? 'Member approved!' : 'Request declined');
             await openGroup(g.id);
-            openUpgradedGroupSettings();
+            openUpgradedGroupSettings('overview');
           }catch(err){ toast(err.message, true); }
         };
       });
@@ -507,23 +580,23 @@
           .map(u => `<div class="user-result"><span>${esc(u.display_name)} @${esc(u.username)}</span><button class="mini" data-add="${u.id}">Add</button></div>`).join('');
         document.querySelectorAll('[data-add]').forEach(b => b.onclick = async () => {
           await api(`/v24/groups/${g.id}/members`, { method:'POST', body:JSON.stringify({ user_id: Number(b.dataset.add) }) });
-          closeModal(); await openGroup(g.id); openUpgradedGroupSettings();
+          closeModal(); await openGroup(g.id); openUpgradedGroupSettings('members');
         });
       };
       document.querySelectorAll('[data-role]').forEach(b => b.onclick = async () => {
         const uid = Number(b.dataset.role), m = g.members.find(x => x.id === uid);
         await api(`/v24/groups/${g.id}/members/${uid}`, { method:'PUT', body:JSON.stringify({ role: m.role === 'ADMIN' ? 'MEMBER' : 'ADMIN' }) });
-        closeModal(); await openGroup(g.id); openUpgradedGroupSettings();
+        closeModal(); await openGroup(g.id); openUpgradedGroupSettings('members');
       });
       document.querySelectorAll('[data-remove]').forEach(b => b.onclick = async () => {
         if (!confirm('Remove this member?')) return;
         await api(`/v24/groups/${g.id}/members/${Number(b.dataset.remove)}`, { method:'DELETE' });
-        closeModal(); await openGroup(g.id); openUpgradedGroupSettings();
+        closeModal(); await openGroup(g.id); openUpgradedGroupSettings('members');
       });
     }
 
     byId('v602LeaveGroup').onclick = async () => {
-      if (!confirm(`Leave "${g.name}"?`)) return;
+      if (!confirm(`Leave "${displayName}"?`)) return;
       try{
         await api(`/v602/groups/${g.id}/leave`, { method:'POST' });
         closeModal();
@@ -537,6 +610,7 @@
       }catch(err){ toast(err.message, true); }
     };
   }
+  window.openUpgradedGroupSettings = openUpgradedGroupSettings;
 
   function checkPendingInvite(){
     const code = extractCodeFromUrlOrHash() || (()=>{ try{ return sessionStorage.getItem(PENDING_KEY) || ''; }catch{ return ''; } })();
@@ -559,7 +633,9 @@
     const sBtn = byId('groupSearchBtn');
     if (sBtn) sBtn.onclick = openGroupSearchModal;
     const setBtn = byId('groupSettingsBtn');
-    if (setBtn) setBtn.onclick = openUpgradedGroupSettings;
+    if (setBtn) setBtn.onclick = () => openUpgradedGroupSettings('overview');
+    const grpPerson = byId('activeGroup')?.querySelector('.chat-person');
+    if (grpPerson) grpPerson.onclick = () => openUpgradedGroupSettings('overview');
 
     // Wrap openGroup
     const origOpenGroup = window.openGroup;
