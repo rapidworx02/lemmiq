@@ -50,7 +50,7 @@ fun V21312PredictStatusCard() {
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("✓ Verified User Access — Q Predict", fontWeight = FontWeight.Bold)
-                Text("Your account is approved for Q Predict testing. Q Economy and Q Predict wallets are separate.", style = MaterialTheme.typography.bodySmall)
+                Text("Your account is approved for Q Predict testing. Q Economy and Q Earning wallets are separate.", style = MaterialTheme.typography.bodySmall)
                 if (status?.optBoolean("buy_allowed", false) != true) Text("USDT purchases are currently disabled.", style = MaterialTheme.typography.bodySmall)
                 if (status?.optBoolean("wagering_allowed", false) != true) Text("Real-Q predictions are currently disabled.", style = MaterialTheme.typography.bodySmall)
                 if (status?.optBoolean("sell_allowed", false) != true) Text("Withdrawals are currently disabled.", style = MaterialTheme.typography.bodySmall)

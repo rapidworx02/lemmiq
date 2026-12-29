@@ -1,0 +1,13 @@
+#v21310PredictRoot .v300-predict-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#v610Business,#v610AdminContent{display:grid;gap:12px}
+#v610Business[hidden]{display:none}
+.v610-card{padding:14px;border:1px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:16px;margin:8px 0;overflow-wrap:anywhere}
+.v610-card h3,.v610-card h4{margin:0 0 8px}.v610-card form{display:grid;gap:8px}.v610-card label{display:grid;gap:4px}
+.v610-card input,.v610-card textarea,.v610-card select{width:100%;box-sizing:border-box}
+.v610-card small{opacity:.76}
+.v610-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.v602-gi-head img[data-group-photo]{cursor:zoom-in}
+.v610-photo-view{position:fixed;inset:0;z-index:10000;background:#111e;display:grid;place-items:center;padding:18px}
+.v610-photo-view img{max-width:100%;max-height:85vh;object-fit:contain}.v610-photo-view button{position:absolute;top:12px;right:12px}
+.v602-gi-tabs{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important}
+.v602-gi-tabs button{font-size:12px!important;padding:7px 4px!important}

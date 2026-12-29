@@ -30,7 +30,7 @@ from .business_agent import (profile_for, profile_json, knowledge_json, chat_set
 SECRET = os.getenv("LEMMIQ_JWT_SECRET", "")
 if len(SECRET) < 32 or SECRET.startswith("CHANGE_"):
     raise RuntimeError("Set a long random LEMMIQ_JWT_SECRET in backend/.env before starting the server")
-app = FastAPI(title="LEMMIQ Server", version="6.0.3")
+app = FastAPI(title="LEMMIQ Server", version="6.1.0")
 from fastapi.middleware.gzip import GZipMiddleware
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 connections: Dict[int, Set[WebSocket]] = {}
@@ -47,6 +47,14 @@ async def lemmiq_server_timing(request, call_next):
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     response.headers.setdefault("Permissions-Policy", "geolocation=(), payment=(), microphone=(self), camera=(self)")
     path = request.url.path
+    if path.startswith("/v610/"):
+        response.headers["Cache-Control"]="private,no-store"
+        response.headers["Referrer-Policy"]="no-referrer"
+    if path.startswith("/web/meet/"):
+        response.headers["Cache-Control"]="no-store"
+        response.headers["Referrer-Policy"]="no-referrer"
+        response.headers["Content-Security-Policy"]="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: wss:; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+        response.headers["Permissions-Policy"]="microphone=(self), camera=(self), display-capture=(self)"
     if path.startswith(("/v6/", "/web/life/")):
         response.headers["Cache-Control"]="private, no-store"
         response.headers["Referrer-Policy"]="no-referrer"
@@ -1579,3 +1587,8 @@ from .life6 import register_life6
 register_life6(app, current_user, get_db)
 from .groups602 import register_groups602
 register_groups602(app, current_user, get_db, push)
+
+from .connect610 import register_connect610
+register_connect610(app,current_user,get_db)
+from .group610 import register_groups610
+register_groups610(app,current_user,get_db)

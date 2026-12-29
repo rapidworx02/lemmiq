@@ -323,7 +323,7 @@
     }
     try{
       const p = await api(`/v602/groups/invite/${encodeURIComponent(code)}`);
-      const av = p.photo_url ? `<img src="${esc(p.photo_url)}" style="width:68px;height:68px;border-radius:50%;object-fit:cover">` : `<div class="avatar big" style="margin:0 auto">${esc(initials(p.name))}</div>`;
+      const av = p.photo_url ? `<img data-group-photo="${esc(p.photo_url)}" style="width:68px;height:68px;border-radius:50%;object-fit:cover">` : `<div class="avatar big" style="margin:0 auto">${esc(initials(p.name))}</div>`;
       const actionBtn = p.already_member
         ? `<button type="button" id="v602JoinGo" class="primary full">Open Group</button>`
         : p.pending_request
@@ -377,7 +377,7 @@
     byId('v602JoinInput').focus();
   }
 
-  async function openUpgradedGroupSettings(initialTab = 'overview'){
+  async function openUpgradedGroupSettings(initialTab = 'members'){
     const g = state.activeGroup;
     if (!g) return;
     const isAdmin = g.role === 'ADMIN';
@@ -394,7 +394,7 @@
     const displayName = meta?.name || g.name;
     const mCount = meta?.member_count || g.member_count || (g.members || []).length;
     const avHtml = g.photo_url
-      ? `<div class="avatar"><img src="${esc(g.photo_url)}" alt=""></div>`
+      ? `<div class="avatar"><img data-group-photo="${esc(g.photo_url)}" alt=""></div>`
       : `<div class="avatar">${esc(initials(displayName))}</div>`;
     const linkStatusPill = metaErr
       ? '<span class="v602-pill v602-pill-warn">Retry needed</span>'
@@ -415,9 +415,10 @@
       </div>
 
       <div class="v602-gi-tabs">
-        <button type="button" data-gi-tab="overview" class="${initialTab==='overview'?'active':''}">🔗 Overview${reqs.length ? ` (${reqs.length})` : ''}</button>
-        <button type="button" data-gi-tab="members" class="${initialTab==='members'?'active':''}">👥 Members (${mCount})</button>
-        <button type="button" data-gi-tab="perms" class="${initialTab==='perms'?'active':''}">⚙ Settings</button>
+        <button type="button" data-gi-tab="overview" class="${initialTab==='overview'?'active':''}">Invite${reqs.length ? ` (${reqs.length})` : ''}</button>
+        <button type="button" data-gi-tab="members" class="${initialTab==='members'?'active':''}">Members (${mCount})</button>
+        <button type="button" data-gi-tab="perms" class="${initialTab==='perms'?'active':''}">Settings</button>
+        <button type="button" data-gi-tab="media" class="${initialTab==='media'?'active':''}">Media</button>
       </div>
 
       <div class="v602-gi-panel ${initialTab==='overview'?'active':''}" id="v602Gi-overview">
@@ -452,7 +453,7 @@
           <strong>Quick Group Tools</strong>
           <div class="v602-gi-quick">
             <button type="button" id="v602QuickPoll" class="ghost" ${meta?.can_send === false ? 'disabled' : ''}>📊 Create Poll</button>
-            <button type="button" id="v602QuickSearch" class="ghost">🔎 Search Chat</button>
+            <button type="button" id="v602QuickSearch" class="ghost">Search Chat</button><button type="button" id="v610GroupMeeting" class="ghost">Q Meeting</button>
           </div>
         </div>
 
@@ -467,7 +468,7 @@
           <input id="gAdd" placeholder="Search LEMMIQ username…" style="margin-top:6px">
           <div id="gAddResults" style="margin-top:6px"></div>
         </div>` : ''}
-        <div class="group-member-list">${(g.members || []).map(m => `<div class="v602-member-card">
+        <input id="v610MemberSearch" placeholder="Search group members"><div class="group-member-list">${(g.members || []).map(m => `<div class="v602-member-card">
           <div class="v602-member-left">${avatarHtml(m)}<span><strong>${esc(m.display_name)}</strong> <small>@${esc(m.username)}</small></span></div>
           <div class="v602-member-actions">
             <span class="v602-pill ${m.role === 'ADMIN' ? 'v602-pill-on' : 'v602-pill-off'}">${m.id === g.created_by ? 'Owner' : m.role}</span>
@@ -476,6 +477,7 @@
         </div>`).join('')}</div>
       </div>
 
+      <div class="v602-gi-panel ${initialTab==='media'?'active':''}" id="v602Gi-media"><div id="v610GroupMedia">Loading shared media…</div></div>
       <div class="v602-gi-panel ${initialTab==='perms'?'active':''}" id="v602Gi-perms">
         ${isAdmin ? `<div class="v602-box">
           <strong>Group Info &amp; Permissions</strong>
@@ -485,9 +487,10 @@
           <label class="v602-toggle"><span>🔒 Approve new members joining via link</span><input type="checkbox" id="v602ApprovalReq" ${meta?.approval_required ? 'checked' : ''}></label>
           <label class="v602-toggle"><span>🔗 Enable group invite link</span><input type="checkbox" id="v602InviteEnabled" ${meta?.invite_enabled !== false ? 'checked' : ''}></label>
           <button type="button" id="v602SaveMeta" class="primary full" style="margin-top:8px">Save Group Info &amp; Permissions</button>
-          <label class="upload" style="margin-top:10px;display:inline-block">🖼 Change group photo<input id="gPhoto" type="file" accept="image/*" hidden></label>
+          <button type="button" id="v610RemovePhoto" class="ghost">Remove photo</button><label class="upload" style="margin-top:10px;display:inline-block">🖼 Change group photo<input id="gPhoto" type="file" accept="image/*" hidden></label>
         </div>` : `<div class="v602-box"><p class="micro">Only group admins can edit group info, invite link permissions, and photo.</p></div>`}
 
+        <div class="v602-box" id="v610GroupPrefs"></div>
         <div class="v602-box">
           <strong>Q Assistant in Group</strong>
           <label style="margin-top:6px">AI mode<select id="gMode"><option>OFF</option><option>ASSIST</option><option>SUMMARY</option></select></label>
@@ -497,6 +500,7 @@
       </div>`);
 
     // Bind inner tabs
+    window.v610GroupInfo?.(g);
     document.querySelectorAll('[data-gi-tab]').forEach(btn => {
       btn.onclick = () => {
         const t = btn.dataset.giTab;
@@ -566,6 +570,7 @@
           }catch(err){ toast(err.message, true); }
         };
       });
+      byId('v610RemovePhoto').onclick=async()=>{if(!confirm('Remove group photo?'))return;try{await api('/v24/groups/'+g.id+'/photo',{method:'DELETE'});closeModal();await openGroup(g.id);toast('Group photo removed')}catch(e){toast(e.message,true)}};
       byId('gPhoto').onchange = async e => {
         const f = e.target.files[0]; if (!f) return;
         const fd = new FormData(); fd.append('file', f);

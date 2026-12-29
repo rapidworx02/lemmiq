@@ -177,6 +177,7 @@ function showApp(){
   else if(directViews.has(requested)) setView(requested);
   else refreshCurrent();
   if(window.refreshV28Access) window.refreshV28Access();
+  const pendingMeeting=sessionStorage.getItem("meeting610.pending");if(pendingMeeting&&/^[A-Za-z0-9_-]{20,64}$/.test(pendingMeeting)){sessionStorage.removeItem("meeting610.pending");location.assign("/web/meet/index.html#"+pendingMeeting)}
 }
 let conversationEpoch300=0;
 // Chat-list position stays in memory only and is keyed to the current user/filter.
@@ -244,7 +245,7 @@ function setView(name){
     money:["Money","Review and correct notification-derived payment insights."],
     me:["Me","Your profile photo, account and LEMMIQ access."],
     "q-economy":["Q Economy","Wallet, mining, subscriptions, referrals and Q Market."],
-    "q-predict":["Q Predict","Demo USDT predictions. Real USDT is locked."],
+    "q-predict":["Q Earning","Q Earning wallet · Predict, Trading Pools, Business Packages and Q Exchange."],
     "q-admin":["Q Admin","Treasury, Q Predict, USDT payments, marketplace and economy controls."],
     "q-creators":["Q Creators","Discover, follow and support professional creators."],
     "professional-inbox":["Professional Creator Inbox","Paid creator messages separate from your personal chats."]
@@ -340,6 +341,12 @@ async function connectSocket(){
           state.messages=state.messages.map(m=>m.id===p.data.id?p.data:m);renderMessages(false);
         }
         scheduleChatListRefresh();
+      }else if(p.type==="group_photo_updated"){
+        const gid=Number(p.group_id);
+        state.groupCache.delete(gid);scheduleChatListRefresh();
+        if(state.activeGroup?.id===gid){
+          try{const g=await api('/v24/groups/'+gid);if(state.activeGroup?.id===gid){state.activeGroup=g;$("groupAvatar").innerHTML=g.photo_url?`<img data-group-photo="${escapeHtml(g.photo_url)}" alt="">`:escapeHtml(initials(g.name));window.v610GroupPhotos?.()}}catch{}
+        }
       }else if(p.type==="group_meta_updated"){
         window.v602OnGroupMetaUpdated?.(p.group_id);
       }else if(p.type==="group_message"){
@@ -408,9 +415,9 @@ function renderChats(restore305=false){
   const normalRows=rows.length?rows.map(r=>{
     if(r.kind==="group"){
       const g=r.data;
-      const av=g.photo_url?`<span class="avatar"><img src="${escapeHtml(g.photo_url)}" alt=""></span>`:`<span class="avatar">${escapeHtml(initials(g.name))}</span>`;
+      const av=g.photo_url?`<span class="avatar"><img data-group-photo="${escapeHtml(g.photo_url)}" alt=""></span>`:`<span class="avatar">${escapeHtml(initials(g.name))}</span>`;
       return `<button class="chat-row ${state.activeGroup?.id===g.id?"active":""}" onclick="openGroup(${g.id})">${av}
-        <span class="body"><strong>${escapeHtml(g.name)}</strong><small>${g.member_count} members · ${escapeHtml(g.last_message||"New group")}</small></span>
+        <span class="body"><strong>${g.favourite?"⭐ ":""}${g.muted?"🔕 ":""}${escapeHtml(g.name)}</strong><small>${g.member_count} members · ${escapeHtml(g.last_message||"New group")}</small></span>
         ${g.unread?`<span class="badge">${g.unread}</span>`:""}</button>`;
     }
     const c=r.data,draft=c.draft_text?`Draft: ${c.draft_text}`:(c.last_message||"Start chatting");
@@ -1227,7 +1234,7 @@ async function openGroup(gid,pushHistory=true){
   document.body.classList.remove("v305-chat-list");
   if(known){
     $("groupName").textContent=known.name;$("groupMeta").textContent=`${known.member_count} members · Q ${known.ai_mode}`;
-    $("groupAvatar").innerHTML=known.photo_url?`<img src="${escapeHtml(known.photo_url)}" alt="">`:escapeHtml(initials(known.name));
+    $("groupAvatar").innerHTML=known.photo_url?`<img data-group-photo="${escapeHtml(known.photo_url)}" alt="">`:escapeHtml(initials(known.name));
   }
   if(cached&&cached.length)renderGroupMessages(true);
   else $("groupMessageList").innerHTML=`<div class="empty-state" style="padding:28px"><p class="micro">Loading latest messages…</p></div>`;
@@ -1243,7 +1250,7 @@ async function openGroup(gid,pushHistory=true){
   while(state.groupCache.size>25){state.groupCache.delete(state.groupCache.keys().next().value)}
   api(`/v24/groups/${gid}/read`,{method:"POST"}).catch(()=>{});
   $("groupName").textContent=g.name;$("groupMeta").textContent=`${g.member_count} members · Q ${g.ai_mode}`;
-  $("groupAvatar").innerHTML=g.photo_url?`<img src="${escapeHtml(g.photo_url)}" alt="">`:escapeHtml(initials(g.name));
+  $("groupAvatar").innerHTML=g.photo_url?`<img data-group-photo="${escapeHtml(g.photo_url)}" alt="">`:escapeHtml(initials(g.name));
   $("groupSuggestionCard").classList.add("hidden");$("groupSuggestionCard").replaceChildren();
   $("groupAssistBar").classList.toggle("hidden",g.ai_mode!=="ASSIST");renderGroupMessages(true);renderChats();
   if(pushHistory&&location.hash!==`#group-${gid}`)history.pushState({view:"chats",groupId:gid},"",`#group-${gid}`);
@@ -1255,7 +1262,7 @@ function renderGroupMessages(scrollToBottom=true){
     const d=friendlyDay(m.created_at);if(d!==day){html+=`<div class="date-separator"><span>${escapeHtml(d)}</span></div>`;day=d}
     const mine=m.sender_id===me,a=m.attachment,photo=Boolean(a?.media_id&&isImageAttachment(a));let attach="";
     if(a?.kind==="VOICE")attach=`<div class="voice-note"><button class="mini" onclick="loadVoice(${m.id},true,this)">▶ ${Math.round((a.duration_ms||0)/1000)}s</button></div>${a.transcript?`<div class="micro">Transcript: ${escapeHtml(a.transcript)}</div>`:""}`;
-    else if(a?.media_id&&isImageAttachment(a))attach=mediaPreviewHtml(m.id,a,true);
+    else if(a?.media_id&&isImageAttachment(a))attach=state.activeGroup?.media_visible===false?fileCard300(m.id,a,"group"):mediaPreviewHtml(m.id,a,true);
     else if(a?.media_id)attach=fileCard300(m.id,a,"group");
     html+=`<div class="msg ${mine?"mine":"theirs"}${photo?" v318-photo-msg":""}" data-mid="${m.id}"><div class="micro">${escapeHtml(m.sender?.display_name||"Member")}</div>${m.forwarded?`<div class="v318-forwarded">↗ Forwarded</div>`:""}${photo?attach:""}${(!photo||m.text)?`<div class="${photo?"v318-caption":""}">${escapeHtml(m.text)}</div>`:""}${photo?"":attach}<div class="meta"><span>${timeOnly(m.created_at)}</span></div></div>`;
   }

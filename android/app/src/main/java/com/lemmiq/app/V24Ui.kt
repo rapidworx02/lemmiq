@@ -72,11 +72,21 @@ fun V24Avatar(user:UserDto,size:Int=50){
 
 @Composable
 fun V24GroupAvatar(g:GroupDto,size:Int=50){
-    val url=g.photo_url?.let{if(it.startsWith("http"))it else "${BuildConfig.API_BASE_URL.trimEnd('/')}$it"}
-    Box(Modifier.size(size.dp).clip(CircleShape).background(V24Purple),contentAlignment=Alignment.Center){
-        if(url!=null)AsyncImage(model=url,contentDescription=g.name,modifier=Modifier.fillMaxSize())
+    val ctx=LocalContext.current
+    val token=SessionStore(ctx).token.orEmpty()
+    val url=g.photo_url?.takeIf{it.startsWith("/v24/groups/")}?.let{"${BuildConfig.API_BASE_URL.trimEnd('/')}$it"}
+    var failed by remember(url,token){mutableStateOf(false)}
+    var full by remember{mutableStateOf(false)}
+    val request=url?.let{ImageRequest.Builder(ctx).data(it).addHeader("Authorization","Bearer $token")
+        .memoryCachePolicy(coil.request.CachePolicy.DISABLED).diskCachePolicy(coil.request.CachePolicy.DISABLED).crossfade(true).build()}
+    Box(Modifier.size(size.dp).clip(CircleShape).background(V24Purple).then(if(size==40)Modifier.clickable{if(request!=null&&!failed)full=true} else Modifier),contentAlignment=Alignment.Center){
+        if(request!=null&&!failed)AsyncImage(model=request,contentDescription=g.name,modifier=Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop,onError={failed=true})
         else Text(g.name.firstOrNull()?.uppercase()?:"G",color=Color.White,fontWeight=FontWeight.Bold,fontSize=(size*.36).sp)
     }
+    if(full&&request!=null)Dialog(onDismissRequest={full=false}){Column{
+        AsyncImage(model=request,contentDescription=g.name,modifier=Modifier.fillMaxWidth().heightIn(min=200.dp,max=500.dp),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
+        TextButton({full=false}){Text("Close")}
+    }}
 }
 
 @Composable
@@ -165,7 +175,7 @@ fun V24Inbox(vm:LemmiqViewModel,onNewGroup:()->Unit,onAskQ:(String)->Unit,onQThr
                     Row(Modifier.fillMaxWidth().clickable{vm.openGroup(g)}.padding(horizontal=18.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically){
                         V24GroupAvatar(g,50)
                         Spacer(Modifier.width(11.dp))
-                        Column(Modifier.weight(1f)){Text(g.name,fontWeight=FontWeight.Bold);Text("${g.member_count} members · ${g.last_message?:"New group"}",color=V24Muted,fontSize=12.sp,maxLines=1)}
+                        Column(Modifier.weight(1f)){Text((if(g.favourite)"★ " else "")+(if(g.muted)"🔕 " else "")+g.name,fontWeight=FontWeight.Bold);Text("${g.member_count} members · ${g.last_message?:"New group"}",color=V24Muted,fontSize=12.sp,maxLines=1)}
                         Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(4.dp)){
                             if(!g.updated_at.isNullOrBlank())Text(v24InboxStamp(g.updated_at),fontSize=10.sp,color=if(g.unread>0)V24Purple else V24Muted)
                             if(g.unread>0)Badge{Text("${g.unread}")}
@@ -437,7 +447,7 @@ private fun V24GroupBubble(
     val mine=m.sender_id==vm.store.userId
     val ctx=LocalContext.current
     val a=m.attachment
-    val isPhoto=isLemmiqImageAttachmentV2102(a)
+    val isPhoto=isLemmiqImageAttachmentV2102(a)&&vm.activeGroup?.media_visible!=false
     val mediaId=a?.media_id
     var bitmap by remember(mediaId){mutableStateOf<android.graphics.Bitmap?>(null)}
     var mediaError by remember(m.id){mutableStateOf<String?>(null)}
@@ -586,10 +596,13 @@ private fun V24GroupSettings(vm:LemmiqViewModel,meta602:GroupMeta602Dto?=null,on
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                     FilterChip(tab==0,{tab=0},label={Text(if(reqCount>0)"🔗 Link ($reqCount)" else "🔗 Link",fontSize=10.sp,maxLines=1)},modifier=Modifier.weight(1f))
                     FilterChip(tab==1,{tab=1},label={Text("👥 (${g.members.size})",fontSize=10.sp,maxLines=1)},modifier=Modifier.weight(1f))
-                    FilterChip(tab==2,{tab=2},label={Text("⚙ Edit",fontSize=10.sp,maxLines=1)},modifier=Modifier.weight(1f))
+                    FilterChip(tab==2,{tab=2},label={Text("Settings",fontSize=10.sp,maxLines=1)},modifier=Modifier.weight(1f))
+                    FilterChip(tab==3,{tab=3},label={Text("Media",fontSize=10.sp,maxLines=1)},modifier=Modifier.weight(1f))
                 }
                 LazyColumn(Modifier.heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    item{OutlinedButton({Meeting610Activity.open(ctx,g.id)},Modifier.fillMaxWidth()){Text("Q Meeting")}}
                     when(tab){
+                        3->{item{Group610Media(g.id)}}
                         0->{
                             item{
                                 V602GroupInviteOverview(
@@ -613,6 +626,7 @@ private fun V24GroupSettings(vm:LemmiqViewModel,meta602:GroupMeta602Dto?=null,on
                         }
                         else->{
                             item{V602GroupPermissionsForm(vm,g,localMeta){localMeta=it;onMetaUpdated(it)}}
+                            item{Group610Prefs(g.id,onSaved={vm.refreshGroups()})}
                             if(g.role=="ADMIN")item{OutlinedButton({photoPicker.launch("image/*")},Modifier.fillMaxWidth()){Text("🖼 Change group photo")}}
                             item{
                                 Text("Q Assistant in Group",fontWeight=FontWeight.Bold,fontSize=13.sp)

@@ -1,4 +1,4 @@
-import os, re, json, uuid, asyncio
+import os, re, json, uuid, asyncio, hashlib
 from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, BackgroundTasks
 from fastapi.responses import StreamingResponse
@@ -59,8 +59,10 @@ def gjson(db,g,uid):
     for m in members:
         x=db.get(User,m.user_id)
         if x:out.append({**_user_json(x),"role":m.role})
-    return {"id":g.id,"name":g.name,"created_by":g.created_by,"has_photo":bool(g.photo_key),
-            "photo_url":f"/v24/groups/{g.id}/photo" if g.photo_key else None,"member_count":len(members),
+    from .group610 import GroupPrefs610
+    prefs=db.get(GroupPrefs610,{"group_id":g.id,"user_id":uid})
+    return {"id":g.id,"name":g.name,"created_by":g.created_by,"has_photo":bool(g.photo_key),"favourite":bool(prefs and prefs.favourite),"muted":bool(prefs and prefs.muted),"media_visible":prefs.media_visible if prefs else True,
+            "photo_url":f"/v24/groups/{g.id}/photo?v={hashlib.sha256(g.photo_key.encode()).hexdigest()[:16]}" if g.photo_key else None,"member_count":len(members),
             "role":next((x.role for x in members if x.user_id==uid),"MEMBER"),"ai_mode":s.ai_mode,"tone":s.tone,
             "last_message":last.text if last else None,"updated_at":g.updated_at.isoformat(),"unread":unread,"members":out}
 
@@ -260,6 +262,8 @@ def register_routes(current_user):
         g,gm=gmember(db,gid,u.id);enforce_group_can_send(db,gid,gm);m=GroupMessage(group_id=gid,sender_id=u.id,text=body.text.strip());g.updated_at=datetime.now(timezone.utc);db.add(m);db.commit();db.refresh(m);data=gmjson(db,m)
         await gpush(db,gid,{"type":"group_message","group_id":gid,"data":data})
         for x in db.scalars(select(GroupMember).where(GroupMember.group_id==gid,GroupMember.user_id!=u.id)).all():
+            from .group610 import muted
+            if muted(db,gid,x.user_id): continue
             background.add_task(push_service.notify_data,_push_tokens(db,x.user_id),{"type":"group","group_id":gid,"group_name":g.name,"sender_name":u.display_name,"body":m.text})
         return data
 
@@ -274,21 +278,27 @@ def register_routes(current_user):
         g,_=gadmin(db,gid,u.id)
         if not db.get(User,body.user_id):raise HTTPException(404,"User not found")
         if not db.get(GroupMember,{"group_id":gid,"user_id":body.user_id}):
-            db.add(GroupMember(group_id=gid,user_id=body.user_id));db.add(GroupSetting(group_id=gid,user_id=body.user_id));db.add(GroupRead(group_id=gid,user_id=body.user_id));db.commit()
+            from .group610 import record_change
+            db.add(GroupMember(group_id=gid,user_id=body.user_id));db.add(GroupSetting(group_id=gid,user_id=body.user_id));db.add(GroupRead(group_id=gid,user_id=body.user_id));record_change(db,gid,u.id,body.user_id,"ADDED");db.commit()
         return gjson(db,g,u.id)
 
     @router.put("/v24/groups/{gid}/members/{uid}")
     def group_role(gid:int,uid:int,body:RoleIn,u=Depends(current_user),db:Session=Depends(dep_db)):
         g,_=gadmin(db,gid,u.id)
+        if uid==g.created_by and body.role!="ADMIN":raise HTTPException(400,"Group owner must remain admin")
         if body.role not in {"ADMIN","MEMBER"}:raise HTTPException(400,"Invalid role")
         m=db.get(GroupMember,{"group_id":gid,"user_id":uid})
         if not m:raise HTTPException(404,"Member not found")
+        from .group610 import record_change
+        if m.role!=body.role:record_change(db,gid,u.id,uid,"PROMOTED" if body.role=="ADMIN" else "DEMOTED")
         m.role=body.role;db.commit();return gjson(db,g,u.id)
 
     @router.delete("/v24/groups/{gid}/members/{uid}")
     def group_remove(gid:int,uid:int,u=Depends(current_user),db:Session=Depends(dep_db)):
         g,_=gadmin(db,gid,u.id)
         if uid==g.created_by:raise HTTPException(400,"Group creator cannot be removed")
+        from .group610 import record_change
+        if db.get(GroupMember,{"group_id":gid,"user_id":uid}):record_change(db,gid,u.id,uid,"REMOVED")
         for cls in (GroupMember,GroupSetting,GroupRead):
             x=db.get(cls,{"group_id":gid,"user_id":uid})
             if x:db.delete(x)
@@ -299,13 +309,38 @@ def register_routes(current_user):
         g,_=gadmin(db,gid,u.id);mime=(file.content_type or "").split(";")[0].lower();data=await file.read(5*1024*1024+1)
         if mime not in {"image/jpeg","image/png","image/webp"}:raise HTTPException(415,"Use JPEG, PNG or WebP")
         if not data or len(data)>5*1024*1024:raise HTTPException(413,"Group photo must be 5 MB or less")
-        g.photo_key=media_store.store(data);db.commit();return gjson(db,g,u.id)
+        if mime=="image/jpeg" and not data.startswith(b"\xff\xd8\xff"):raise HTTPException(415,"Invalid JPEG")
+        if mime=="image/png" and not data.startswith(b"\x89PNG\r\n\x1a\n"):raise HTTPException(415,"Invalid PNG")
+        if mime=="image/webp" and not (data.startswith(b"RIFF") and data[8:12]==b"WEBP"):raise HTTPException(415,"Invalid WebP")
+        g.photo_key=media_store.store(data);db.commit()
+        await gpush(db,gid,{"type":"group_photo_updated","group_id":gid})
+        return gjson(db,g,u.id)
 
     @router.get("/v24/groups/{gid}/photo")
     def group_photo_get(gid:int,u=Depends(current_user),db:Session=Depends(dep_db)):
         g,_=gmember(db,gid,u.id)
         if not g.photo_key:raise HTTPException(404,"No group photo")
-        return StreamingResponse(media_store.stream(g.photo_key),media_type="image/jpeg")
+        source=iter(media_store.stream(g.photo_key))
+        first=next(source,b"")
+        if first.startswith(b"\xff\xd8\xff"):mime="image/jpeg"
+        elif first.startswith(b"\x89PNG\r\n\x1a\n"):mime="image/png"
+        elif first.startswith(b"RIFF") and first[8:12]==b"WEBP":mime="image/webp"
+        else:
+            if hasattr(source,"close"):source.close()
+            raise HTTPException(415,"Unsupported group photo")
+        def chunks():
+            try:
+                yield first
+                yield from source
+            finally:
+                if hasattr(source,"close"):source.close()
+        return StreamingResponse(chunks(),media_type=mime,headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"})
+
+    @router.delete("/v24/groups/{gid}/photo")
+    async def delete_group_photo(gid:int,u=Depends(current_user),db:Session=Depends(dep_db)):
+        g,_=gadmin(db,gid,u.id);g.photo_key=None;db.commit()
+        await gpush(db,gid,{"type":"group_photo_updated","group_id":gid})
+        return gjson(db,g,u.id)
 
     @router.post("/v24/groups/{gid}/suggest")
     def group_suggest(gid:int,u=Depends(current_user),db:Session=Depends(dep_db)):
@@ -356,6 +391,8 @@ def register_routes(current_user):
         key=media_store.store(payload);name=re.sub(r"[^A-Za-z0-9 .()\-]","_",(file.filename or "Attachment").split("/")[-1])[:190]
         m=GroupMessage(group_id=gid,sender_id=u.id,text=f"[{kind.title()}] {name}");g.updated_at=datetime.now(timezone.utc);db.add(m);db.flush();db.add(GroupMessageAttachment(message_id=m.id,kind=kind,object_key=key,original_name=name,mime_type=mime,size_bytes=len(payload)));db.commit();db.refresh(m);data=gmjson(db,m);await gpush(db,gid,{"type":"group_message","group_id":gid,"data":data})
         for x in db.scalars(select(GroupMember).where(GroupMember.group_id==gid,GroupMember.user_id!=u.id)).all():
+            from .group610 import muted
+            if muted(db,gid,x.user_id): continue
             background.add_task(push_service.notify_data,_push_tokens(db,x.user_id),{"type":"group","group_id":gid,"group_name":g.name,"sender_name":u.display_name,"body":m.text})
         return data
 
@@ -393,6 +430,8 @@ def register_routes(current_user):
         key=media_store.store(payload);transcript=await asyncio.to_thread(do_transcribe,payload,file.filename or "voice.webm",mime) if shield.group_allowed(db,gid,True) else ""
         m=GroupMessage(group_id=gid,sender_id=u.id,text="🎙 Voice message");g.updated_at=datetime.now(timezone.utc);db.add(m);db.flush();db.add(GroupMessageAttachment(message_id=m.id,kind="VOICE",object_key=key,original_name="voice-note",mime_type=mime,size_bytes=len(payload)));db.add(GroupVoiceNote(message_id=m.id,duration_ms=max(0,min(duration_ms,3600000)),transcript=transcript,transcribed_at=datetime.now(timezone.utc) if transcript else None));db.commit();db.refresh(m);data=gmjson(db,m);await gpush(db,gid,{"type":"group_message","group_id":gid,"data":data})
         for x in db.scalars(select(GroupMember).where(GroupMember.group_id==gid,GroupMember.user_id!=u.id)).all():
+            from .group610 import muted
+            if muted(db,gid,x.user_id): continue
             background.add_task(push_service.notify_data,_push_tokens(db,x.user_id),{"type":"group","group_id":gid,"group_name":g.name,"sender_name":u.display_name,"body":"🎙 Voice message"})
         return data
 
@@ -509,6 +548,8 @@ def register_routes(current_user):
             except Exception:pass
             try:
                 for x in db.scalars(select(GroupMember).where(GroupMember.group_id==gid,GroupMember.user_id!=u.id)).all():
+                    from .group610 import muted
+                    if muted(db,gid,x.user_id): continue
                     background.add_task(push_service.notify_data,_push_tokens(db,x.user_id),{"type":"group","group_id":gid,"group_name":gname,"sender_name":u.display_name,"body":"Forwarded message"})
             except Exception:pass
         return {"created":[d for d,_ in created],"groups":[d for d,_,_ in group_created],"count":len(created)+len(group_created)}

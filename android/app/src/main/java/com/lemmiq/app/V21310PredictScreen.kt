@@ -50,7 +50,7 @@ private suspend fun pqCall(ctx:Context,path:String,body:JSONObject?=null,method:
 }
 
 @Composable
-fun V21310PredictScreen(){
+fun V21310PredictScreen(onBusinessContact:(Int)->Unit={}){
     val ctx=LocalContext.current
     val scope=rememberCoroutineScope()
     val initial311=remember{PredictRoute311.pending}
@@ -64,6 +64,8 @@ fun V21310PredictScreen(){
     var historyReload311 by remember{mutableIntStateOf(0)}
     LaunchedEffect(Unit){PredictRoute311.pending=null}
     var tradingPreview300 by remember{mutableStateOf(false)}
+    var exchange610 by remember{mutableStateOf(false)}
+    var business610 by remember{mutableStateOf(false)}
     var demoMode by remember{mutableStateOf(initial311?.first!="REAL_Q")}
     var home by remember{mutableStateOf<JSONObject?>(null)}
     var demo by remember{mutableStateOf<JSONObject?>(null)}
@@ -154,26 +156,30 @@ fun V21310PredictScreen(){
 
     LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentPadding=PaddingValues(12.dp,12.dp,12.dp,24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        item{Text("Q Predict",fontSize=22.sp,fontWeight=FontWeight.Bold)}
+        item{Text("Q Earning",fontSize=22.sp,fontWeight=FontWeight.Bold)}
         item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            FilterChip(!tradingPreview300,{tradingPreview300=false},label={Text("Predict")},modifier=Modifier.weight(1f))
-            FilterChip(tradingPreview300,{tradingPreview300=true;selected=null;buyOpen=false;showHistory=false},label={Text("AI Trading Pools",fontSize=11.sp)},modifier=Modifier.weight(1f))
+            FilterChip(!tradingPreview300&&!business610&&!exchange610,{tradingPreview300=false;exchange610=false;business610=false},label={Text("Q Predict")},modifier=Modifier.weight(1f))
+            FilterChip(tradingPreview300,{tradingPreview300=true;business610=false;exchange610=false;selected=null;buyOpen=false;showHistory=false},label={Text("Q Trading Pools",fontSize=11.sp)},modifier=Modifier.weight(1f))
         }}
-        if(tradingPreview300){item{V300TradingPreview(config300?.optDouble("reference_usdt_per_q",0.0)?:0.0,config300?.optDouble("available_q",Double.NaN)?:Double.NaN)}}else{
-        item{Column(verticalArrangement=Arrangement.spacedBy(2.dp)){
+        item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            FilterChip(business610,{business610=true;exchange610=false;tradingPreview300=false;selected=null;buyOpen=false;showHistory=false},label={Text("Business Packages",fontSize=11.sp)},modifier=Modifier.weight(1f))
+            FilterChip(exchange610,{exchange610=true;business610=false;tradingPreview300=false;demoMode=false;selected=null},label={Text("Q Exchange")},modifier=Modifier.weight(1f))
+        }}
+        if(business610){item{Business610(onBusinessContact)}}else if(tradingPreview300){item{V300TradingPreview(config300?.optDouble("reference_usdt_per_q",0.0)?:0.0,config300?.optDouble("available_q",Double.NaN)?:Double.NaN)}}else{
+        if(!exchange610)item{Column(verticalArrangement=Arrangement.spacedBy(2.dp)){
             Text("Wallet mode",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 FilterChip(demoMode,{demoMode=true;target311=null;historyOffset311=0;selected=null;buyOpen=false;showHistory=false},label={Text("Demo")},modifier=Modifier.weight(1f))
                 FilterChip(!demoMode,{demoMode=false;target311=null;historyOffset311=0;selected=null;buyOpen=false;showHistory=false},label={Text("Q Wallet")},modifier=Modifier.weight(1f))
             }
         }}
-        if(!accessible311){item{V317ZeroPiiVerifyCard(home,onRefresh={refresh()},onDemo={demoMode=true})}}
+        if(!accessible311){item{V317ZeroPiiVerifyCard(home,onRefresh={refresh()},onDemo={exchange610=false;demoMode=true})}}
         if(accessible311){
         item{
             Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF29215F)),shape=RoundedCornerShape(21.dp)){
                 Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                    Text(if(demoMode)"PRACTICE · NO CASH VALUE" else "DEDICATED Q PREDICT WALLET",color=Color(0xFFDCD5FF),fontSize=10.sp,fontWeight=FontWeight.Bold)
-                    Text(if(demoMode)"Demo predictions" else "Q Predict Wallet",color=Color.White,fontWeight=FontWeight.Black,fontSize=20.sp)
+                    Text(if(demoMode)"PRACTICE · NO CASH VALUE" else "DEDICATED Q EARNING WALLET",color=Color(0xFFDCD5FF),fontSize=10.sp,fontWeight=FontWeight.Bold)
+                    Text(if(demoMode)"Demo predictions" else "Q Earning Wallet",color=Color.White,fontWeight=FontWeight.Black,fontSize=20.sp)
                     Text(if(source==null)"—" else if(demoMode)"${pqNumber(source.optDouble("available",0.0))} Demo USDT" else "${pqNumber(source.optDouble("available_q",0.0))} Q",
                         color=Color.White,fontWeight=FontWeight.Black,fontSize=22.sp)
                     Text(if(demoMode)"Locked: ${source?.let{pqNumber(it.optDouble("locked",0.0))}?:"—"} Demo USDT · No cash value" else "Locked: ${pqNumber(source?.optDouble("locked_q",0.0)?:0.0)} Q · Main Q Economy wallet is separate",
@@ -189,14 +195,15 @@ fun V21310PredictScreen(){
                 Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
                     Text("Reference: ${pqNumber(home?.optDouble("reference_usdt_per_q",0.0)?:0.0)} USDT/Q",fontSize=12.sp)
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        Button(onClick={buyOpen=true}){Text("Buy Q · USDT")}
+                        if(exchange610)Button(onClick={buyOpen=true}){Text("Buy Q · USDT")}
                         OutlinedButton(onClick={showHistory=true}){Text("Activity")}
                     }
                     V21312PredictStatusCard()
                 }
             }
         }
-        if(!demoMode)item{V21311PredictExtras(onWalletChanged={refresh()})}
+        if(!demoMode&&exchange610)item{V21311PredictExtras(onWalletChanged={refresh()})}
+        if(!exchange610){
         item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
             FilterChip(!my311,{my311=false;target311=null},label={Text("Markets")},modifier=Modifier.weight(1f))
             FilterChip(my311,{my311=true;target311=null;historyOffset311=0},label={Text("My Predictions")},modifier=Modifier.weight(1f))
@@ -287,6 +294,7 @@ fun V21310PredictScreen(){
         }
         item{OutlinedButton(onClick={refresh()}){Text("Refresh wallet and markets")}}
         } // market list
+        } // exchange uses same wallet only
         } // accessible wallet
         if(admin!=null)item{V21314CricketAdminCard()}
         // V301: official broadcasts have moved to More → Communication Centre.

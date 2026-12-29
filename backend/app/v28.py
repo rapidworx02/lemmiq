@@ -21,7 +21,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import RedirectResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func, select
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func, select, update
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .database import Base
@@ -506,63 +506,57 @@ def _ledger(
     )
 
 
+def _wallet_delta(db, cls, key, delta, error="Insufficient Q reserve"):
+    """Atomic conditional balance update, shared by existing and meeting ledger paths."""
+    if not delta: return
+    db.flush()
+    pk = cls.user_id if cls is QUserWallet else cls.key
+    stmt = update(cls).where(pk == key)
+    if delta < 0: stmt = stmt.where(cls.balance_micros >= -delta)
+    result = db.execute(stmt.values(balance_micros=cls.balance_micros + delta, updated_at=_now()),
+                        execution_options={"synchronize_session":"fetch"})
+    if result.rowcount != 1: raise HTTPException(409,error)
+
+
 def _system_to_user(db: Session, system_key: str, uid: int, amount: int, kind: str, reference: str = "", note: str = "", usd_cents: int | None = None):
-    if amount <= 0:
-        return
-    sw = _system(db, system_key)
-    uw = _raw_user_wallet(db, uid)
-    if sw.balance_micros < amount:
-        raise HTTPException(409, f"{system_key} treasury does not have enough Q")
-    sw.balance_micros -= amount
-    sw.updated_at = _now()
-    uw.balance_micros += amount
-    uw.updated_at = _now()
-    _ledger(db, kind, amount, from_system=system_key, to_user=uid, reference=reference, note=note, usd_cents=usd_cents)
-    # V2.10.7.4: LEMMIQ-generated rewards consume the current package
-    # earning-cap cycle. Refunds/transfers/marketplace payouts are excluded.
-    try:
-        from .v21074_q_economy import capture_qualifying_reward
-        capture_qualifying_reward(db, uid, amount, kind, reference=reference, note=note)
-    except ImportError:
-        pass
+    with db.begin_nested():
+        if amount <= 0:return
+        _raw_user_wallet(db, uid); _system(db, system_key)
+        # Lock wallet before reserve consistently with user-to-system transfers.
+        _wallet_delta(db,QUserWallet,uid,amount)
+        _wallet_delta(db,QSystemWallet,system_key,-amount,f"{system_key} treasury does not have enough Q")
+        _ledger(db, kind, amount, from_system=system_key, to_user=uid, reference=reference,note=note,usd_cents=usd_cents)
+        try:
+            from .v21074_q_economy import capture_qualifying_reward
+            capture_qualifying_reward(db,uid,amount,kind,reference=reference,note=note)
+        except ImportError:pass
 
 
 def _user_to_system(db: Session, uid: int, system_key: str, amount: int, kind: str, reference: str = "", note: str = ""):
-    if amount <= 0:
-        return
-    uw = _raw_user_wallet(db, uid)
-    sw = _system(db, system_key)
-    if uw.balance_micros < amount:
-        raise HTTPException(409, "Not enough Q")
-    uw.balance_micros -= amount
-    uw.updated_at = _now()
-    sw.balance_micros += amount
-    sw.updated_at = _now()
-    _ledger(db, kind, amount, from_user=uid, to_system=system_key, reference=reference, note=note)
+    with db.begin_nested():
+        if amount<=0:return
+        _raw_user_wallet(db,uid);_system(db,system_key)
+        _wallet_delta(db,QUserWallet,uid,-amount,"Not enough Q")
+        _wallet_delta(db,QSystemWallet,system_key,amount)
+        _ledger(db,kind,amount,from_user=uid,to_system=system_key,reference=reference,note=note)
 
 
 def _system_to_system(db: Session, from_key: str, to_key: str, amount: int, kind: str, reference: str = "", note: str = ""):
-    if from_key == to_key:
-        raise HTTPException(422, "Source and destination wallets must differ")
-    a, b = _system(db, from_key), _system(db, to_key)
-    if a.balance_micros < amount:
-        raise HTTPException(409, f"{from_key} does not have enough Q")
-    a.balance_micros -= amount
-    b.balance_micros += amount
-    a.updated_at = b.updated_at = _now()
-    _ledger(db, kind, amount, from_system=from_key, to_system=to_key, reference=reference, note=note)
+    with db.begin_nested():
+        if from_key==to_key:raise HTTPException(422,"Source and destination wallets must differ")
+        if amount<=0:return
+        _system(db,from_key);_system(db,to_key)
+        for key,delta in sorted(((from_key,-amount),(to_key,amount))):_wallet_delta(db,QSystemWallet,key,delta,f"{from_key} does not have enough Q")
+        _ledger(db,kind,amount,from_system=from_key,to_system=to_key,reference=reference,note=note)
 
 
 def _user_to_user(db: Session, from_uid: int, to_uid: int, amount: int, kind: str, note: str = ""):
-    if from_uid == to_uid:
-        raise HTTPException(422, "Cannot transfer Q to yourself")
-    a, b = _raw_user_wallet(db, from_uid), _raw_user_wallet(db, to_uid)
-    if a.balance_micros < amount:
-        raise HTTPException(409, "Not enough Q")
-    a.balance_micros -= amount
-    b.balance_micros += amount
-    a.updated_at = b.updated_at = _now()
-    _ledger(db, kind, amount, from_user=from_uid, to_user=to_uid, note=note)
+    with db.begin_nested():
+        if from_uid==to_uid:raise HTTPException(422,"Cannot transfer Q to yourself")
+        if amount<=0:return
+        _raw_user_wallet(db,from_uid);_raw_user_wallet(db,to_uid)
+        for key,delta in sorted(((from_uid,-amount),(to_uid,amount))):_wallet_delta(db,QUserWallet,key,delta,"Not enough Q")
+        _ledger(db,kind,amount,from_user=from_uid,to_user=to_uid,note=note)
 
 
 def _ensure_user_wallet(db: Session, uid: int) -> QUserWallet:

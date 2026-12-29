@@ -270,7 +270,7 @@ private fun Home(vm:LemmiqViewModel){
     val nav=listOf(
         Triple(0,"💬","Chats"),
         Triple(2,"Q+","Q Economy"),
-        Triple(3,"◈","Q Predict"),
+        Triple(3,"◈","Q Earning"),
         Triple(4,"📞","Calls"),
         Triple(5,"☰","More")
     )
@@ -369,7 +369,7 @@ private fun Home(vm:LemmiqViewModel){
                     onUpdates317={chatsUpdatesOpen317=true})
                     1->V304CreatorsHome(vm)
                     2->V28QEconomyScreen(vm)
-                    3->V21310PredictScreen()
+                    3->V21310PredictScreen(onBusinessContact={uid->vm.start(uid);tab=0})
                     4->V241CallsScreen(vm)
                     else->V24Inbox(vm,onNewGroup={newGroup=true},onAskQ={prompt->
                         qThreadOpen=false;qFullScreen=true

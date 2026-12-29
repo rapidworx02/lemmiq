@@ -120,7 +120,8 @@ data class GroupMemberDto(val id:Int=0,val username:String="",val display_name:S
 data class GroupDto(
     val id:Int=0,val name:String="",val created_by:Int=0,val has_photo:Boolean=false,val photo_url:String?=null,
     val member_count:Int=0,val role:String="MEMBER",val ai_mode:String="ASSIST",val tone:String="Natural",
-    val last_message:String?=null,val updated_at:String?=null,val unread:Int=0,val members:List<GroupMemberDto> = emptyList()
+    val last_message:String?=null,val updated_at:String?=null,val unread:Int=0,val members:List<GroupMemberDto> = emptyList(),
+    val favourite:Boolean=false,val muted:Boolean=false,val media_visible:Boolean=true
 )
 data class GroupMessageDto(
     val id:Int=0,val group_id:Int=0,val sender_id:Int=0,val sender:UserDto?=null,val text:String="",

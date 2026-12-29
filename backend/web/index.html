@@ -72,7 +72,8 @@
   <link rel="stylesheet" href="/web/v317_features.css?v=3.1.7-r1">
   <link rel="stylesheet" href="/web/v318_networker.css?v=3.1.8-r1">
   <link rel="stylesheet" href="/web/v502_ui_polish.css?v=6.0.2">
-  <link rel="stylesheet" href="/web/v602_groups.css?v=6.0.3">
+  <link rel="stylesheet" href="/web/v602_groups.css?v=6.1.0">
+  <link rel="stylesheet" href="/web/connect610.css?v=6.1.0">
 </head>
 <body>
   <div class="orb orb-a"></div>
@@ -84,7 +85,7 @@
       <div class="v502-brand-logo-wrap">
         <img class="v502-brand-svg v502-logo-light" src="/web/brand-logo-light.svg?v=5.0.2" alt="LEMMIQ — Stop Searching. Ask Q.">
         <img class="v502-brand-svg v502-logo-dark" src="/web/brand-logo-dark.svg?v=5.0.2" alt="LEMMIQ — Stop Searching. Ask Q.">
-        <span class="v502-ver-pill">Social IQ Messenger · V6.0.3</span>
+        <span class="v502-ver-pill">Social IQ Messenger · V6.1.0</span>
       </div>
       <h1>Stop Searching. Ask Q.</h1>
       <p>Private chat, smart Q assistant, scam verification, Q Shield, Q Predict &amp; AI Trading Pools — fast in any browser.</p>
@@ -121,13 +122,13 @@
     <aside class="sidebar glass">
       <div class="brand-row">
         <img src="/web/brand-icon.png?v=5.0.2" alt="LEMMIQ">
-        <div><strong>LEMMI<span class="v502-q-grad">Q</span></strong><small>Stop Searching. Ask Q. · V6.0.3</small></div>
+        <div><strong>LEMMI<span class="v502-q-grad">Q</span></strong><small>Stop Searching. Ask Q. · V6.1.0</small></div>
       </div>
       <nav id="nav">
         <button data-view="chats" class="active"><span>💬</span>Chats</button>
         <button data-view="q-creators"><span>✦</span>Creators</button>
         <button data-view="q-economy"><span>Q+</span>Q Economy</button>
-        <button data-view="q-predict"><span>◈</span>Q Predict</button>
+        <button data-view="q-predict"><span>◈</span>Q Earning</button>
         <button data-view="calls"><span>📞</span>Calls</button>
         <button data-view="more"><span>☰</span>More</button>
       </nav>
@@ -387,13 +388,15 @@
 
       <section id="view-q-predict" class="view v21310-active">
         <div id="v21310PredictRoot">
-          <div class="v300-predict-switch" role="group" aria-label="Q Predict mode">
-            <button type="button" class="ghost" data-v303-mode="predict" aria-pressed="true">Predict</button>
-            <button type="button" class="ghost" data-v303-mode="trading" aria-pressed="false">AI Trading Pools</button>
+          <div class="v300-predict-switch" role="group" aria-label="Q Earning sections">
+            <button type="button" class="ghost" data-v303-mode="predict" aria-pressed="true">Q Predict</button>
+            <button type="button" class="ghost" data-v303-mode="trading" aria-pressed="false">Q Trading Pools</button>
+            <button type="button" class="ghost" data-v303-mode="business" aria-pressed="false">Business Packages</button>
+            <button type="button" class="ghost" data-v303-mode="exchange" aria-pressed="false">Q Exchange</button>
           </div>
           <div id="v303PredictContent"><p role="status">Loading predictions…</p></div>
-          <section id="v300Trading" hidden></section>
-          <small class="v303-build">Q Predict UI · 3.1.4</small>
+          <section id="v300Trading" hidden></section><section id="v610Business" hidden></section>
+          <small class="v303-build">Q Earning · V6.1.0</small>
         </div>
         <div class="v29-predict-hero glass">
           <div><span class="eyebrow">LEMMIQ Q PREDICT</span><h2>Predict what happens next.</h2><p>Prediction markets use your LEMMIQ Q wallet. Stakes, payouts and refunds appear in Q Activity.</p></div>
@@ -410,7 +413,7 @@
       <section id="view-calls" class="view">
         <!-- V21317_COMPACT_CALLS -->
         <div class="calls317-shell glass">
-          <div class="calls317-head"><h3>Calls</h3><button id="refreshCallsBtn" class="ghost" title="Refresh call history">↻ Refresh</button></div>
+          <div class="calls317-head"><h3>Calls</h3><a class="ghost" href="/web/meet/index.html" target="_blank" rel="noopener">Q Meetings</a><button id="refreshCallsBtn" class="ghost" title="Refresh call history">↻ Refresh</button></div>
           <div class="calls317-controls">
             <button id="calls317All" class="active" type="button">All</button>
             <button id="calls317Missed" type="button">Missed</button>
@@ -597,7 +600,7 @@
         </div>
       </section>
 
-      <section id="view-q-admin" class="view">
+      <section id="view-q-admin" class="view"><details class="card glass" id="v610Admin"><summary>Q Meetings &amp; Business Marketplace (Master Admin)</summary><div id="v610AdminContent"></div></details>
           <article id="v307Gate" class="card glass"><h2>Q Admin</h2><p id="v307GateText" role="status">Checking admin access…</p><button id="v307GateRetry" type="button" class="ghost">Retry</button></article>
 <article id="v306Admin" class="card glass"><h2>Q Predict Market Management Centre</h2><p class="micro">Recent markets across categories. Closing early stops new predictions; the original result-verification deadline remains unchanged.</p><button class="primary" id="v306Refresh" type="button">Load / refresh markets</button><div class="v306-filter"><input id="v306Search" placeholder="Search market ID or question"><select id="v306Status"><option value="">All statuses</option><option>LIVE</option><option>SUSPENDED</option><option>CLOSED</option><option>REVIEW</option><option>DRAFT</option><option>RESOLVED</option><option>VOID</option><option>ARCHIVED</option></select><select id="v306Category"><option value="">All categories</option></select></div><button class="ghost" type="button" hidden id="v306Bulk">Close selected (0)</button><p id="v306MarketStatus" role="status"></p><div id="v306Markets"></div></article>
 <article id="v306Calling" class="card glass"><h2>Calling policy · Master Admin</h2><button class="ghost" type="button" id="v306CallingLoad">Load current setting</button><label><input type="checkbox" id="v306PaidOnly"> Require active Q Starter Pack or higher for outgoing personal calls</label><button type="button" disabled class="primary" id="v306CallingSave">Save calling policy</button><p id="v306CallStatus" role="status"></p></article>
@@ -722,7 +725,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js" defer></script>
   <script src="/web/safe5.js?v=5.0.1" defer></script>
-  <script src="/web/app.js?v=6.0.3" defer></script>
+  <script src="/web/app.js?v=6.1.0" defer></script>
   <script src="/web/v28.js?v=5.0.2-r1" defer></script>
   <script src="/web/v29.js?v=3.0.7" defer></script>
   <script src="/web/v2104.js?v=2.10.7" defer></script>
@@ -739,7 +742,7 @@
   <!-- V301: legacy height observer removed; compact viewport owns conversation geometry. -->
   <script src="/web/v2122_image_edit.js?v=2.13.18" defer></script>
   <script src="/web/v2123_support.js?v=2.12.3" defer></script>
-  <script src="/web/v2124_admin_layout.js?v=3.1.8-r1" defer></script>
+  <script src="/web/v2124_admin_layout.js?v=6.1.0" defer></script>
   <script src="/web/v213_creators.js?v=3.0.4" defer></script>
   <script src="/web/v213_creators_admin.js?v=2.13.5.4" defer></script>
   <script src="/web/v2131_exclusives.js?v=2.13.5.6" defer></script>
@@ -753,26 +756,27 @@
   <script src="/web/v2137_notifications.js?v=2.13.7" defer></script>
   <script src="/web/v2138_messenger.js?v=2.13.8" defer></script>
   <!-- V21310_PREDICT_Q: updated Q Predict wallet replaces old flat Demo screen -->
-  <script src="/web/v21310_predict_q.js?v=5.0.2-r1" defer></script>
+  <script src="/web/v21310_predict_q.js?v=6.1.0" defer></script>
   <script src="/web/v21310_nav_fix.js?v=2.13.10" defer></script>
   <!-- V21311_RELEASE -->
-  <script src="/web/v21311_upgrade.js?v=3.0.7" defer></script>
+  <script src="/web/v21311_upgrade.js?v=6.1.0" defer></script>
   <script src="/web/v21312_predict_q.js?v=3.1.2-qr-r5" defer></script>
   <script src="/web/v21313_predict_orders.js?v=2.13.13" defer></script>
   <script src="/web/v21314_cricket.js?v=3.0.7" defer></script>
   <script src="/web/v21317_calls.js?v=2.13.17" defer></script>
   <script src="/web/v21317_ui.js?v=3.0.0" defer></script>
   <script src="/web/v21318_media.js?v=2.13.18" defer></script>
-  <script src="/web/v300.js?v=6.0.3" defer></script>
+  <script src="/web/v300.js?v=6.1.0" defer></script>
   <script src="/web/v306.js?v=3.0.7" defer></script>
   <script src="/web/v301_admin.js?v=3.0.1" defer></script>
   <script src="/web/v307_admin.js?v=3.1.5-r1" defer></script>
-  <script src="/web/v313_trading.js?v=3.1.6-r1" defer></script>
+  <script src="/web/v313_trading.js?v=6.1.0" defer></script>
   <script src="/web/v314_ui_polish.js?v=6.0.1" defer></script>
   <script src="/web/v315_smart_ui.js?v=3.1.5-r1" defer></script>
   <script src="/web/v317_features.js?v=3.1.7-r1" defer></script>
   <script src="/web/v318_networker.js?v=3.1.8-r3" defer></script>
-  <script src="/web/v602_groups.js?v=6.0.3" defer></script>
+  <script src="/web/v602_groups.js?v=6.1.0" defer></script>
+  <script src="/web/connect610.js?v=6.1.0" defer></script>
 </body>
 </html>
 <!-- V21318_MEDIA_INSTALLED -->

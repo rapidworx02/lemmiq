@@ -1015,7 +1015,8 @@ class LemmiqViewModel(app:Application):AndroidViewModel(app){
 
     // ---------------- V2.4 Groups ----------------
     fun refreshGroups()=viewModelScope.launch{
-        runCatching{api.groups()}.onSuccess{groups=it}.onFailure{error=it.message}
+        val token=store.token
+        runCatching{api.groups()}.onSuccess{updated->if(token==store.token){groups=updated;val current=activeGroup; if(current!=null)activeGroup=updated.firstOrNull{it.id==current.id}?:current}}.onFailure{if(token==store.token)error=it.message}
     }
     fun createGroup(name:String,memberIds:List<Int>,onCreated:(GroupDto)->Unit={})=viewModelScope.launch{
         if(name.isBlank()||memberIds.isEmpty())return@launch
@@ -1438,6 +1439,7 @@ class LemmiqViewModel(app:Application):AndroidViewModel(app){
                         refreshChats()
                     }
                 }
+                if(map["type"]?.toString() in setOf("group_photo_updated","group_meta_updated")){refreshGroups()}
                 if(map["type"]?.toString()=="group_message"){
                     val gid=(map["group_id"] as? Number)?.toInt()?:return
                     val m=gson.fromJson(gson.toJson(map["data"]),GroupMessageDto::class.java)

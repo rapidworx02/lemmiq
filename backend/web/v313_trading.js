@@ -123,7 +123,7 @@
     const meta=phaseMeta(sched);
     host.innerHTML=`
       <section class="v302-preview-wallet">
-        <div class="tp313-row"><small>Q Predict Wallet · Shared for AI Trading Pools</small><button type="button" class="ghost" id="tp313Refresh">↻ Refresh</button></div>
+        <div class="tp313-row"><small>Q Earning Wallet · Shared for AI Trading Pools</small><button type="button" class="ghost" id="tp313Refresh">↻ Refresh</button></div>
         <div class="tp313-wallet-grid">
           <div class="tp313-stat"><small>Available Q</small><strong>${fmt(h.available_q,4)} Q</strong></div>
           <div class="tp313-stat"><small>Locked in Pools</small><strong>${fmt(h.locked_in_pools_q,4)} Q</strong></div>
@@ -177,7 +177,7 @@
     });
     host.querySelectorAll('[data-tp313-cancel]').forEach(b=>b.onclick=async()=>{
       const aid=Number(b.dataset.tp313Cancel);
-      if(!confirm('Cancel this pending/queued entry and refund 100% to your Q Predict wallet?'))return;
+      if(!confirm('Cancel this pending/queued entry and refund 100% to your Q Earning wallet?'))return;
       b.disabled=true;
       try{
         await tapi(`/allocations/${aid}/cancel`,{method:'POST',body:'{}'});

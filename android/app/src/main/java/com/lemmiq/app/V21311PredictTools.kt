@@ -66,7 +66,7 @@ fun V21311PredictExtras(onWalletChanged:()->Unit={}){
         history=runCatching{v11Api(ctx,"/v21311/redeem/mine")}.getOrNull()
     }
     Column(verticalArrangement=Arrangement.spacedBy(9.dp)){
-        Text("Q Predict wallet operations",fontWeight=FontWeight.Bold)
+        Text("Q Earning wallet operations",fontWeight=FontWeight.Bold)
         Button(onClick={open=true},modifier=Modifier.fillMaxWidth()) {Text("Sell Q · Withdraw USDT")}
         Text("Payment out: USDT – TRON (TRC20) or USDT – BNB Smart Chain (BEP20). Independent of Q Economy.",style=MaterialTheme.typography.bodySmall)
         history?.optJSONArray("requests")?.let{a->

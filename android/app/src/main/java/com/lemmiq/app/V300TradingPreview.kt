@@ -137,7 +137,7 @@ fun V300TradingPreview(reference: Double, available: Double = Double.NaN) {
     val isQueueMode = h?.optString("entry_mode") == "QUEUE_FOR_SUNDAY" || sched?.optBoolean("effective_entry_open", false) != true
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Shared Q Predict Wallet Header
+        // Shared Q Earning Wallet Header
         Card(
             Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -145,7 +145,7 @@ fun V300TradingPreview(reference: Double, available: Double = Double.NaN) {
         ) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Q Predict Wallet · AI Trading Pools", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Q Earning Wallet · AI Trading Pools", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     TextButton(onClick = { reloadKey++ }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
                         Text("↻ Refresh", fontSize = 12.sp)
                     }
@@ -161,7 +161,7 @@ fun V300TradingPreview(reference: Double, available: Double = Double.NaN) {
                     }
                 }
                 if (refRate.isFinite() && refRate > 0.0) {
-                    Text("Reference: ${tpFmt(refRate, 6)} USDT/Q · Shared Q Predict wallet", fontSize = 11.sp)
+                    Text("Reference: ${tpFmt(refRate, 6)} USDT/Q · Shared Q Earning wallet", fontSize = 11.sp)
                 }
             }
         }
@@ -492,7 +492,7 @@ fun V300TradingPreview(reference: Double, available: Double = Double.NaN) {
         AlertDialog(
             onDismissRequest = { if (!busy) cancelAlloc = null },
             title = { Text("Cancel Sunday Entry?") },
-            text = { Text("Refund ${tpFmt(a.optDouble("active_q"), 4)} Q from ${a.optString("pool_name")} back to your Q Predict wallet?") },
+            text = { Text("Refund ${tpFmt(a.optDouble("active_q"), 4)} Q from ${a.optString("pool_name")} back to your Q Earning wallet?") },
             confirmButton = {
                 Button(
                     enabled = !busy,

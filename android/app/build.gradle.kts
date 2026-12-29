@@ -60,8 +60,8 @@ android {
         manifestPlaceholders["appLabel"] = "LEMMIQ"
         minSdk=26
         targetSdk=37
-        versionCode=118
-        versionName="6.0.3"
+        versionCode=119
+        versionName="6.1.0"
         buildConfigField("String", "API_BASE_URL", "\"${lemmiqApiBaseUrl}\"")
         buildConfigField("boolean", "FCM_CONFIGURED", lemmiqFirebaseConfigured.toString())
     }
@@ -152,7 +152,7 @@ dependencies {
 // Pin the shipped Shield client to this APK. API calls still target the configured LEMMIQ origin.
 val bundleShield by tasks.registering(Sync::class) {
     from(rootProject.file("../backend/web")) {
-        include("life/**","brand-icon.png","shield/**","safe5.js","icon-192.png")
+        include("life/**","meet/**","brand-icon.png","shield/**","safe5.js","icon-192.png")
     }
     into(layout.buildDirectory.dir("shieldAssets/web"))
 }

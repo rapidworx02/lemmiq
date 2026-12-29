@@ -438,6 +438,8 @@ def register_groups602(app, current_user, get_db, push_fn):
             await _broadcast_group(db, g.id, {"type": "group_meta_updated", "group_id": g.id})
             return {"status": "PENDING_APPROVAL", "group_id": g.id, "group_name": g.name, "request_id": req.id}
 
+        from .group610 import record_change
+        record_change(db,g.id,u.id,u.id,"JOINED")
         db.add(GroupMember(group_id=g.id, user_id=u.id, role="MEMBER"))
         if not db.get(GroupSetting, {"group_id": g.id, "user_id": u.id}):
             db.add(GroupSetting(group_id=g.id, user_id=u.id))
@@ -509,6 +511,8 @@ def register_groups602(app, current_user, get_db, push_fn):
         if body.action == "APPROVE":
             req.status = "APPROVED"
             if not db.get(GroupMember, {"group_id": g.id, "user_id": req.user_id}):
+                from .group610 import record_change
+                record_change(db,g.id,u.id,req.user_id,"APPROVED")
                 db.add(GroupMember(group_id=g.id, user_id=req.user_id, role="MEMBER"))
             if not db.get(GroupSetting, {"group_id": g.id, "user_id": req.user_id}):
                 db.add(GroupSetting(group_id=g.id, user_id=req.user_id))
@@ -604,6 +608,8 @@ def register_groups602(app, current_user, get_db, push_fn):
         data = _msg_payload(db, gm)
         await _broadcast_group(db, g.id, {"type": "group_message", "group_id": g.id, "data": data})
         for x in db.scalars(select(GroupMember).where(GroupMember.group_id == g.id, GroupMember.user_id != u.id)).all():
+            from .group610 import muted
+            if muted(db,g.id,x.user_id): continue
             background.add_task(
                 push_service.notify_data,
                 _push_tokens(db, x.user_id),
@@ -646,6 +652,8 @@ def register_groups602(app, current_user, get_db, push_fn):
         await _broadcast_group(db, g.id, {"type": "group_message", "group_id": g.id, "data": data})
         await _broadcast_group(db, g.id, {"type": "group_meta_updated", "group_id": g.id})
         for x in db.scalars(select(GroupMember).where(GroupMember.group_id == g.id, GroupMember.user_id != u.id)).all():
+            from .group610 import muted
+            if muted(db,g.id,x.user_id): continue
             background.add_task(
                 push_service.notify_data,
                 _push_tokens(db, x.user_id),
@@ -723,6 +731,8 @@ def register_groups602(app, current_user, get_db, push_fn):
     async def leave_group(gid: int, u: User = Depends(current_user), db: Session = Depends(get_db)):
         g, m = _gmember(db, gid, u.id)
         was_admin = m.role == "ADMIN"
+        from .group610 import record_change
+        record_change(db,gid,u.id,u.id,"LEFT")
         for cls in (GroupMember, GroupSetting, GroupRead):
             row = db.get(cls, {"group_id": gid, "user_id": u.id})
             if row:
