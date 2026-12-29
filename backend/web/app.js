@@ -172,9 +172,9 @@ function showApp(){
   }).catch(()=>{});
   connectSocket();
   const requested=(location.hash||"").replace(/^#/,"");
-  const directViews = new Set(["chats","updates","agent","q-economy","q-predict","calls","more","trust","business","activity","money","me","q-admin","q-creators"]);
+  const directViews = new Set(["chats","meetings","updates","agent","q-economy","q-predict","calls","more","trust","business","activity","money","me","q-admin","q-creators"]);
   if(requested==="admin") setView("q-admin");
-  else if(directViews.has(requested)) setView(requested);
+  else if(directViews.has(requested)) { setView(requested); if(requested==="meetings") window.v610LoadMeetingsTab?.(); }
   else refreshCurrent();
   if(window.refreshV28Access) window.refreshV28Access();
   const pendingMeeting=sessionStorage.getItem("meeting610.pending");if(pendingMeeting&&/^[A-Za-z0-9_-]{20,64}$/.test(pendingMeeting)){sessionStorage.removeItem("meeting610.pending");location.assign("/web/meet/index.html#"+pendingMeeting)}
@@ -231,10 +231,11 @@ function setView(name){
     document.body.classList.toggle("v305-chat-list",!open);
   }
   const secondary=["trust","business","activity","money","me","q-admin"];
-  const navName=name==="updates"?"chats":(name==="professional-inbox"?"q-creators":(secondary.includes(name)?"more":(name==="agent"?"q-economy":name)));
+  const navName=(name==="updates"||name==="meetings")?"chats":(name==="professional-inbox"?"q-creators":(secondary.includes(name)?"more":(name==="agent"?"q-economy":name)));
   qsa("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===navName));
   const meta={
     chats:["Chats","Search conversations or ask Q."],
+    meetings:["Q Meetings","Host private HD meetings & screen sharing."],
     updates:["Updates","LEMMIQ Status — text, photo and video for 24 hours."],
     agent:["Q","Ask across chats, groups, voice-note transcripts and Social IQ memory."],
     calls:["Calls","Voice and video call history."],

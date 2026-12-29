@@ -5,20 +5,20 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <title>Q Meetings · LEMMIQ</title>
-  <link rel="stylesheet" href="/web/meet/meet.css?v=6.1.1">
+  <link rel="stylesheet" href="/web/meet/meet.css?v=6.1.2">
   <script src="/web/shield/vendor/livekit-client.umd.js" defer></script>
-  <script src="/web/meet/meet.js?v=6.1.1" defer></script>
+  <script src="/web/meet/meet.js?v=6.1.2" defer></script>
 </head>
 <body>
   <header class="topbar">
     <div class="top-left">
-      <a id="back" class="back-btn" href="/web/#calls">‹ LEMMIQ</a>
+      <a id="back" class="back-btn" href="/web/#meetings">‹ LEMMIQ</a>
       <div class="brand-lockup">
         <img class="brand-ic" src="/web/brand-icon.png" alt="LEMMIQ">
         <strong>Q Meetings</strong>
       </div>
     </div>
-    <span id="verPill" class="ver-pill">V6.1.1</span>
+    <span id="verPill" class="ver-pill">V6.1.2</span>
   </header>
 
   <main class="wrap">
@@ -65,7 +65,7 @@
           </div>
           <label class="field">
             <span>Meeting link or code</span>
-            <input name="code" required placeholder="https://app.lemmiq.com/web/meet/index.html#…">
+            <input name="code" required placeholder="Paste meeting link or invite code">
           </label>
           <button class="btn secondary" type="submit">Open meeting</button>
         </form>
@@ -83,11 +83,11 @@
       <div class="lobby-shell">
         <div class="lobby-top">
           <button id="homeBtn" class="btn ghost sm" type="button">← All meetings</button>
-          <span id="statusBadge" class="status-pill">SCHEDULED</span>
+          <span id="statusBadge" class="status-pill" hidden></span>
         </div>
 
         <div class="card lobby-hero">
-          <h1 id="title">Meeting</h1>
+          <h1 id="title">Loading meeting…</h1>
           <p id="status" class="muted"></p>
           <div class="invite-box">
             <code id="link" class="invite-link"></code>

@@ -22,14 +22,15 @@
     document.addEventListener('error',event=>{
       const img=event.target;
       if(!(img instanceof HTMLImageElement))return;
-      if(img.hasAttribute('data-group-photo')&&!img.getAttribute('src'))return;
+      if(img.hasAttribute('data-group-photo'))return;
       if(img.closest('.v2135-avatar')){img.remove();return}
       // Covers locally customised avatarHtml or renderMeAvatar implementations too.
       const wrapper=img.closest('.avatar, .profile-avatar');
       if(wrapper && !wrapper.querySelector('.v2135-fallback')){
         const row=wrapper.closest('.chat-row');
+        const isGrp=wrapper.id==='groupAvatar'||!!wrapper.closest('#activeGroup');
         const name=row?.querySelector('.body strong')?.textContent?.trim() ||
-          document.getElementById('chatName')?.textContent?.trim() || '?';
+          (isGrp ? document.getElementById('groupName')?.textContent?.trim() : document.getElementById('chatName')?.textContent?.trim()) || '?';
         const fallback=document.createElement('span');
         fallback.className='v2135-fallback';
         fallback.textContent=name.slice(0,1).toUpperCase();

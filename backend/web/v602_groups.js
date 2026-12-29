@@ -452,8 +452,9 @@
         <div class="v602-box">
           <strong>Quick Group Tools</strong>
           <div class="v602-gi-quick">
-            <button type="button" id="v602QuickPoll" class="ghost" ${meta?.can_send === false ? 'disabled' : ''}>📊 Create Poll</button>
-            <button type="button" id="v602QuickSearch" class="ghost">Search Chat</button><button type="button" id="v610GroupMeeting" class="ghost">Q Meeting</button>
+            <button type="button" id="v602QuickPoll" class="ghost" ${meta?.can_send === false ? 'disabled' : ''}>📊 Poll</button>
+            <button type="button" id="v602QuickSearch" class="ghost">🔎 Search</button>
+            <button type="button" id="v610GroupMeeting" class="ghost">🎥 Q Meeting</button>
           </div>
         </div>
 
@@ -486,8 +487,11 @@
           <label class="v602-toggle"><span>📣 Only admins can send messages</span><input type="checkbox" id="v602AdminsOnly" ${meta?.admins_only_send ? 'checked' : ''}></label>
           <label class="v602-toggle"><span>🔒 Approve new members joining via link</span><input type="checkbox" id="v602ApprovalReq" ${meta?.approval_required ? 'checked' : ''}></label>
           <label class="v602-toggle"><span>🔗 Enable group invite link</span><input type="checkbox" id="v602InviteEnabled" ${meta?.invite_enabled !== false ? 'checked' : ''}></label>
-          <button type="button" id="v602SaveMeta" class="primary full" style="margin-top:8px">Save Group Info &amp; Permissions</button>
-          <button type="button" id="v610RemovePhoto" class="ghost">Remove photo</button><label class="upload" style="margin-top:10px;display:inline-block">🖼 Change group photo<input id="gPhoto" type="file" accept="image/*" hidden></label>
+          <button type="button" id="v602SaveMeta" class="primary full" style="margin-top:10px">Save Group Info &amp; Permissions</button>
+          <div class="v602-photo-actions">
+            <label class="ghost v602-photo-btn">🖼 Change photo<input id="gPhoto" type="file" accept="image/*" hidden></label>
+            <button type="button" id="v610RemovePhoto" class="ghost v602-photo-btn">🗑 Remove photo</button>
+          </div>
         </div>` : `<div class="v602-box"><p class="micro">Only group admins can edit group info, invite link permissions, and photo.</p></div>`}
 
         <div class="v602-box" id="v610GroupPrefs"></div>

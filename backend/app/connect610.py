@@ -309,7 +309,11 @@ def register_connect610(app,current_user,get_db):
             except asyncio.CancelledError: pass
 
     @r.get("/config")
-    def settings(u=Depends(current_user),db:Session=Depends(get_db)): return cfg_json(config(db))
+    def settings(u=Depends(current_user),db:Session=Depends(get_db)):
+        out=cfg_json(config(db))
+        w=db.get(QUserWallet,u.id)
+        out["q_balance"]=round(q(w.balance_micros),2) if w else 0.0
+        return out
     @r.get("/admin")
     def admin(u=Depends(current_user),db:Session=Depends(get_db)):
         _require_roles(db,u,"MASTER_ADMIN")

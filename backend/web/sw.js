@@ -7,13 +7,13 @@
 /* V21360_CREATOR_UX */
 /* V21356_STUDIO_DELETE */
 /* V21354_CREATOR_AUTOPUBLISH */
-const CACHE = "lemmiq-611-r1";
+const CACHE = "lemmiq-612-r1";
 const SHELL = [
-  "/web/connect610.css?v=6.1.1",
-  "/web/connect610.js?v=6.1.1",
+  "/web/connect610.css?v=6.1.2",
+  "/web/connect610.js?v=6.1.2",
   "/web/v502_ui_polish.css?v=6.0.2",
-  "/web/v602_groups.css?v=6.1.0",
-  "/web/v602_groups.js?v=6.1.1",
+  "/web/v602_groups.css?v=6.1.2",
+  "/web/v602_groups.js?v=6.1.2",
   "/web/brand-logo-light.svg?v=5.0.2",
   "/web/brand-logo-dark.svg?v=5.0.2",
   "/web/brand-icon.png?v=5.0.2",
@@ -36,8 +36,8 @@ const SHELL = [
   "/web/safe5.js?v=5.0.1",
   "/web/v21074_q_economy.css?v=5.0.1",
   "/web/v21074_q_economy.js?v=6.0.1",
-  "/web/v21011.js?v=5.0.1",
-  "/web/app.js?v=6.1.1",
+  "/web/v21011.js?v=6.1.2",
+  "/web/app.js?v=6.1.2",
   "/web/v310_action.css?v=3.1.0",
   "/web/v311_predict.css?v=3.1.2-r2",
   "/web/v308_business.css?v=3.0.9",

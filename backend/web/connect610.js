@@ -50,15 +50,38 @@ window.v610GroupInfo=async g=>{
   $('v610MemberSearch')?.addEventListener('input',e=>document.querySelectorAll('.v602-member-card').forEach(x=>x.hidden=!x.textContent.toLowerCase().includes(e.target.value.toLowerCase())));
   const media=$('v610GroupMedia'),prefs=$('v610GroupPrefs');
   if(media){
+    const token=window.lemmiqState?.token||localStorage.getItem('lemmiq_token')||'';
+    const isPhoto=r=>String(r.kind||'').toUpperCase()==='PHOTO'||String(r.mime||'').toLowerCase().startsWith('image/')||/\.(jpe?g|png|webp|gif)$/i.test(String(r.name||''));
     async function load(before=0){try{const d=await api('/groups/'+g.id+'/media?before='+before);if(!media.isConnected)return;
-      if(!before)media.innerHTML='<strong>Shared media and documents</strong>';
+      if(!before){media.innerHTML='<strong>Shared media &amp; documents</strong><div id="v612PhotoGrid" class="v612-media-grid"></div><div id="v612FileList"></div>';}
+      const pGrid=$('v612PhotoGrid'),fList=$('v612FileList');
       const more=media.querySelector('[data-more]');more?.remove();
-      for(const r of d.items){const b=document.createElement('button');b.className='ghost full';b.textContent=(r.kind||'File')+' · '+(r.name||'Attachment');b.onclick=()=>window.downloadGroupMedia?.(r.id,r.name);media.append(b)}
-      if(!d.items.length&&!before)media.append(' No shared attachments yet.');
-      if(d.next_before){const b=document.createElement('button');b.dataset.more='1';b.textContent='More';b.onclick=()=>load(d.next_before);media.append(b)}
+      for(const r of d.items){
+        if(isPhoto(r)&&pGrid){
+          const tile=document.createElement('button');tile.type='button';tile.className='v612-media-thumb';tile.title=r.name||'Photo';
+          tile.innerHTML='<small>🖼</small>';pGrid.append(tile);
+          if(token){
+            fetch('/v24/group-media/'+r.id,{headers:{Authorization:'Bearer '+token}}).then(resp=>resp.ok?resp.blob():null).then(blob=>{
+              if(!blob||!tile.isConnected)return;
+              const url=URL.createObjectURL(blob);
+              const img=document.createElement('img');img.src=url;img.alt=r.name||'Photo';
+              tile.replaceChildren(img);
+              tile.onclick=()=>{const ov=document.createElement('div');ov.className='v610-photo-view';const pic=document.createElement('img');pic.src=url;pic.alt=r.name||'Photo';const close=document.createElement('button');close.textContent='Close';close.onclick=()=>ov.remove();ov.append(pic,close);document.body.append(ov)};
+            }).catch(()=>{tile.onclick=()=>window.downloadGroupMedia?.(r.id,r.name)});
+          }
+        }else if(fList){
+          const b=document.createElement('button');b.type='button';b.className='v612-media-row';
+          b.innerHTML=`<span>📎 ${esc(r.name||'Attachment')}</span><small>${esc(r.kind||'File')}</small>`;
+          b.onclick=()=>window.downloadGroupMedia?.(r.id,r.name);
+          fList.append(b);
+        }
+      }
+      if(pGrid&&!pGrid.children.length)pGrid.hidden=true;
+      if(!d.items.length&&!before)fList.innerHTML='<p class="micro" style="margin-top:6px">No shared attachments yet.</p>';
+      if(d.next_before){const b=document.createElement('button');b.dataset.more='1';b.className='ghost full';b.textContent='Load more';b.onclick=()=>load(d.next_before);media.append(b)}
     }catch(e){media.textContent=e.message}}
     await load();
-    try{const d=await api('/groups/'+g.id+'/links');if(media.isConnected&&d.items.length){const h=document.createElement('h4');h.textContent='Shared links';media.append(h);for(const x of d.items){const b=document.createElement('button');b.className='ghost full';b.textContent=x.url;b.onclick=async()=>{try{await navigator.clipboard.writeText(x.url);msg('Link copied')}catch{msg('Copy link unavailable',true)}};media.append(b)}}}catch{}
+    try{const d=await api('/groups/'+g.id+'/links');if(media.isConnected&&d.items.length){const h=document.createElement('strong');h.style.display='block';h.style.marginTop='12px';h.textContent='Shared links';media.append(h);for(const x of d.items){const b=document.createElement('button');b.type='button';b.className='v612-media-row';b.innerHTML=`<span>🔗 ${esc(x.url)}</span><small>Copy</small>`;b.onclick=async()=>{try{await navigator.clipboard.writeText(x.url);msg('Link copied')}catch{msg('Copy link unavailable',true)}};media.append(b)}}}catch{}
   }
   if(prefs){
     try{const p=await api('/groups/'+g.id+'/prefs');if(!prefs.isConnected)return;
@@ -71,13 +94,15 @@ window.v610GroupInfo=async g=>{
 };
 window.v610LoadMeetingsTab=async()=>{
   const host=$('v611MeetingsHub');if(!host)return;
-  host.innerHTML='<div class="v610-card">Loading Q Meetings…</div>';
+  if(!host.dataset.loaded)host.innerHTML='<div class="v610-card">Loading Q Meetings…</div>';
   try{
     const [cfg,list]=await Promise.all([api('/config'),api('/meetings')]);
     const items=list?.items||[];
+    const qBal=typeof cfg.q_balance==='number'?` · Your balance: ${cfg.q_balance.toLocaleString()} Q`:'';
+    host.dataset.loaded='1';
     host.innerHTML=`
       <div class="section-head">
-        <div><span class="eyebrow">LEMMIQ Q MEETINGS</span><h3>Meet together</h3><p class="micro">${cfg.meetings?`Host pays from Q Economy (${cfg.activation_q} Q activation · ${cfg.minute_q} Q/participant-min). Joining is free.`:'Q Meetings are currently turned off by Admin.'}</p></div>
+        <div><span class="eyebrow">LEMMIQ Q MEETINGS</span><h3>Meet together</h3><p class="micro">${cfg.meetings?`Host pays from Q Economy (${cfg.activation_q} Q activation · ${cfg.minute_q} Q/min)${qBal}. Joining is free.`:'Q Meetings are currently turned off by Admin.'}</p></div>
         <a class="primary" style="text-decoration:none;display:inline-flex;align-items:center;padding:10px 14px;border-radius:12px" href="/web/meet/index.html">+ New Meeting</a>
       </div>
       <div class="v610-card">

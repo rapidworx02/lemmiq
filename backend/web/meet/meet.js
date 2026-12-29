@@ -76,8 +76,9 @@ async function api(path, body) {
 async function init() {
   try {
     config = await api('/config');
+    const bal = typeof config.q_balance === 'number' ? ' · Your Q balance: ' + config.q_balance.toLocaleString() + ' Q' : '';
     text('pricing', config.meetings
-      ? 'Host rate: ' + config.activation_q + ' Q activation · ' + config.minute_q + ' Q/min per participant · up to ' + config.max_people + ' people / ' + config.max_minutes + ' min'
+      ? 'Host rate: ' + config.activation_q + ' Q activation · ' + config.minute_q + ' Q/min per participant (up to ' + config.max_people + ' people / ' + config.max_minutes + ' min)' + bal + '. Unused Q budget is released automatically when the meeting ends.'
       : 'Q Meetings are currently disabled by admin.');
     $('createBtn').disabled = !config.meetings;
     const id = parse(location.hash.slice(1));
@@ -131,6 +132,11 @@ async function open(id) {
   current = id;
   lastAlert = -1;
   location.hash = id;
+  text('title', 'Loading meeting…');
+  text('status', '');
+  text('link', link(id));
+  text('billing', '');
+  set('statusBadge', false);
   set('home', false);
   set('detail', true);
   await refresh();
@@ -183,6 +189,7 @@ function draw() {
   const badge = $('statusBadge');
   badge.textContent = st;
   badge.className = 'status-pill ' + (st === 'OPEN' ? 'open' : st === 'ENDED' ? 'ended' : '');
+  set('statusBadge', true);
   const when = m.scheduled_at ? new Date(m.scheduled_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
   text('status', when + ' · ' + m.connected + ' connected');
   text('link', link(m.id));
