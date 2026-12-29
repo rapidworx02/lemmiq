@@ -73,7 +73,7 @@
   <link rel="stylesheet" href="/web/v318_networker.css?v=3.1.8-r1">
   <link rel="stylesheet" href="/web/v502_ui_polish.css?v=6.0.2">
   <link rel="stylesheet" href="/web/v602_groups.css?v=6.1.0">
-  <link rel="stylesheet" href="/web/connect610.css?v=6.1.0">
+  <link rel="stylesheet" href="/web/connect610.css?v=6.1.1">
 </head>
 <body>
   <div class="orb orb-a"></div>
@@ -85,7 +85,7 @@
       <div class="v502-brand-logo-wrap">
         <img class="v502-brand-svg v502-logo-light" src="/web/brand-logo-light.svg?v=5.0.2" alt="LEMMIQ — Stop Searching. Ask Q.">
         <img class="v502-brand-svg v502-logo-dark" src="/web/brand-logo-dark.svg?v=5.0.2" alt="LEMMIQ — Stop Searching. Ask Q.">
-        <span class="v502-ver-pill">Social IQ Messenger · V6.1.0</span>
+        <span class="v502-ver-pill">Social IQ Messenger · V6.1.1</span>
       </div>
       <h1>Stop Searching. Ask Q.</h1>
       <p>Private chat, smart Q assistant, scam verification, Q Shield, Q Predict &amp; AI Trading Pools — fast in any browser.</p>
@@ -122,7 +122,7 @@
     <aside class="sidebar glass">
       <div class="brand-row">
         <img src="/web/brand-icon.png?v=5.0.2" alt="LEMMIQ">
-        <div><strong>LEMMI<span class="v502-q-grad">Q</span></strong><small>Stop Searching. Ask Q. · V6.1.0</small></div>
+        <div><strong>LEMMI<span class="v502-q-grad">Q</span></strong><small>Stop Searching. Ask Q. · V6.1.1</small></div>
       </div>
       <nav id="nav">
         <button data-view="chats" class="active"><span>💬</span>Chats</button>
@@ -154,7 +154,7 @@
         <div class="chat-layout">
           <div class="conversation-list glass">
             <!-- V21317_CHAT_STATUS_TABS -->
-            <div class="home317-tabs" aria-label="Chat destinations"><button type="button" class="active" data-home317-target="chats">Personal</button><button type="button" data-home317-target="q-creators">Creators</button><button type="button" data-home317-target="updates">Updates</button></div>
+            <div class="home317-tabs" aria-label="Chat destinations"><button type="button" class="active" data-home317-target="chats">Personal</button><button type="button" data-home317-target="meetings">Meetings</button><button type="button" data-home317-target="q-creators">Creators</button><button type="button" data-home317-target="updates">Updates</button></div>
             <div class="list-tools">
               <input id="chatFilter" placeholder="Search chats or ask Q">
               <button id="chatAskQBtn" class="ghost q-search-btn" title="Ask Q using this text">Q</button>
@@ -198,8 +198,13 @@
         </div>
       </section>
 
+      <section id="view-meetings" class="view">
+        <div class="home317-tabs" aria-label="Chat destinations"><button type="button" data-home317-target="chats">Personal</button><button type="button" class="active" data-home317-target="meetings">Meetings</button><button type="button" data-home317-target="q-creators">Creators</button><button type="button" data-home317-target="updates">Updates</button></div>
+        <div id="v611MeetingsHub" class="card glass">Loading Q Meetings…</div>
+      </section>
+
       <section id="view-updates" class="view">
-        <div class="home317-tabs" aria-label="Chat destinations"><button type="button" data-home317-target="chats">Personal</button><button type="button" data-home317-target="q-creators">Creators</button><button type="button" class="active" data-home317-target="updates">Updates</button></div>
+        <div class="home317-tabs" aria-label="Chat destinations"><button type="button" data-home317-target="chats">Personal</button><button type="button" data-home317-target="meetings">Meetings</button><button type="button" data-home317-target="q-creators">Creators</button><button type="button" class="active" data-home317-target="updates">Updates</button></div>
         <article class="updates-card glass">
           <div class="section-head">
             <div><h2>Updates</h2><p class="micro">Status · disappears after 24 hours</p></div>
@@ -396,7 +401,7 @@
           </div>
           <div id="v303PredictContent"><p role="status">Loading predictions…</p></div>
           <section id="v300Trading" hidden></section><section id="v610Business" hidden></section>
-          <small class="v303-build">Q Earning · V6.1.0</small>
+          <small class="v303-build">Q Earning · V6.1.1</small>
         </div>
         <div class="v29-predict-hero glass">
           <div><span class="eyebrow">LEMMIQ Q PREDICT</span><h2>Predict what happens next.</h2><p>Prediction markets use your LEMMIQ Q wallet. Stakes, payouts and refunds appear in Q Activity.</p></div>
@@ -725,7 +730,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js" defer></script>
   <script src="/web/safe5.js?v=5.0.1" defer></script>
-  <script src="/web/app.js?v=6.1.0" defer></script>
+  <script src="/web/app.js?v=6.1.1" defer></script>
   <script src="/web/v28.js?v=5.0.2-r1" defer></script>
   <script src="/web/v29.js?v=3.0.7" defer></script>
   <script src="/web/v2104.js?v=2.10.7" defer></script>
@@ -750,13 +755,13 @@
   <script src="/web/v2134_professional.js?v=3.0.4" defer></script>
   <script src="/web/v21341_gallery_picker.js?v=2.13.6.0" defer></script>
   <script src="/web/v2136_creator_ux.js?v=3.0.4" defer></script>
-  <script src="/web/v2135_avatar_refresh.js?v=2.13.5" defer></script>
+  <script src="/web/v2135_avatar_refresh.js?v=6.1.1" defer></script>
   <script src="/web/v2135_creator_media.js?v=2.13.5" defer></script>
   <script src="/web/v21362_referral_links.js?v=2.13.6.2" defer></script>
   <script src="/web/v2137_notifications.js?v=2.13.7" defer></script>
   <script src="/web/v2138_messenger.js?v=2.13.8" defer></script>
   <!-- V21310_PREDICT_Q: updated Q Predict wallet replaces old flat Demo screen -->
-  <script src="/web/v21310_predict_q.js?v=6.1.0" defer></script>
+  <script src="/web/v21310_predict_q.js?v=6.1.1" defer></script>
   <script src="/web/v21310_nav_fix.js?v=2.13.10" defer></script>
   <!-- V21311_RELEASE -->
   <script src="/web/v21311_upgrade.js?v=6.1.0" defer></script>
@@ -764,7 +769,7 @@
   <script src="/web/v21313_predict_orders.js?v=2.13.13" defer></script>
   <script src="/web/v21314_cricket.js?v=3.0.7" defer></script>
   <script src="/web/v21317_calls.js?v=2.13.17" defer></script>
-  <script src="/web/v21317_ui.js?v=3.0.0" defer></script>
+  <script src="/web/v21317_ui.js?v=6.1.1" defer></script>
   <script src="/web/v21318_media.js?v=2.13.18" defer></script>
   <script src="/web/v300.js?v=6.1.0" defer></script>
   <script src="/web/v306.js?v=3.0.7" defer></script>
@@ -775,8 +780,8 @@
   <script src="/web/v315_smart_ui.js?v=3.1.5-r1" defer></script>
   <script src="/web/v317_features.js?v=3.1.7-r1" defer></script>
   <script src="/web/v318_networker.js?v=3.1.8-r3" defer></script>
-  <script src="/web/v602_groups.js?v=6.1.0" defer></script>
-  <script src="/web/connect610.js?v=6.1.0" defer></script>
+  <script src="/web/v602_groups.js?v=6.1.1" defer></script>
+  <script src="/web/connect610.js?v=6.1.1" defer></script>
 </body>
 </html>
 <!-- V21318_MEDIA_INSTALLED -->

@@ -22,6 +22,7 @@
     document.addEventListener('error',event=>{
       const img=event.target;
       if(!(img instanceof HTMLImageElement))return;
+      if(img.hasAttribute('data-group-photo')&&!img.getAttribute('src'))return;
       if(img.closest('.v2135-avatar')){img.remove();return}
       // Covers locally customised avatarHtml or renderMeAvatar implementations too.
       const wrapper=img.closest('.avatar, .profile-avatar');

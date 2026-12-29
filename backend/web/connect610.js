@@ -4,20 +4,43 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const api=(path,body,method='POST')=>window.api('/v610'+path,body===undefined?{}:{method,body:JSON.stringify(body)});
 const msg=(x,e=false)=>window.toast?.(String(x),e);
 const objects=new Map();
+const photoCache=new Map();
 function photos(){
-  const token=window.lemmiqState?.token;
-  for(const [im,ref] of objects){if(!im.isConnected||!token||ref.token!==token){if(ref.url)URL.revokeObjectURL(ref.url);objects.delete(im)}}
+  const token=window.lemmiqState?.token||localStorage.getItem('lemmiq_token')||'';
+  for(const [im,ref] of objects){if(!im.isConnected||!token||ref.token!==token){objects.delete(im)}}
+  for(const [key,entry] of photoCache){if(!token||entry.token!==token){if(entry.url)URL.revokeObjectURL(entry.url);photoCache.delete(key)}}
   if(!token)return;
   document.querySelectorAll('img[data-group-photo]').forEach(async im=>{
-    if(objects.has(im))return;
     let path=im.dataset.groupPhoto;
-    if(!/^\/v24\/groups\/\d+\/photo(?:\?v=[a-f0-9]+)?$/.test(path))return;
-    const ref={token};objects.set(im,ref);
-    try{const r=await fetch(path,{headers:{Authorization:'Bearer '+token},cache:'no-store'});if(!r.ok)throw Error('Photo unavailable');
-      const b=await r.blob();if(!/^image\/(jpeg|png|webp)$/.test(b.type)||!im.isConnected||token!==window.lemmiqState?.token)return;
-      ref.url=URL.createObjectURL(b);im.src=ref.url;
-      if(im.closest('.v602-gi-head')||im.closest('#groupAvatar'))im.onclick=()=>{const overlay=document.createElement('div');overlay.className='v610-photo-view';const pic=document.createElement('img');pic.src=ref.url;pic.alt='Group photo';const close=document.createElement('button');close.textContent='Close';close.onclick=()=>overlay.remove();overlay.append(pic,close);document.body.append(overlay)};
-    }catch{im.removeAttribute('src');im.alt='Group';}
+    if(!path||!/^\/v24\/groups\/\d+\/photo(?:\?v=[A-Za-z0-9_-]+)?$/.test(path))return;
+    const prev=objects.get(im);
+    if(prev&&prev.path===path&&prev.token===token)return;
+    objects.set(im,{token,path});
+    im.style.opacity='0';
+    im.style.transition='opacity .15s ease';
+    const attach=(url)=>{
+      if(!im.isConnected)return;
+      im.src=url;
+      im.style.opacity='1';
+      if(im.closest('.v602-gi-head')||im.closest('#groupAvatar'))im.onclick=()=>{const overlay=document.createElement('div');overlay.className='v610-photo-view';const pic=document.createElement('img');pic.src=url;pic.alt='Group photo';const close=document.createElement('button');close.textContent='Close';close.onclick=()=>overlay.remove();overlay.append(pic,close);document.body.append(overlay)};
+    };
+    const cached=photoCache.get(path);
+    if(cached&&cached.token===token&&cached.url){attach(cached.url);return;}
+    try{
+      const r=await fetch(path,{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+      if(!r.ok)throw Error('Photo unavailable');
+      const b=await r.blob();
+      if(!b||!b.size||!im.isConnected)return;
+      const mime=(b.type||'').split(';')[0].toLowerCase();
+      if(mime&&!mime.startsWith('image/')&&mime!=='application/octet-stream')return;
+      const url=URL.createObjectURL(b);
+      photoCache.set(path,{token,url});
+      attach(url);
+    }catch{
+      objects.delete(im);
+      im.removeAttribute('src');
+      im.style.opacity='0';
+    }
   })
 }
 window.v610GroupPhotos=photos;
@@ -44,6 +67,44 @@ window.v610GroupInfo=async g=>{
       $('v610MemberHistory').onclick=async()=>{try{const d=await api('/groups/'+g.id+'/members');$('v610MemberHistoryList').textContent=[...d.items.map(x=>x.name+' · joined '+x.joined_at.slice(0,10)),...(d.changes||[]).map(x=>x.name+' · '+x.action+' · '+x.at.slice(0,10))].join('\n')}catch(e){msg(e.message,true)}};
       $('v610Report').onclick=async()=>{const reason=prompt('Reason for reporting this group');if(!reason||reason.trim().length<3)return;try{await api('/groups/'+g.id+'/report',{reason});msg('Report submitted')}catch(e){msg(e.message,true)}};
     }catch(e){prefs.textContent=e.message}
+  }
+};
+window.v610LoadMeetingsTab=async()=>{
+  const host=$('v611MeetingsHub');if(!host)return;
+  host.innerHTML='<div class="v610-card">Loading Q Meetings…</div>';
+  try{
+    const [cfg,list]=await Promise.all([api('/config'),api('/meetings')]);
+    const items=list?.items||[];
+    host.innerHTML=`
+      <div class="section-head">
+        <div><span class="eyebrow">LEMMIQ Q MEETINGS</span><h3>Meet together</h3><p class="micro">${cfg.meetings?`Host pays from Q Economy (${cfg.activation_q} Q activation · ${cfg.minute_q} Q/participant-min). Joining is free.`:'Q Meetings are currently turned off by Admin.'}</p></div>
+        <a class="primary" style="text-decoration:none;display:inline-flex;align-items:center;padding:10px 14px;border-radius:12px" href="/web/meet/index.html">+ New Meeting</a>
+      </div>
+      <div class="v610-card">
+        <label>Join with meeting link or code
+          <div class="v610-row" style="margin-top:6px">
+            <input id="v611MeetJoinIn" placeholder="Paste meeting invite link or code" style="flex:1">
+            <button type="button" id="v611MeetJoinBtn" class="primary">Join</button>
+          </div>
+        </label>
+      </div>
+      <div class="v610-card">
+        <div class="section-head"><strong>Your meetings (${items.length})</strong><button type="button" id="v611MeetRefresh" class="ghost">↻</button></div>
+        ${items.length?items.map(x=>`<a class="v610-row" style="justify-content:space-between;padding:10px;border:1px solid var(--line);border-radius:12px;margin-top:8px;text-decoration:none;color:inherit" href="/web/meet/index.html#${esc(x.id)}">
+          <span><strong>${esc(x.title)}</strong><br><small>${esc(new Date(x.scheduled_at).toLocaleString())}</small></span>
+          <span class="v602-pill ${x.status==='OPEN'?'v602-pill-on':x.status==='SCHEDULED'?'v602-pill-warn':'v602-pill-off'}">${esc(x.status)}</span>
+        </a>`).join(''):'<p class="micro" style="margin-top:8px">No meetings yet. Start an instant meeting or paste an invite link above.</p>'}
+      </div>`;
+    $('v611MeetRefresh')?.addEventListener('click',()=>window.v610LoadMeetingsTab());
+    $('v611MeetJoinBtn')?.addEventListener('click',()=>{
+      const raw=($('v611MeetJoinIn')?.value||'').trim();
+      let code=raw;
+      try{if(raw.startsWith('http')){const u=new URL(raw);code=u.hash.replace(/^#/,'')}}catch{}
+      if(!/^[A-Za-z0-9_-]{20,64}$/.test(code))return msg('Enter a valid meeting link or code',true);
+      location.href='/web/meet/index.html#'+encodeURIComponent(code);
+    });
+  }catch(e){
+    host.innerHTML=`<div class="v610-card"><p>${esc(e.message||'Unable to load Q Meetings')}</p><a class="primary" style="text-decoration:none;display:inline-flex;padding:10px 14px;border-radius:12px" href="/web/meet/index.html">Open Q Meetings</a></div>`;
   }
 };
 window.v610Business=async()=>{
@@ -73,8 +134,9 @@ async function admin(){
     el.querySelectorAll('[data-review]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();try{await api('/admin/partners/'+f.dataset.review,Object.fromEntries(new FormData(f)),'PUT');msg('Review saved');admin()}catch(e){msg(e.message,true)}});
   }catch(e){el.textContent=e.message}
 }
-document.addEventListener('DOMContentLoaded',()=>{
+function startConnect610(){
   let queued=false;new MutationObserver(()=>{if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;photos()})}}).observe(document.body,{childList:true,subtree:true});photos();
   $('v610Admin')?.addEventListener('toggle',e=>{if(e.target.open)admin()});
-});
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',startConnect610);else startConnect610();
 })();

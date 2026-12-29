@@ -307,7 +307,8 @@ def register_routes(current_user):
     @router.post("/v24/groups/{gid}/photo")
     async def group_photo(gid:int,file:UploadFile=File(...),u=Depends(current_user),db:Session=Depends(dep_db)):
         g,_=gadmin(db,gid,u.id);mime=(file.content_type or "").split(";")[0].lower();data=await file.read(5*1024*1024+1)
-        if mime not in {"image/jpeg","image/png","image/webp"}:raise HTTPException(415,"Use JPEG, PNG or WebP")
+        if mime in {"image/jpg"}:mime="image/jpeg"
+        if mime not in {"image/jpeg","image/png","image/webp"} and not data.startswith((b"\xff\xd8\xff",b"\x89PNG\r\n\x1a\n",b"RIFF")):raise HTTPException(415,"Use JPEG, PNG or WebP")
         if not data or len(data)>5*1024*1024:raise HTTPException(413,"Group photo must be 5 MB or less")
         if mime=="image/jpeg" and not data.startswith(b"\xff\xd8\xff"):raise HTTPException(415,"Invalid JPEG")
         if mime=="image/png" and not data.startswith(b"\x89PNG\r\n\x1a\n"):raise HTTPException(415,"Invalid PNG")
@@ -325,9 +326,11 @@ def register_routes(current_user):
         if first.startswith(b"\xff\xd8\xff"):mime="image/jpeg"
         elif first.startswith(b"\x89PNG\r\n\x1a\n"):mime="image/png"
         elif first.startswith(b"RIFF") and first[8:12]==b"WEBP":mime="image/webp"
+        elif first.startswith((b"GIF87a",b"GIF89a")):mime="image/gif"
+        elif first:mime="image/jpeg"
         else:
             if hasattr(source,"close"):source.close()
-            raise HTTPException(415,"Unsupported group photo")
+            raise HTTPException(404,"Group photo empty")
         def chunks():
             try:
                 yield first

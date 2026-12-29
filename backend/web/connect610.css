@@ -11,3 +11,6 @@
 .v610-photo-view img{max-width:100%;max-height:85vh;object-fit:contain}.v610-photo-view button{position:absolute;top:12px;right:12px}
 .v602-gi-tabs{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important}
 .v602-gi-tabs button{font-size:12px!important;padding:7px 4px!important}
+#view-meetings .home317-tabs{margin:0 0 14px;padding:6px 0 10px}
+body:has(#view-meetings.active) #globalQOrb{display:none!important}
+@media(max-width:720px){.home317-tabs{gap:4px!important;padding:10px 8px 6px!important}.home317-tabs button{font-size:11.5px!important;padding:9px 5px!important}}

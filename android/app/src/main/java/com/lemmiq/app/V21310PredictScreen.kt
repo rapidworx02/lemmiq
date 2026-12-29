@@ -167,10 +167,10 @@ fun V21310PredictScreen(onBusinessContact:(Int)->Unit={}){
         }}
         if(business610){item{Business610(onBusinessContact)}}else if(tradingPreview300){item{V300TradingPreview(config300?.optDouble("reference_usdt_per_q",0.0)?:0.0,config300?.optDouble("available_q",Double.NaN)?:Double.NaN)}}else{
         if(!exchange610)item{Column(verticalArrangement=Arrangement.spacedBy(2.dp)){
-            Text("Wallet mode",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Prediction mode",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 FilterChip(demoMode,{demoMode=true;target311=null;historyOffset311=0;selected=null;buyOpen=false;showHistory=false},label={Text("Demo")},modifier=Modifier.weight(1f))
-                FilterChip(!demoMode,{demoMode=false;target311=null;historyOffset311=0;selected=null;buyOpen=false;showHistory=false},label={Text("Q Wallet")},modifier=Modifier.weight(1f))
+                FilterChip(!demoMode,{demoMode=false;target311=null;historyOffset311=0;selected=null;buyOpen=false;showHistory=false},label={Text("Real (Q Wallet)")},modifier=Modifier.weight(1f))
             }
         }}
         if(!accessible311){item{V317ZeroPiiVerifyCard(home,onRefresh={refresh()},onDemo={exchange610=false;demoMode=true})}}

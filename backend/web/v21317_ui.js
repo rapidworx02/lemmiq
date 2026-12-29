@@ -16,6 +16,10 @@
   }
   function openTab(target){
     if(target==='q-creators'&&typeof window.openCreatorProfessionalInbox==='function')window.openCreatorProfessionalInbox('inbox');
+    else if(target==='meetings'){
+      if(typeof window.setView==='function')window.setView('meetings');
+      window.v610LoadMeetingsTab?.();
+    }
     else if(typeof window.setView==='function')window.setView(target);
     activeTabs(target);
   }

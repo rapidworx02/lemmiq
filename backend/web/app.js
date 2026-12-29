@@ -415,7 +415,7 @@ function renderChats(restore305=false){
   const normalRows=rows.length?rows.map(r=>{
     if(r.kind==="group"){
       const g=r.data;
-      const av=g.photo_url?`<span class="avatar"><img data-group-photo="${escapeHtml(g.photo_url)}" alt=""></span>`:`<span class="avatar">${escapeHtml(initials(g.name))}</span>`;
+      const av=g.photo_url?`<span class="avatar v2135-avatar"><span class="v2135-initial">${escapeHtml(initials(g.name))}</span><img data-group-photo="${escapeHtml(g.photo_url)}" alt=""></span>`:`<span class="avatar">${escapeHtml(initials(g.name))}</span>`;
       return `<button class="chat-row ${state.activeGroup?.id===g.id?"active":""}" onclick="openGroup(${g.id})">${av}
         <span class="body"><strong>${g.favourite?"⭐ ":""}${g.muted?"🔕 ":""}${escapeHtml(g.name)}</strong><small>${g.member_count} members · ${escapeHtml(g.last_message||"New group")}</small></span>
         ${g.unread?`<span class="badge">${g.unread}</span>`:""}</button>`;
@@ -426,6 +426,7 @@ function renderChats(restore305=false){
       ${c.unread?`<span class="badge">${c.unread}</span>`:""}</button>`;
   }).join(""):``;
   el.innerHTML=qRow+normalRows || `<div class="empty-state"><p>No matching conversations.</p></div>`;
+  window.v610GroupPhotos?.();
   restoreChatList305();
 }
 async function openQThread(){
@@ -1234,7 +1235,9 @@ async function openGroup(gid,pushHistory=true){
   document.body.classList.remove("v305-chat-list");
   if(known){
     $("groupName").textContent=known.name;$("groupMeta").textContent=`${known.member_count} members · Q ${known.ai_mode}`;
-    $("groupAvatar").innerHTML=known.photo_url?`<img data-group-photo="${escapeHtml(known.photo_url)}" alt="">`:escapeHtml(initials(known.name));
+    $("groupAvatar").innerHTML=known.photo_url?`<span class="v2135-initial">${escapeHtml(initials(known.name))}</span><img data-group-photo="${escapeHtml(known.photo_url)}" alt="">`:escapeHtml(initials(known.name));
+    $("groupAvatar").classList.toggle("v2135-avatar",Boolean(known.photo_url));
+    window.v610GroupPhotos?.();
   }
   if(cached&&cached.length)renderGroupMessages(true);
   else $("groupMessageList").innerHTML=`<div class="empty-state" style="padding:28px"><p class="micro">Loading latest messages…</p></div>`;
@@ -1250,7 +1253,9 @@ async function openGroup(gid,pushHistory=true){
   while(state.groupCache.size>25){state.groupCache.delete(state.groupCache.keys().next().value)}
   api(`/v24/groups/${gid}/read`,{method:"POST"}).catch(()=>{});
   $("groupName").textContent=g.name;$("groupMeta").textContent=`${g.member_count} members · Q ${g.ai_mode}`;
-  $("groupAvatar").innerHTML=g.photo_url?`<img data-group-photo="${escapeHtml(g.photo_url)}" alt="">`:escapeHtml(initials(g.name));
+  $("groupAvatar").innerHTML=g.photo_url?`<span class="v2135-initial">${escapeHtml(initials(g.name))}</span><img data-group-photo="${escapeHtml(g.photo_url)}" alt="">`:escapeHtml(initials(g.name));
+  $("groupAvatar").classList.toggle("v2135-avatar",Boolean(g.photo_url));
+  window.v610GroupPhotos?.();
   $("groupSuggestionCard").classList.add("hidden");$("groupSuggestionCard").replaceChildren();
   $("groupAssistBar").classList.toggle("hidden",g.ai_mode!=="ASSIST");renderGroupMessages(true);renderChats();
   if(pushHistory&&location.hash!==`#group-${gid}`)history.pushState({view:"chats",groupId:gid},"",`#group-${gid}`);
@@ -1465,7 +1470,7 @@ function prepareCallUi(user,stateText="Ringing…"){
   $("callPerson").textContent=user?.display_name||"LEMMIQ user";
   $("callAvatar").innerHTML=user?.avatar_url?`<img src="${escapeHtml(user.avatar_url)}">`:escapeHtml(initials(user?.display_name||"LEMMIQ"));
   $("callEyebrow").textContent=video?"LEMMIQ VIDEO":"LEMMIQ VOICE";
-  $("callFoot").textContent="LEMMIQ V6.0.3";
+  $("callFoot").textContent="LEMMIQ V6.1.1";
   $("callVideoStage").classList.toggle("hidden",!video);
   $("callAvatar").classList.toggle("hidden",video);
   $("cameraCallBtn").classList.toggle("hidden",!video);

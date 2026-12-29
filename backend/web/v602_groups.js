@@ -394,7 +394,7 @@
     const displayName = meta?.name || g.name;
     const mCount = meta?.member_count || g.member_count || (g.members || []).length;
     const avHtml = g.photo_url
-      ? `<div class="avatar"><img data-group-photo="${esc(g.photo_url)}" alt=""></div>`
+      ? `<div class="avatar v2135-avatar"><span class="v2135-initial">${esc(initials(displayName))}</span><img data-group-photo="${esc(g.photo_url)}" alt=""></div>`
       : `<div class="avatar">${esc(initials(displayName))}</div>`;
     const linkStatusPill = metaErr
       ? '<span class="v602-pill v602-pill-warn">Retry needed</span>'
@@ -574,8 +574,10 @@
       byId('gPhoto').onchange = async e => {
         const f = e.target.files[0]; if (!f) return;
         const fd = new FormData(); fd.append('file', f);
-        await api(`/v24/groups/${g.id}/photo`, { method:'POST', body:fd });
-        closeModal(); await openGroup(g.id); toast('Group photo updated');
+        try{
+          await api(`/v24/groups/${g.id}/photo`, { method:'POST', body:fd });
+          closeModal(); await loadChats(); await openGroup(g.id); window.v610GroupPhotos?.(); toast('Group photo updated');
+        }catch(err){ toast(err.message || 'Could not upload group photo', true); }
       };
       byId('gAdd').oninput = async e => {
         const q = e.target.value.trim();

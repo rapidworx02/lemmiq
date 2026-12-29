@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
@@ -28,6 +29,11 @@ class Meeting610Activity: ComponentActivity(){
     private var web:WebView?=null
     private var sent=false
     private var pending:PermissionRequest?=null
+    private var fileChoose:ValueCallback<Array<Uri>>?=null
+    private val filePicker=registerForActivityResult(ActivityResultContracts.GetContent()){ uri->
+        fileChoose?.onReceiveValue(uri?.takeIf{it.scheme=="content"}?.let{arrayOf(it)})
+        fileChoose=null
+    }
     private val permissions=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){
         val p=pending;pending=null
         if(p!=null){
@@ -49,6 +55,7 @@ class Meeting610Activity: ComponentActivity(){
         val meeting=intent.getStringExtra("meeting")?.takeIf{it.matches(Regex("[A-Za-z0-9_-]{20,64}"))}
         val page=base+"/web/meet/index.html?native=1"+(if(group>0)"&group=$group" else "")+(meeting?.let{"#$it"}?:"")
         val w=WebView(this);web=w
+        w.setBackgroundColor(Color.rgb(11,13,24))
         w.settings.apply{
             javaScriptEnabled=true;domStorageEnabled=false
             allowFileAccess=false;allowContentAccess=false
@@ -59,6 +66,13 @@ class Meeting610Activity: ComponentActivity(){
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(w,false)
         w.webChromeClient=object:WebChromeClient(){
+            override fun onShowFileChooser(view:WebView,callback:ValueCallback<Array<Uri>>,params:FileChooserParams):Boolean{
+                if(!sent)return false
+                fileChoose?.onReceiveValue(null)
+                fileChoose=callback
+                filePicker.launch("image/*")
+                return true
+            }
             override fun onPermissionRequest(request:PermissionRequest){
                 runOnUiThread{
                     if(!local(request.origin)||!sent||pending!=null){request.deny();return@runOnUiThread}
@@ -87,6 +101,7 @@ class Meeting610Activity: ComponentActivity(){
                     "/web/meet/index.html"->"text/html"
                     "/web/meet/meet.js","/web/shield/vendor/livekit-client.umd.js"->"text/javascript"
                     "/web/meet/meet.css"->"text/css"
+                    "/web/brand-icon.png"->"image/png"
                     else->return deny()
                 }
                 val stream=try{assets.open(p.drop(1))}catch(e:Exception){return deny()}
@@ -107,5 +122,5 @@ class Meeting610Activity: ComponentActivity(){
         }
         setContentView(w);w.loadUrl(page)
     }
-    override fun onDestroy(){pending?.deny();pending=null;web?.destroy();web=null;super.onDestroy()}
+    override fun onDestroy(){pending?.deny();pending=null;fileChoose?.onReceiveValue(null);fileChoose=null;web?.destroy();web=null;super.onDestroy()}
 }

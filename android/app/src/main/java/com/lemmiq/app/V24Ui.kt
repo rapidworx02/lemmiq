@@ -78,10 +78,10 @@ fun V24GroupAvatar(g:GroupDto,size:Int=50){
     var failed by remember(url,token){mutableStateOf(false)}
     var full by remember{mutableStateOf(false)}
     val request=url?.let{ImageRequest.Builder(ctx).data(it).addHeader("Authorization","Bearer $token")
-        .memoryCachePolicy(coil.request.CachePolicy.DISABLED).diskCachePolicy(coil.request.CachePolicy.DISABLED).crossfade(true).build()}
+        .diskCachePolicy(coil.request.CachePolicy.DISABLED).crossfade(true).build()}
     Box(Modifier.size(size.dp).clip(CircleShape).background(V24Purple).then(if(size==40)Modifier.clickable{if(request!=null&&!failed)full=true} else Modifier),contentAlignment=Alignment.Center){
+        Text(g.name.firstOrNull()?.uppercase()?:"G",color=Color.White,fontWeight=FontWeight.Bold,fontSize=(size*.36).sp)
         if(request!=null&&!failed)AsyncImage(model=request,contentDescription=g.name,modifier=Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop,onError={failed=true})
-        else Text(g.name.firstOrNull()?.uppercase()?:"G",color=Color.White,fontWeight=FontWeight.Bold,fontSize=(size*.36).sp)
     }
     if(full&&request!=null)Dialog(onDismissRequest={full=false}){Column{
         AsyncImage(model=request,contentDescription=g.name,modifier=Modifier.fillMaxWidth().heightIn(min=200.dp,max=500.dp),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
@@ -113,10 +113,12 @@ fun V24Inbox(vm:LemmiqViewModel,onNewGroup:()->Unit,onAskQ:(String)->Unit,onQThr
     Column(Modifier.fillMaxSize()){
         Column(Modifier.padding(horizontal=18.dp,vertical=12.dp)){
             Text("lemmiq",fontSize=28.sp,fontWeight=FontWeight.Black)
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                FilterChip(selected=true,onClick={},label={Text("Personal",fontSize=11.sp)})
-                FilterChip(selected=false,onClick={LemmiqLaunchRouterV2103.route.value=LemmiqLaunchRouteV2103("creator_inbox")},label={Text("✦ Creators")})
-                FilterChip(selected=false,onClick=onUpdates317,label={Text("Updates")})
+            val ctx611=LocalContext.current
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                FilterChip(selected=true,onClick={},label={Text("Personal",fontSize=10.sp,maxLines=1)})
+                FilterChip(selected=false,onClick={Meeting610Activity.open(ctx611)},label={Text("Meetings",fontSize=10.sp,maxLines=1)})
+                FilterChip(selected=false,onClick={LemmiqLaunchRouterV2103.route.value=LemmiqLaunchRouteV2103("creator_inbox")},label={Text("Creators",fontSize=10.sp,maxLines=1)})
+                FilterChip(selected=false,onClick=onUpdates317,label={Text("Updates",fontSize=10.sp,maxLines=1)})
             }
             Text(if(vm.socketStatus=="online")"● connected" else "○ ${vm.socketStatus}",color=V24Muted,fontSize=11.sp)
             Row(Modifier.fillMaxWidth().padding(top=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
@@ -668,10 +670,12 @@ fun V24Updates(vm:LemmiqViewModel,embedded317:Boolean=false,onPersonal317:()->Un
         item{
             Column(Modifier.padding(horizontal=18.dp,vertical=14.dp)){
                 if(embedded317){
-                    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                        FilterChip(false,onPersonal317,label={Text("Personal",fontSize=11.sp)})
-                        FilterChip(false,onCreator317,label={Text("Creators",fontSize=11.sp)})
-                        FilterChip(true,{},label={Text("Updates",fontSize=11.sp)})
+                    val ctx611u=LocalContext.current
+                    Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                        FilterChip(false,onPersonal317,label={Text("Personal",fontSize=10.sp,maxLines=1)})
+                        FilterChip(false,{Meeting610Activity.open(ctx611u)},label={Text("Meetings",fontSize=10.sp,maxLines=1)})
+                        FilterChip(false,onCreator317,label={Text("Creators",fontSize=10.sp,maxLines=1)})
+                        FilterChip(true,{},label={Text("Updates",fontSize=10.sp,maxLines=1)})
                     }
                 }else Text("Updates",fontSize=30.sp,fontWeight=FontWeight.Black)
                 Text("Status · disappears after 24 hours",fontSize=11.sp,color=V24Muted)
