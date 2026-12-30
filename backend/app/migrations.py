@@ -56,6 +56,25 @@ def apply_compat_migrations(engine):
                     "UPDATE q_predict_config SET real_q_enabled=TRUE, test_mode=FALSE"
                 ))
 
+    # V6.2.0: Q Meetings host controls, passcode, webinar locks, hand-raise & attendance tracking.
+    _add_column_if_missing(engine, "connect610_meetings", "locked", "BOOLEAN DEFAULT FALSE")
+    _add_column_if_missing(engine, "connect610_meetings", "passcode_hash", "VARCHAR(128) DEFAULT ''")
+    _add_column_if_missing(engine, "connect610_meetings", "allow_unmute", "BOOLEAN DEFAULT TRUE")
+    _add_column_if_missing(engine, "connect610_meetings", "allow_video", "BOOLEAN DEFAULT TRUE")
+    _add_column_if_missing(engine, "connect610_meetings", "allow_screen_share", "BOOLEAN DEFAULT TRUE")
+    _add_column_if_missing(engine, "connect610_meetings", "chat_mode", "VARCHAR(16) DEFAULT 'ALL'")
+    _add_column_if_missing(engine, "connect610_meetings", "spotlight_user_id", "INTEGER")
+    _add_column_if_missing(engine, "connect610_meetings", "host_max_people", "INTEGER")
+    _add_column_if_missing(engine, "connect610_meetings", "host_max_minutes", "INTEGER")
+    _add_column_if_missing(engine, "connect610_meetings", "ai_summary_enabled", "BOOLEAN DEFAULT FALSE")
+    _add_column_if_missing(engine, "connect610_meetings", "ai_summary_text", "TEXT DEFAULT ''")
+    _add_column_if_missing(engine, "connect610_members", "hand_raised", "BOOLEAN DEFAULT FALSE")
+    _add_column_if_missing(engine, "connect610_members", "hand_raised_at", "TIMESTAMP")
+    _add_column_if_missing(engine, "connect610_members", "can_speak", "BOOLEAN DEFAULT FALSE")
+    _add_column_if_missing(engine, "connect610_members", "joined_at", "TIMESTAMP")
+    _add_column_if_missing(engine, "connect610_members", "left_at", "TIMESTAMP")
+    _add_column_if_missing(engine, "connect610_members", "attendance_seconds", "INTEGER DEFAULT 0")
+
     _create_performance_indexes(engine)
 
 

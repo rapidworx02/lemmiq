@@ -127,3 +127,61 @@ def test_meter_budget_and_gap():
         if m.status=="ENDING":break
     assert m.status=="ENDING"
     assert m.spent<=m.budget
+
+def test_v620_meeting_host_controls(monkeypatch):
+    monkeypatch.setattr(v29,"_scheduler",idle)
+    monkeypatch.setattr(mod,"loop",idle)
+    monkeypatch.setattr(mod,"livekit_configured",lambda:True)
+    monkeypatch.setenv("LIVEKIT_URL","wss://lk.example.invalid")
+    monkeypatch.setenv("LIVEKIT_API_KEY","devkey")
+    monkeypatch.setenv("LIVEKIT_API_SECRET","secret_that_is_at_least_32_characters_long")
+    async def noop(*args,**kwargs): return None
+    monkeypatch.setattr(mod,"provision",noop)
+    monkeypatch.setattr(mod,"terminate",noop)
+    monkeypatch.setattr(mod,"mute_lk_tracks",noop)
+    with TestClient(main.app) as c:
+        a,ha=reg(c,"v620host");b,hb=reg(c,"v620guest1");z,hz=reg(c,"v620guest2")
+        with SessionLocal() as db:
+            db.add(QAdminRole(user_id=a,role="MASTER_ADMIN",active=True))
+            db.add(QUserWallet(user_id=a,balance_micros=500*Q_MICROS));db.commit()
+        assert c.put("/v610/admin/settings",headers=ha,json={"meetings":True,"marketplace":True}).status_code==200
+        g=c.post("/v24/groups",headers=ha,json={"name":"HostCtlGroup","member_ids":[b,z]}).json();gid=g["id"]
+        # Create meeting with passcode, custom limits, AI summary enabled
+        r=c.post("/v610/meetings",headers=ha,json={"title":"Board Sync","group_id":gid,"waiting":True,"passcode":"4829","max_people":6,"max_minutes":25,"ai_summary_enabled":True})
+        assert r.status_code==200,r.text;mid=r.json()["id"]
+        assert r.json()["has_passcode"] is True
+        assert c.post(f"/v610/meetings/{mid}/start",headers=ha,json={"budget_q":100}).status_code==200
+        # Passcode enforcement
+        assert c.post(f"/v610/meetings/{mid}/join",headers=hb,json={}).status_code==403
+        assert c.post(f"/v610/meetings/{mid}/join",headers=hb,json={"passcode":"9999"}).status_code==403
+        assert c.post(f"/v610/meetings/{mid}/join",headers=hb,json={"passcode":"4829"}).json()["admission"]=="WAITING"
+        assert c.post(f"/v610/meetings/{mid}/join",headers=hz,json={"passcode":"4829"}).json()["admission"]=="WAITING"
+        # Deny guest2, then Admit All admits guest1
+        assert c.post(f"/v610/meetings/{mid}/members/{z}",headers=ha,json={"action":"DENY"}).status_code==200
+        assert c.post(f"/v610/meetings/{mid}/bulk",headers=ha,json={"action":"ADMIT_ALL"}).json()["changed"]==1
+        assert c.post(f"/v610/meetings/{mid}/join",headers=hb,json={}).json()["admission"]=="ADMITTED"
+        # Lock room blocks new joiners
+        assert c.put(f"/v610/meetings/{mid}/controls",headers=ha,json={"locked":True,"allow_unmute":False,"allow_video":False,"allow_screen_share":False,"chat_mode":"HOST_ONLY"}).json()["locked"] is True
+        # Raise hand & allow speak
+        assert c.post(f"/v610/meetings/{mid}/hand",headers=hb,json={"raised":True}).json()["hand_raised"] is True
+        assert len(c.get(f"/v610/meetings/{mid}",headers=ha).json()["raised_hands"])==1
+        assert c.post(f"/v610/meetings/{mid}/members/{b}",headers=ha,json={"action":"ALLOW_SPEAK"}).status_code==200
+        assert c.get(f"/v610/meetings/{mid}",headers=hb).json()["can_speak"] is True
+        # Spotlight
+        assert c.post(f"/v610/meetings/{mid}/members/{b}",headers=ha,json={"action":"SPOTLIGHT"}).status_code==200
+        assert c.get(f"/v610/meetings/{mid}",headers=hb).json()["spotlight_user_id"]==b
+        # Host-only chat + OFF chat
+        assert c.post(f"/v610/meetings/{mid}/chat",headers=hb,json={"text":"Private question for host"}).json()["host_only"] is True
+        assert c.put(f"/v610/meetings/{mid}/controls",headers=ha,json={"chat_mode":"OFF"}).status_code==200
+        assert c.post(f"/v610/meetings/{mid}/chat",headers=hb,json={"text":"Blocked"}).status_code==403
+        # Live poll create, vote, close
+        pl=c.post(f"/v610/meetings/{mid}/polls",headers=ha,json={"question":"Ship V6.2?","options":["Yes","Now"]})
+        assert pl.status_code==200,pl.text;pid=pl.json()["id"]
+        voted=c.post(f"/v610/meetings/{mid}/polls/{pid}/vote",headers=hb,json={"option_index":0}).json()
+        assert voted["total_votes"]==1 and voted["options"][0]["percent"]==100
+        assert c.post(f"/v610/meetings/{mid}/polls/{pid}/close",headers=ha,json={}).json()["closed"] is True
+        # Attendance CSV & Q AI Summary posted to Group
+        att=c.get(f"/v610/meetings/{mid}/attendance",headers=ha).json()
+        assert "Name,Role,Status" in att["csv"] and len(att["items"])>=2
+        sm=c.post(f"/v610/meetings/{mid}/summary",headers=ha,json={"post_to_group":True}).json()
+        assert "Board Sync" in sm["summary"] and sm["posted_to_group"] is True

@@ -103,7 +103,7 @@ window.v610LoadMeetingsTab=async()=>{
     host.innerHTML=`
       <div class="section-head">
         <div><span class="eyebrow">LEMMIQ Q MEETINGS</span><h3>Meet together</h3><p class="micro">${cfg.meetings?`Host pays from Q Economy (${cfg.activation_q} Q activation · ${cfg.minute_q} Q/min)${qBal}. Joining is free.`:'Q Meetings are currently turned off by Admin.'}</p></div>
-        <a class="primary" style="text-decoration:none;display:inline-flex;align-items:center;padding:10px 14px;border-radius:12px" href="/web/meet/index.html">+ New Meeting</a>
+        <a class="primary" style="text-decoration:none;display:inline-flex;align-items:center;padding:10px 14px;border-radius:12px;white-space:nowrap;flex-shrink:0" href="/web/meet/index.html">+ New Meeting</a>
       </div>
       <div class="v610-card">
         <label>Join with meeting link or code

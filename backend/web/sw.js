@@ -7,10 +7,10 @@
 /* V21360_CREATOR_UX */
 /* V21356_STUDIO_DELETE */
 /* V21354_CREATOR_AUTOPUBLISH */
-const CACHE = "lemmiq-612-r1";
+const CACHE = "lemmiq-620-r1";
 const SHELL = [
   "/web/connect610.css?v=6.1.2",
-  "/web/connect610.js?v=6.1.2",
+  "/web/connect610.js?v=6.2.0",
   "/web/v502_ui_polish.css?v=6.0.2",
   "/web/v602_groups.css?v=6.1.2",
   "/web/v602_groups.js?v=6.1.2",

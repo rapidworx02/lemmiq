@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <title>Q Meetings · LEMMIQ</title>
-  <link rel="stylesheet" href="/web/meet/meet.css?v=6.1.2">
+  <link rel="stylesheet" href="/web/meet/meet.css?v=6.2.0">
   <script src="/web/shield/vendor/livekit-client.umd.js" defer></script>
-  <script src="/web/meet/meet.js?v=6.1.2" defer></script>
+  <script src="/web/meet/meet.js?v=6.2.0" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -18,7 +18,7 @@
         <strong>Q Meetings</strong>
       </div>
     </div>
-    <span id="verPill" class="ver-pill">V6.1.2</span>
+    <span id="verPill" class="ver-pill">V6.2.0</span>
   </header>
 
   <main class="wrap">
@@ -27,7 +27,7 @@
     <section id="home" class="home" hidden>
       <div class="hero">
         <h1>Q Meetings</h1>
-        <p class="sub">Simple, private HD meetings &amp; screen sharing. Host pays in Q — guests join free.</p>
+        <p class="sub">Private HD meetings, screen sharing, polls &amp; full host controls. Host pays in Q — guests join free.</p>
         <div id="pricing" class="pill-note"></div>
       </div>
 
@@ -37,21 +37,66 @@
             <span class="card-ic">🎥</span>
             <div>
               <h2>New meeting</h2>
-              <p class="muted">Instant or scheduled room with waiting room control</p>
+              <p class="muted">Instant or scheduled room with host security &amp; Q limits</p>
             </div>
           </div>
           <label class="field">
             <span>Meeting title</span>
             <input name="title" maxlength="120" required value="LEMMIQ meeting" placeholder="Team sync, Q&amp;A, Demo…">
           </label>
-          <label class="field">
-            <span>Schedule <small>(optional)</small></span>
-            <input name="scheduled" type="datetime-local">
-          </label>
+          <div class="field-row">
+            <label class="field">
+              <span>Schedule <small>(optional)</small></span>
+              <input name="scheduled" type="datetime-local">
+            </label>
+            <label class="field">
+              <span>Passcode <small>(optional, 4–12)</small></span>
+              <input name="passcode" maxlength="12" autocomplete="off" placeholder="e.g. 4829">
+            </label>
+          </div>
           <label class="toggle-row">
             <input name="waiting" type="checkbox" checked>
-            <span>Require host approval to join</span>
+            <span>Require host approval (Waiting Room)</span>
           </label>
+          <details class="adv-box">
+            <summary>Advanced host options (caps, webinar mode, Q summary)</summary>
+            <div class="adv-grid">
+              <div class="field-row">
+                <label class="field">
+                  <span>Max people <small>(optional)</small></span>
+                  <input name="max_people" type="number" min="2" max="30" placeholder="Default">
+                </label>
+                <label class="field">
+                  <span>Auto-end timer <small>(min)</small></span>
+                  <input name="max_minutes" type="number" min="5" max="180" placeholder="Default">
+                </label>
+              </div>
+              <label class="field">
+                <span>In-meeting chat</span>
+                <select name="chat_mode">
+                  <option value="ALL">Everyone can chat</option>
+                  <option value="HOST_ONLY">Host &amp; co-hosts only</option>
+                  <option value="OFF">Chat disabled</option>
+                </select>
+              </label>
+              <label class="toggle-row">
+                <input name="allow_unmute" type="checkbox" checked>
+                <span>Allow guests to unmute mic</span>
+              </label>
+              <label class="toggle-row">
+                <input name="allow_video" type="checkbox" checked>
+                <span>Allow guest cameras</span>
+              </label>
+              <label class="toggle-row">
+                <input name="allow_screen_share" type="checkbox" checked>
+                <span>Allow guests to share screen</span>
+              </label>
+              <label class="toggle-row">
+                <input name="ai_summary_enabled" type="checkbox">
+                <span>Enable Q AI Meeting Summary</span>
+              </label>
+            </div>
+          </details>
           <button id="createBtn" class="btn primary" type="submit">Create meeting</button>
         </form>
 
@@ -83,7 +128,11 @@
       <div class="lobby-shell">
         <div class="lobby-top">
           <button id="homeBtn" class="btn ghost sm" type="button">← All meetings</button>
-          <span id="statusBadge" class="status-pill" hidden></span>
+          <div class="lobby-pills">
+            <span id="lockBadge" class="status-pill warn" hidden>🔒 LOCKED</span>
+            <span id="passBadge" class="status-pill" hidden>🔑 PASSCODE</span>
+            <span id="statusBadge" class="status-pill" hidden></span>
+          </div>
         </div>
 
         <div class="card lobby-hero">
@@ -115,14 +164,45 @@
           <button class="btn primary" type="submit">Hold Q &amp; start meeting</button>
         </form>
 
+        <div id="passcodeBox" class="card" hidden>
+          <label class="field">
+            <span>Meeting passcode required</span>
+            <input id="joinPasscode" maxlength="12" autocomplete="off" placeholder="Enter host passcode">
+          </label>
+        </div>
+
+        <div id="waitingBanner" class="card waiting-card" hidden>
+          <div class="card-head">
+            <span class="card-ic">⏳</span>
+            <div>
+              <h2>Waiting for host approval</h2>
+              <p class="muted">Stay on this screen — you'll enter the meeting automatically as soon as the host admits you.</p>
+            </div>
+          </div>
+        </div>
+
         <div id="actions" class="lobby-actions">
           <button id="join" class="btn primary lg" type="button" hidden>Join meeting</button>
           <button id="end" class="btn danger" type="button" hidden>End meeting</button>
         </div>
 
+        <div id="postMeetingCard" class="card" hidden>
+          <div class="section-head">
+            <h2>Host Summary &amp; Attendance</h2>
+          </div>
+          <div class="post-actions">
+            <button id="genSummaryBtn" class="btn primary sm" type="button">✨ Generate Q Summary</button>
+            <button id="postSummaryGroupBtn" class="btn secondary sm" type="button" hidden>📣 Post summary to Group</button>
+            <button id="exportCsvBtn" class="btn ghost sm" type="button">⬇ Export Attendance CSV</button>
+          </div>
+          <pre id="summaryOutput" class="summary-box" hidden></pre>
+          <div id="attendanceTable" class="member-list"></div>
+        </div>
+
         <div id="lobbyPeopleCard" class="card" hidden>
           <div class="section-head">
             <h2>Participants &amp; waiting room</h2>
+            <button id="lobbyAdmitAll" class="btn primary sm" type="button" hidden>✓ Admit all</button>
           </div>
           <div id="participantsLobby" class="member-list"></div>
         </div>
@@ -138,13 +218,17 @@
             </div>
           </div>
           <div class="room-bar-actions">
+            <span id="roomLockChip" class="mini-chip warn" hidden>🔒 Locked</span>
             <button id="roomCopy" class="btn ghost sm" type="button">📋 Invite</button>
+            <button id="hostBtn" class="btn secondary sm" type="button" hidden>🛡️ Host</button>
             <button id="peopleBtn" class="btn ghost sm" type="button">
               <span>👥 People</span>
               <span id="waitBadge" class="badge-dot" hidden>0</span>
             </button>
           </div>
         </div>
+
+        <div id="reactionLayer" class="reaction-layer" aria-hidden="true"></div>
 
         <div class="room-body">
           <div id="stage" class="stage" hidden>
@@ -163,6 +247,15 @@
 
         <div id="audioSink" class="audio-sink" aria-hidden="true"></div>
 
+        <div id="reactPopover" class="react-popover" hidden>
+          <button class="react-pick" data-emoji="👏" type="button">👏</button>
+          <button class="react-pick" data-emoji="❤️" type="button">❤️</button>
+          <button class="react-pick" data-emoji="👍" type="button">👍</button>
+          <button class="react-pick" data-emoji="🔥" type="button">🔥</button>
+          <button class="react-pick" data-emoji="🎉" type="button">🎉</button>
+          <button class="react-pick" data-emoji="😂" type="button">😂</button>
+        </div>
+
         <div class="dock" role="toolbar" aria-label="Meeting controls">
           <button id="mic" class="dock-btn" type="button" aria-pressed="false">
             <span class="dock-ic">🎙️</span>
@@ -175,6 +268,23 @@
           <button id="screen" class="dock-btn" type="button" aria-pressed="false">
             <span class="dock-ic">🖥️</span>
             <span class="dock-lbl">Share</span>
+          </button>
+          <button id="handBtn" class="dock-btn" type="button" aria-pressed="false">
+            <span class="dock-ic">✋</span>
+            <span class="dock-lbl">Hand</span>
+          </button>
+          <button id="reactBtn" class="dock-btn" type="button">
+            <span class="dock-ic">😊</span>
+            <span class="dock-lbl">React</span>
+          </button>
+          <button id="chatBtn" class="dock-btn" type="button">
+            <span class="dock-ic">💬</span>
+            <span class="dock-lbl">Chat</span>
+            <span id="chatBadge" class="dock-badge" hidden>0</span>
+          </button>
+          <button id="pollsBtn" class="dock-btn" type="button">
+            <span class="dock-ic">📊</span>
+            <span class="dock-lbl">Polls</span>
           </button>
           <button id="layout" class="dock-btn" type="button" aria-pressed="false">
             <span class="dock-ic">⊞</span>
@@ -198,20 +308,129 @@
       <div id="peopleDrawer" class="drawer-backdrop" hidden>
         <div class="drawer-sheet" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
           <div class="drawer-head">
-            <h2 id="drawerTitle">People &amp; room controls</h2>
+            <h2 id="drawerTitle">Room panel</h2>
             <button id="closeDrawer" class="btn ghost sm" type="button">Done</button>
           </div>
-          <div id="drawerBilling" class="info-strip"></div>
-          <form id="topup" class="inline-form" hidden>
-            <label class="field">
-              <span>Add Q budget hold</span>
-              <div class="inline-row">
-                <input name="budget" type="number" min="1" max="100000" step="1" value="50" required>
-                <button class="btn primary sm" type="submit">Add Q</button>
+
+          <div class="drawer-tabs">
+            <button id="dTabPeople" class="tab-pill active" data-dtab="people" type="button">👥 People</button>
+            <button id="dTabHost" class="tab-pill" data-dtab="host" type="button" hidden>🛡️ Host</button>
+            <button id="dTabChat" class="tab-pill" data-dtab="chat" type="button">💬 Chat</button>
+            <button id="dTabPolls" class="tab-pill" data-dtab="polls" type="button">📊 Polls</button>
+          </div>
+
+          <div id="panelPeople" class="drawer-panel">
+            <div id="drawerBilling" class="info-strip"></div>
+            <div id="waitingBulkRow" class="bulk-row" hidden>
+              <button id="admitAllBtn" class="btn primary sm" type="button">✓ Admit all waiting</button>
+              <button id="denyAllBtn" class="btn danger sm" type="button">✕ Deny all</button>
+            </div>
+            <div id="handsSection" class="sub-card" hidden>
+              <div class="section-head">
+                <strong>✋ Raised hands</strong>
+                <button id="lowerAllHandsBtn" class="btn ghost sm" type="button" hidden>Lower all</button>
               </div>
-            </label>
-          </form>
-          <div id="participants" class="member-list"></div>
+              <div id="handsList" class="member-list"></div>
+            </div>
+            <div id="participants" class="member-list"></div>
+          </div>
+
+          <div id="panelHost" class="drawer-panel" hidden>
+            <div class="sub-card">
+              <strong>Quick moderation</strong>
+              <div class="bulk-row">
+                <button id="muteAllBtn" class="btn secondary sm" type="button">🔇 Mute all</button>
+                <button id="muteLockBtn" class="btn danger sm" type="button">🔇 Mute all &amp; lock</button>
+                <button id="stopSharesBtn" class="btn ghost sm" type="button">🛑 Stop guest shares</button>
+                <button id="clearSpotlightBtn" class="btn ghost sm" type="button" hidden>📌 Clear spotlight</button>
+              </div>
+            </div>
+
+            <div class="sub-card">
+              <strong>Room security &amp; permissions</strong>
+              <label class="switch-row">
+                <span>🔒 Lock meeting (block new joins)</span>
+                <input id="ctlLocked" type="checkbox">
+              </label>
+              <label class="switch-row">
+                <span>🚪 Waiting room approval</span>
+                <input id="ctlWaiting" type="checkbox">
+              </label>
+              <label class="switch-row">
+                <span>🎙️ Allow guests to unmute</span>
+                <input id="ctlUnmute" type="checkbox">
+              </label>
+              <label class="switch-row">
+                <span>📷 Allow guest cameras</span>
+                <input id="ctlVideo" type="checkbox">
+              </label>
+              <label class="switch-row">
+                <span>🖥️ Allow guest screen share</span>
+                <input id="ctlShare" type="checkbox">
+              </label>
+              <label class="field">
+                <span>💬 In-meeting chat</span>
+                <select id="ctlChatMode">
+                  <option value="ALL">Everyone can chat</option>
+                  <option value="HOST_ONLY">Guests message host only</option>
+                  <option value="OFF">Chat off for guests</option>
+                </select>
+              </label>
+              <label id="ctlAiRow" class="switch-row" hidden>
+                <span>✨ Q AI Meeting Summary</span>
+                <input id="ctlAiSummary" type="checkbox">
+              </label>
+              <div id="ctlPassRow" class="inline-row" hidden>
+                <input id="ctlPassInput" maxlength="12" placeholder="Set / clear passcode">
+                <button id="ctlPassSave" class="btn secondary sm" type="button">Save PIN</button>
+              </div>
+            </div>
+
+            <div id="hostQCard" class="sub-card" hidden>
+              <strong>⚡ Quick Q Budget Top-Up</strong>
+              <div class="bulk-row">
+                <button id="quickTop50" class="btn secondary sm" type="button">+50 Q</button>
+                <button id="quickTop100" class="btn secondary sm" type="button">+100 Q</button>
+              </div>
+              <form id="topup" class="inline-form">
+                <div class="inline-row">
+                  <input name="budget" type="number" min="1" max="100000" step="1" value="50" required>
+                  <button class="btn primary sm" type="submit">Add Q hold</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="sub-card">
+              <strong>✨ Live Summary &amp; Attendance</strong>
+              <div class="bulk-row">
+                <button id="liveSummaryBtn" class="btn secondary sm" type="button">✨ Generate Q Summary</button>
+                <button id="liveCsvBtn" class="btn ghost sm" type="button">⬇ Attendance CSV</button>
+              </div>
+              <pre id="liveSummaryOut" class="summary-box" hidden></pre>
+            </div>
+          </div>
+
+          <div id="panelChat" class="drawer-panel" hidden>
+            <div id="chatModeHint" class="muted small-note"></div>
+            <div id="chatList" class="chat-feed"></div>
+            <form id="chatForm" class="inline-row">
+              <input id="chatInput" maxlength="1000" placeholder="Send a message to the meeting…">
+              <button id="chatSendBtn" class="btn primary sm" type="submit">Send</button>
+            </form>
+          </div>
+
+          <div id="panelPolls" class="drawer-panel" hidden>
+            <form id="pollForm" class="sub-card" hidden>
+              <strong>📊 Launch live poll</strong>
+              <input name="question" maxlength="240" required placeholder="Ask the room a question…">
+              <input name="opt1" maxlength="100" required placeholder="Option 1">
+              <input name="opt2" maxlength="100" required placeholder="Option 2">
+              <input name="opt3" maxlength="100" placeholder="Option 3 (optional)">
+              <input name="opt4" maxlength="100" placeholder="Option 4 (optional)">
+              <button class="btn primary sm" type="submit">Launch poll</button>
+            </form>
+            <div id="pollsList" class="member-list"></div>
+          </div>
         </div>
       </div>
 
