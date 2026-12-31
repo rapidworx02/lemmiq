@@ -7,9 +7,9 @@
 /* V21360_CREATOR_UX */
 /* V21356_STUDIO_DELETE */
 /* V21354_CREATOR_AUTOPUBLISH */
-const CACHE = "lemmiq-621-r1";
+const CACHE = "lemmiq-621-r2";
 const SHELL = [
-  "/web/v621_premium_ui.css?v=6.2.1",
+  "/web/v621_premium_ui.css?v=6.2.1-r2",
   "/web/v621_premium_ui.js?v=6.2.1",
   "/web/connect610.css?v=6.1.2",
   "/web/connect610.js?v=6.2.0",
@@ -48,7 +48,7 @@ const SHELL = [
   "/web/v306.css?v=3.0.6",
   "/web/v306.js?v=3.0.7",
   "/web/v21310_predict_q.css?v=3.1.9-r1",
-  "/web/v21310_predict_q.js?v=6.2.1",
+  "/web/v21310_predict_q.js?v=6.2.1-r2",
   "/web/v21312_predict_q.js?v=6.2.1",
   "/web/v21312_predict_q.css?v=3.1.2-lock-r6",
   "/web/v301.css?v=3.0.1",

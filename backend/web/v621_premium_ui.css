@@ -197,9 +197,14 @@ html[data-lemmiq-theme="light"] #view-more .more-ic {
   height: 44px;
   border-radius: 14px;
   background: #f3eefe !important;
-  color: #5b21b6 !important;
+  color: #4c1d95 !important;
   font-size: 20px;
   border: 1px solid #e5dafd;
+}
+html[data-lemmiq-theme="light"] #view-more [data-more-view="trust"] > span:first-child {
+  background: linear-gradient(135deg, #ede9fe, #ddd6fe) !important;
+  color: #4c1d95 !important;
+  filter: contrast(1.45) saturate(1.4) brightness(0.75);
 }
 html[data-lemmiq-theme="light"] #view-more .more-card small,
 html[data-lemmiq-theme="light"] #view-more .v211-settings-card small {
@@ -421,23 +426,27 @@ html[data-lemmiq-theme="light"] #view-more .v211-settings-card small {
 }
 
 /* Crisp Light-mode Yes/No button contrast + subtle Rules link */
+html[data-lemmiq-theme="light"] #v21310PredictRoot .pq319-btn-yes,
 html[data-lemmiq-theme="light"] .pq319-btn-yes {
-  background: #ecfdf5 !important;
-  color: #047857 !important;
-  border: 1px solid #34d399 !important;
-  font-weight: 700 !important;
-}
-html[data-lemmiq-theme="light"] .pq319-btn-yes:hover {
   background: #d1fae5 !important;
-}
-html[data-lemmiq-theme="light"] .pq319-btn-no {
-  background: #fff1f2 !important;
-  color: #be123c !important;
-  border: 1px solid #fda4af !important;
+  color: #065f46 !important;
+  border: 1px solid #10b981 !important;
   font-weight: 700 !important;
 }
-html[data-lemmiq-theme="light"] .pq319-btn-no:hover {
+html[data-lemmiq-theme="light"] #v21310PredictRoot .pq319-btn-yes:hover,
+html[data-lemmiq-theme="light"] .pq319-btn-yes:hover {
+  background: #a7f3d0 !important;
+}
+html[data-lemmiq-theme="light"] #v21310PredictRoot .pq319-btn-no,
+html[data-lemmiq-theme="light"] .pq319-btn-no {
   background: #ffe4e6 !important;
+  color: #9f1239 !important;
+  border: 1px solid #fb7185 !important;
+  font-weight: 700 !important;
+}
+html[data-lemmiq-theme="light"] #v21310PredictRoot .pq319-btn-no:hover,
+html[data-lemmiq-theme="light"] .pq319-btn-no:hover {
+  background: #fecdd3 !important;
 }
 .pq319-details-btn {
   background: transparent !important;
@@ -682,4 +691,23 @@ html[data-lemmiq-theme="light"] #view-q-creators .micro {
 #view-q-creators .creator-tabs,
 #view-q-creators .segmented {
   max-width: 520px;
+}
+
+/* Align New LEMMIQ Call modal rows cleanly */
+#modal .calls317-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 9px 4px !important;
+  border-bottom: 1px solid var(--line, rgba(148, 163, 184, 0.2));
+}
+#modal .calls317-row .body {
+  flex: 1 1 auto !important;
+  min-width: 0;
+  font-weight: 600;
+}
+#modal #call317Close {
+  width: 100%;
+  margin-top: 12px;
 }

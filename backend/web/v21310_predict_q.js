@@ -24,7 +24,7 @@ function setMode303(next,refresh=true){
  const panel=root(),preview=$('v300Trading');if(!panel||!preview)return;
  panel.hidden=trading||business;preview.hidden=!trading;const directory=$('v610Business');if(directory)directory.hidden=!business;
  for(const b of document.querySelectorAll('#v21310PredictRoot [data-v303-mode]'))b.setAttribute('aria-pressed',String(b.dataset.v303Mode===mode303));
- const vt=$('viewTitle'),vs=$('viewSub');
+ const vt=$('pageTitle'),vs=$('pageSub');
  const titles={predict:['Q Predict','Live community predictions in Demo or Q Wallet mode.'],trading:['Q Trading Pools','Structured AI trading pools powered by RapidTradeX.'],business:['Business Packages','Verified LEMMIQ partner businesses and updates.'],exchange:['Q Exchange','Buy Q with USDT or request USDT withdrawals.']};
  if(vt&&vs&&$('view-q-predict')?.classList.contains('active')){const [t,s]=titles[mode303]||titles.predict;vt.textContent=t;vs.textContent=s;}
  if(!refresh)return;
