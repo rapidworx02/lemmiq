@@ -329,7 +329,7 @@
     const badges=document.querySelectorAll("[data-v601-svc-badge]");
     if(!badges.length)return;
     try{
-      const r=await fetch("/v6/catalog",{headers:authHeaders()});
+      const r=await fetch("/v6/catalogue",{headers:authHeaders()});
       if(!r.ok)return;
       const d=await r.json();
       const svcs=d?.services||{};

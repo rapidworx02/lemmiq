@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <title>Q Meetings · LEMMIQ</title>
-  <link rel="stylesheet" href="/web/meet/meet.css?v=6.2.0">
+  <link rel="stylesheet" href="/web/meet/meet.css?v=6.2.1">
   <script src="/web/shield/vendor/livekit-client.umd.js" defer></script>
-  <script src="/web/meet/meet.js?v=6.2.0" defer></script>
+  <script src="/web/meet/meet.js?v=6.2.1" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -18,11 +18,14 @@
         <strong>Q Meetings</strong>
       </div>
     </div>
-    <span id="verPill" class="ver-pill">V6.2.0</span>
+    <div class="top-right">
+      <button id="themeBtn" class="theme-btn" type="button" aria-label="Toggle theme">☀</button>
+      <span id="verPill" class="ver-pill">V6.2.1</span>
+    </div>
   </header>
 
   <main class="wrap">
-    <div id="notice" class="notice" role="status" aria-live="polite">Connecting to LEMMIQ…</div>
+    <div id="notice" class="notice" role="status" aria-live="polite"></div>
 
     <section id="home" class="home" hidden>
       <div class="hero">

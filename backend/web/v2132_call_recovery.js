@@ -13,21 +13,22 @@
   function mount() {
     const calls = $('view-calls');
     if (calls && !$('v2132CallRecovery')) {
-      const card = document.createElement('article');
+      const card = document.createElement('details');
       card.id = 'v2132CallRecovery';
-      card.className = 'card glass v2132-call-recovery';
+      card.className = 'v621-diag-details';
       card.innerHTML = `
-        <div class="section-head"><div><span class="eyebrow">CALL DIAGNOSTICS</span><h3>Call Recovery</h3>
-          <p class="micro">Seeing “user already on call” when neither person is calling? Check and clear an abandoned session.</p></div></div>
-        <div id="v2132CallStatus" class="v2132-call-status" role="status">Check your call status.</div>
-        <div class="v2132-call-actions">
-          <button id="v2132CallCheck" type="button" class="ghost">↻ Check active calls</button>
-          <button id="v2132CallReset" type="button" class="danger">End my active calls / Reset</button>
-        </div>
-        <p class="micro">Reset ends every active LEMMIQ call on your account, including other devices. The other party may be disconnected.</p>`;
-      const list = $('callsList');
-      const parent = list?.closest('article');
-      if (parent) parent.before(card);
+        <summary>Having call trouble? · Call Recovery &amp; Diagnostics</summary>
+        <div class="v621-diag-body">
+          <p class="micro">Seeing “user already on call” when neither person is calling? Check and clear an abandoned session.</p>
+          <div id="v2132CallStatus" class="v2132-call-status" role="status">Check your call status.</div>
+          <div class="v2132-call-actions">
+            <button id="v2132CallCheck" type="button" class="ghost">↻ Check active calls</button>
+            <button id="v2132CallReset" type="button" class="danger">End my active calls / Reset</button>
+          </div>
+          <p class="micro">Reset ends every active LEMMIQ call on your account, including other devices.</p>
+        </div>`;
+      const shell = calls.querySelector('.calls317-shell');
+      if (shell) shell.append(card);
       else calls.append(card);
       $('v2132CallCheck').addEventListener('click', () => check());
       $('v2132CallReset').addEventListener('click', reset);

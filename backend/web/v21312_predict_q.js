@@ -11,7 +11,7 @@
   let activeModal = null;
   const toast = (m, err = false) => window.toast ? window.toast(m, err) : alert(m);
 
-  const approvedHtml = () => `<div class="pq12-access" role="status"><strong>✓ Verified User Access — Q Predict</strong><p>Your account is approved for Q Predict testing. Q Predict and Q Economy wallets remain separate. Buying, predictions and withdrawals are available only when the corresponding service is enabled and applicable verification and authorisation requirements are met.</p></div>`;
+  const approvedHtml = () => `<div class="pq12-access" role="status"><strong>✓ Verified Q Predict Access</strong><p>Your account is verified for Q Predict. Q Predict and Q Economy wallets remain separate.</p></div>`;
 
   async function fetchAccess() {
     if (loadingAccess) return;

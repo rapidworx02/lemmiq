@@ -42,7 +42,7 @@
     $("q28Usd").textContent=`≈ ${fmtUsd(w.balance_usd_reference)} reference`;
     $("q28DailyInfo").textContent=w.basic_claimed_today
       ?`Today's basic Q has been claimed. Daily allowance: ${fmtQ(w.basic_daily_q)} Q.`
-      :`Basic daily allowance: ${fmtQ(w.basic_daily_q)} Q. Cash-out is disabled in V2.8.`;
+      :`Basic daily allowance: ${fmtQ(w.basic_daily_q)} Q. Use Q across AI tools, Q Market, and Q Services.`;
     $("q28ClaimDaily").disabled=!!w.basic_claimed_today;
     $("q28ReferralCode").textContent=w.referral_code||"—";
     window.LEMMIQReferralLinksV21362?.refresh(w.referral_code||"");

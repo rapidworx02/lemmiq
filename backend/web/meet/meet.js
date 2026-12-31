@@ -4,6 +4,19 @@ const params = new URLSearchParams(location.search);
 const native = params.has('native');
 const group = Number(params.get('group')) || null;
 
+// Sync Light/Dark theme with LEMMIQ preference
+function applyTheme(t) {
+  const mode = t === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = mode;
+  try { if (!native) localStorage.setItem('lemmiq_theme', mode); } catch {}
+  const tb = $('themeBtn');
+  if (tb) tb.textContent = mode === 'dark' ? '☀' : '🌙';
+}
+applyTheme(native ? 'dark' : (localStorage.getItem('lemmiq_theme') || 'light'));
+$('themeBtn')?.addEventListener('click', () => {
+  applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+});
+
 let token = native ? '' : (localStorage.getItem('lemmiq_token') || '');
 let config = null, current = null, m = null, room = null, timer = null;
 let joining = false, lastAlert = -1, wake = null, noticeTimer = null;
