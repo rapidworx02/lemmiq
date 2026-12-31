@@ -42,12 +42,13 @@ button:active:not(:disabled) {
   transform: scale(0.98);
 }
 
-/* Clean safe-area bottom breathing room on Mobile so floating bottom nav never occludes content */
+/* Clean safe-area bottom breathing room on Mobile (NEVER on chat list or open conversation!) */
 @media (max-width: 900px) {
-  .workspace {
+  body:not(.v300-conversation):not(.v305-chat-list) .workspace {
     padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
   }
-  body.v300-conversation .workspace {
+  body.v300-conversation .workspace,
+  body.v305-chat-list .workspace {
     padding-bottom: 0 !important;
   }
   #globalQOrb {
@@ -484,14 +485,85 @@ html[data-lemmiq-theme="light"] .pq319-btn-no:hover {
    4. CLEAN WHATSAPP/TELEGRAM-GRADE CHATS & COMPOSER
    ========================================================= */
 
-/* Eliminate triple scrollbar on Desktop Chats */
+/* Full-height flex chat window across Desktop, Split-Pane (851-900px), and Mobile */
+#activeChat:not(.hidden),
+#activeGroup:not(.hidden),
+#activeQThread:not(.hidden) {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+#activeChat .chat-head,
+#activeGroup .chat-head,
+#activeQThread .chat-head,
+#activeChat .composer,
+#activeGroup .composer,
+#activeChat .assist-bar,
+#activeGroup .assist-bar,
+#activeGroup .v602-pin-banner,
+#activeGroup .v602-admins-only {
+  flex: 0 0 auto !important;
+}
+#activeChat .messages,
+#activeGroup .messages,
+#activeQThread .messages {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: auto !important;
+  overflow-y: auto !important;
+}
 @media (min-width: 901px) {
   #view-chats.active {
     overflow: hidden;
   }
   #view-chats .chat-layout {
-    height: calc(100vh - 110px) !important;
-    max-height: calc(100vh - 110px) !important;
+    height: calc(100dvh - 102px) !important;
+    max-height: calc(100dvh - 102px) !important;
+    min-height: 0 !important;
+  }
+  #view-chats .chat-pane,
+  #view-chats .conversation-list {
+    height: 100% !important;
+    min-height: 0 !important;
+  }
+}
+@media (max-width: 900px) {
+  body.v300-conversation #appView:not(.hidden) {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: var(--v300-vh, 100dvh) !important;
+    max-height: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+  }
+  body.v300-conversation .topbar,
+  body.v300-conversation .sidebar,
+  body.v300-conversation #globalQOrb {
+    display: none !important;
+  }
+  body.v300-conversation #appView .workspace,
+  body.v300-conversation #view-chats.active,
+  body.v300-conversation #view-chats .chat-layout.open-chat,
+  body.v300-conversation #view-chats .chat-layout.open-chat .chat-pane {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+  body.v300-conversation #view-chats .chat-layout.open-chat .conversation-list {
+    display: none !important;
   }
 }
 
