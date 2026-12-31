@@ -47,13 +47,22 @@
       if(el.dataset.loaded==="1")return;
       el.dataset.loaded="1";
       const mid=Number(el.dataset.mid),isGroup=el.dataset.group==="1";
+      const thumbPath=isGroup?`/v24/group-media/${mid}/thumb`:`/v21316/media/thumb/${mid}`;
+      const fullPath=isGroup?`/v24/group-media/${mid}`:`/media/${mid}`;
       try{
-        const r=await fetch(isGroup?`/v24/group-media/${mid}`:`/media/${mid}`,{headers:authHeaders()});
-        if(!r.ok)throw new Error(`HTTP ${r.status}`);
-        const blob=await r.blob();
-        const url=URL.createObjectURL(blob);photoUrls.set(el.dataset.v211Photo,url);
-        const img=document.createElement("img");img.className="v211-photo";img.alt=el.dataset.name||"Photo";img.loading="lazy";img.src=url;
-        el.innerHTML="";el.appendChild(img);el.onclick=()=>openPhotoViewer(url,img.alt);
+        let url=state.mediaBlobUrls?.get(thumbPath)||photoUrls.get(el.dataset.v211Photo);
+        if(!url){
+          let r=await fetch(thumbPath,{headers:authHeaders()});
+          if(!r.ok)r=await fetch(fullPath,{headers:authHeaders()});
+          if(!r.ok)throw new Error(`HTTP ${r.status}`);
+          const blob=await r.blob();
+          url=URL.createObjectURL(blob);
+          photoUrls.set(el.dataset.v211Photo,url);
+          state.mediaBlobUrls?.set(thumbPath,url);
+        }
+        const img=document.createElement("img");img.className="v211-photo";img.alt=el.dataset.name||"Photo";img.loading="lazy";img.decoding="async";img.src=url;
+        el.innerHTML="";el.appendChild(img);
+        el.onclick=()=>{if(window.v318Media?.show)window.v318Media.show(isGroup?"group":"direct",mid);else openPhotoViewer(url,img.alt)};
       }catch(e){
         el.innerHTML=`<span class="v211-photo-failed">📎 ${escapeHtml(el.dataset.name||"Photo")} · preview unavailable</span>`;
         el.onclick=()=>isGroup?downloadGroupMedia(mid,el.dataset.name||"photo"):downloadMedia(mid,el.dataset.name||"photo");
@@ -128,8 +137,9 @@
       else if(a?.kind==="VOICE")attach=`<div class="voice-note"><button class="mini" onclick="loadVoice(${m.id},false,this)">▶ ${Math.round((a.duration_ms||0)/1000)}s</button><button class="mini" onclick="voiceAI(${m.id})">Q</button></div>${a.transcript?`<div class="micro">Transcript: ${escapeHtml(a.transcript)}</div>`:""}`;
       else if(isImageAttachment(a))attach=photoPlaceholder(m.id,false,a.name||"photo");
       else if(a?.media_id)attach=`<button class="mini" onclick="downloadMedia(${m.id},'${escAttr((a.name||"file").replace(/'/g,""))}')">📎 ${escapeHtml(a.name||a.kind)}</button>`;
+      const isPhoto=Boolean(a?.media_id&&isImageAttachment(a)&&!m.deleted_for_everyone);
       const quote=m.reply_to?`<div class="reply-quote">${escapeHtml(m.reply_to.text||"")}</div>`:"",reactions=(m.reactions||[]).map(r=>`<button class="reaction-pill" onclick="reactMessage(${m.id},'${escAttr(r.emoji)}')">${escapeHtml(r.emoji)} ${r.count}</button>`).join("");
-      html+=`<div class="msg ${mine?"mine":"theirs"}" data-mid="${m.id}"><button class="mini msg-action-trigger message-menu" onclick="openMessageMenu(${m.id})">⋯</button>${m.ai_generated?`<div class="micro">✨ AI generated</div>`:""}${quote}<div>${escapeHtml(m.text).replace(/\n/g,"<br>")}${m.edited_at?`<span class="edited-tag"> edited</span>`:""}</div>${attach}${reactions?`<div class="reaction-strip">${reactions}</div>`:""}${!mine&&!m.deleted_for_everyone?`<div class="msg-actions"><button class="mini" onclick="checkMessage(${m.id})">🛡 Fact / Scam Check</button></div>`:""}<div class="meta"><span>${timeOnly(m.created_at)}</span>${mine?`<span>${m.read_at?"✓✓":"✓"}</span>`:""}</div></div>`;
+      html+=`<div class="msg ${mine?"mine":"theirs"}${isPhoto?" v318-photo-msg":""}" data-mid="${m.id}"><button class="mini msg-action-trigger message-menu" onclick="openMessageMenu(${m.id})">⋯</button>${m.ai_generated&&!isPhoto?`<div class="micro">✨ AI generated</div>`:""}${quote}${isPhoto?"":`<div>${escapeHtml(m.text).replace(/\n/g,"<br>")}${m.edited_at?`<span class="edited-tag"> edited</span>`:""}</div>`}${attach}${reactions?`<div class="reaction-strip">${reactions}</div>`:""}${!mine&&!m.deleted_for_everyone&&!isPhoto?`<div class="msg-actions"><button class="mini" onclick="checkMessage(${m.id})">🛡 Fact / Scam Check</button></div>`:""}<div class="meta"><span>${timeOnly(m.created_at)}</span>${mine?`<span>${m.read_at?"✓✓":"✓"}</span>`:""}</div></div>`;
     }
     $id("messageList").innerHTML=html;hydratePhotos($id("messageList"));
     if(preserveDirectScroll)preserveDirectScroll=false;else setTimeout(()=>$id("messageList").scrollTop=$id("messageList").scrollHeight,20);
@@ -146,7 +156,7 @@
   if(typeof renderGroupMessages==="function")renderGroupMessages=function(){
     let day="",html=oldestGroupHasMore?`<button class="ghost v211-load-older" onclick="v211LoadOlderGroup()">Load older messages</button>`:"";const me=state.user?.id;
     const isSysEvent=t=>!t?false:/^(?:✨\s*|🎉\s*|🔗\s*)?.{1,80}\s+(?:joined via invite link|joined the group|left the group|was removed from the group|was added to the group|reset the invite link)\.?$/i.test(String(t).trim());
-    for(const m of state.groupMessages){const d=friendlyDay(m.created_at);if(d!==day){html+=`<div class="date-separator"><span>${escapeHtml(d)}</span></div>`;day=d}const mine=m.sender_id===me,a=m.attachment;if(!a&&isSysEvent(m.text)){html+=`<div class="v602-sys-pill"><span>${escapeHtml(m.text)}</span><time>${timeOnly(m.created_at)}</time></div>`;continue}let attach="";if(a?.kind==="VOICE")attach=`<div class="voice-note"><button class="mini" onclick="loadVoice(${m.id},true,this)">▶ ${Math.round((a.duration_ms||0)/1000)}s</button></div>${a.transcript?`<div class="micro">Transcript: ${escapeHtml(a.transcript)}</div>`:""}`;else if(isImageAttachment(a))attach=photoPlaceholder(m.id,true,a.name||"photo");else if(a?.media_id)attach=`<button class="mini" onclick="downloadGroupMedia(${m.id},'${escAttr((a.name||"file").replace(/'/g,""))}')">📎 ${escapeHtml(a.name||a.kind)}</button>`;html+=`<div class="msg ${mine?"mine":"theirs"}" data-mid="${m.id}"><div class="micro">${escapeHtml(m.sender?.display_name||"Member")}</div><div>${escapeHtml(m.text).replace(/\n/g,"<br>")}</div>${attach}<div class="meta"><span>${timeOnly(m.created_at)}</span></div></div>`}
+    for(const m of state.groupMessages){const d=friendlyDay(m.created_at);if(d!==day){html+=`<div class="date-separator"><span>${escapeHtml(d)}</span></div>`;day=d}const mine=m.sender_id===me,a=m.attachment;if(!a&&isSysEvent(m.text)){html+=`<div class="v602-sys-pill"><span>${escapeHtml(m.text)}</span><time>${timeOnly(m.created_at)}</time></div>`;continue}const isPhoto=Boolean(a?.media_id&&isImageAttachment(a));let attach="";if(a?.kind==="VOICE")attach=`<div class="voice-note"><button class="mini" onclick="loadVoice(${m.id},true,this)">▶ ${Math.round((a.duration_ms||0)/1000)}s</button></div>${a.transcript?`<div class="micro">Transcript: ${escapeHtml(a.transcript)}</div>`:""}`;else if(isPhoto)attach=photoPlaceholder(m.id,true,a.name||"photo");else if(a?.media_id)attach=`<button class="mini" onclick="downloadGroupMedia(${m.id},'${escAttr((a.name||"file").replace(/'/g,""))}')">📎 ${escapeHtml(a.name||a.kind)}</button>`;html+=`<div class="msg ${mine?"mine":"theirs"}${isPhoto?" v318-photo-msg":""}" data-mid="${m.id}"><div class="micro">${escapeHtml(m.sender?.display_name||"Member")}</div>${isPhoto?"":`<div>${escapeHtml(m.text).replace(/\n/g,"<br>")}</div>`}${attach}<div class="meta"><span>${timeOnly(m.created_at)}</span></div></div>`}
     $id("groupMessageList").innerHTML=html;hydratePhotos($id("groupMessageList"));
     if(preserveGroupScroll)preserveGroupScroll=false;else setTimeout(()=>$id("groupMessageList").scrollTop=$id("groupMessageList").scrollHeight,20);
   };

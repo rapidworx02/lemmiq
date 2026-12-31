@@ -783,3 +783,42 @@ html[data-lemmiq-theme="light"] #view-q-creators .micro {
   width: 100%;
   margin-top: 12px;
 }
+
+/* V6.3.1: Hide auto image captions + optimistic media upload preview & progress pill */
+.v318-photo-msg .v318-caption {
+  display: none !important;
+}
+.v631-opt-img {
+  display: block;
+  width: min(260px, 68vw);
+  max-height: 280px;
+  object-fit: cover;
+  border-radius: 14px;
+  opacity: 0.78;
+}
+.v631-upload-file {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.v631-upload-pill {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.84);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+}
+.v631-upload-file .v631-upload-pill {
+  position: static;
+  transform: none;
+  width: fit-content;
+  background: rgba(255, 255, 255, 0.22);
+}

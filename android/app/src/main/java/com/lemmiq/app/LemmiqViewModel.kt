@@ -25,6 +25,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelChildren
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -365,43 +367,81 @@ class LemmiqViewModel(app:Application):AndroidViewModel(app){
         }.onFailure{pushStatusText="Push status unavailable: ${it.message}"}
     }
 
+    private fun prepareFastUpload(uri:Uri, defaultName:String):Pair<String, okhttp3.RequestBody>{
+        val cr=appCtx.contentResolver
+        var name=defaultName
+        var size=-1L
+        cr.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE),null,null,null)?.use{cursor->
+            if(cursor.moveToFirst()){
+                cursor.getString(0)?.takeIf{it.isNotBlank()}?.let{name=it}
+                if(!cursor.isNull(1))size=cursor.getLong(1)
+            }
+        }
+        if(size>20L*1024*1024)throw IllegalArgumentException("Attachment exceeds 20 MB")
+        val extension=name.substringAfterLast('.',"")?.lowercase().orEmpty()
+        val rawMime=cr.getType(uri)?.substringBefore(';')?.lowercase()
+        val mime=when(rawMime){
+            "application/octet-stream",null -> when(extension){
+                "jpg","jpeg"->"image/jpeg";"png"->"image/png";"webp"->"image/webp"
+                "mp4"->"video/mp4";"webm"->"video/webm";"mov"->"video/quicktime"
+                "pdf"->"application/pdf";"txt"->"text/plain";"csv"->"text/csv"
+                "zip"->"application/zip";"docx"->"application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                "xlsx"->"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                else->"application/octet-stream"
+            }
+            "image/jpg"->"image/jpeg"
+            else->rawMime
+        }
+        // Compress large camera/gallery photos (>320 KB) to crisp <=1600px JPEG 82% for 5-15x faster sends
+        if(mime in listOf("image/jpeg","image/png","image/webp") && (size<0 || size>320*1024)){
+            val compressed=runCatching{
+                val bounds=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true}
+                cr.openInputStream(uri)?.use{android.graphics.BitmapFactory.decodeStream(it,null,bounds)}
+                var sample=1
+                val maxSide=maxOf(bounds.outWidth,bounds.outHeight)
+                while(maxSide/sample>1600)sample*=2
+                val opts=android.graphics.BitmapFactory.Options().apply{inSampleSize=sample}
+                val bmp=cr.openInputStream(uri)?.use{android.graphics.BitmapFactory.decodeStream(it,null,opts)} ?: return@runCatching null
+                val finalBmp=if(maxOf(bmp.width,bmp.height)>1600){
+                    val scale=1600f/maxOf(bmp.width,bmp.height).toFloat()
+                    android.graphics.Bitmap.createScaledBitmap(bmp,(bmp.width*scale).toInt().coerceAtLeast(1),(bmp.height*scale).toInt().coerceAtLeast(1),true).also{if(it!==bmp)bmp.recycle()}
+                }else bmp
+                val out=java.io.ByteArrayOutputStream()
+                finalBmp.compress(android.graphics.Bitmap.CompressFormat.JPEG,82,out)
+                finalBmp.recycle()
+                out.toByteArray()
+            }.getOrNull()
+            if(compressed!=null && compressed.isNotEmpty() && (size<0 || compressed.size<size)){
+                val baseName=name.substringBeforeLast('.',name)
+                return (baseName+".jpg") to compressed.toRequestBody("image/jpeg".toMediaType())
+            }
+        }
+        // Stream videos & documents directly from ContentResolver (zero full-file RAM buffering!)
+        val streamBody=object:okhttp3.RequestBody(){
+            override fun contentType()=mime.toMediaType()
+            override fun contentLength()=if(size>=0)size else -1L
+            override fun writeTo(sink:okio.BufferedSink){
+                val input=cr.openInputStream(uri)?:throw IllegalArgumentException("Cannot read selected file")
+                input.use{src->
+                    val buf=ByteArray(65536);var total=0L
+                    while(true){
+                        val n=src.read(buf);if(n<0)break
+                        total+=n;if(total>20L*1024*1024)throw IllegalArgumentException("Attachment exceeds 20 MB")
+                        sink.write(buf,0,n)
+                    }
+                }
+            }
+        }
+        return name to streamBody
+    }
+
     fun uploadUri(uri:Uri){
         val cid=active?.id?:return
         viewModelScope.launch {
             attachmentBusy=true;error=null
             try {
-                val data=withContext(Dispatchers.IO){
-                    val cr=appCtx.contentResolver
-                    var name="attachment"
-                    cr.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{cursor->
-                        if(cursor.moveToFirst())name=cursor.getString(0)?:name
-                    }
-                    val bytes=cr.openInputStream(uri)?.use{input->
-                        val out=java.io.ByteArrayOutputStream()
-                        val buffer=ByteArray(65536)
-                        while(true){
-                            val size=input.read(buffer)
-                            if(size<0)break
-                            out.write(buffer,0,size)
-                            if(out.size()>20*1024*1024)throw IllegalArgumentException("Attachment exceeds 20 MB")
-                        }
-                        out.toByteArray()
-                    }?:throw IllegalArgumentException("Cannot read selected file")
-                    val extension=name.substringAfterLast('.' ,"").lowercase()
-                    val mime=when(cr.getType(uri)?.lowercase()){
-                        "application/octet-stream",null -> when(extension){
-                            "jpg","jpeg"->"image/jpeg";"png"->"image/png";"webp"->"image/webp"
-                            "mp4"->"video/mp4";"webm"->"video/webm";"mov"->"video/quicktime"
-                            "pdf"->"application/pdf";"txt"->"text/plain";"csv"->"text/csv"
-                            "zip"->"application/zip";"docx"->"application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                            "xlsx"->"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                            else->"application/octet-stream"
-                        }
-                        else->cr.getType(uri)!!.lowercase()
-                    }
-                    Triple(name,mime,bytes)
-                }
-                val m=api.upload(cid,data.first,data.second,data.third)
+                val (name,reqBody)=withContext(Dispatchers.IO){prepareFastUpload(uri,"attachment")}
+                val m=api.uploadStream(cid,name,reqBody)
                 if(active?.id==cid && messages.none{it.id==m.id})messages=messages+m
                 refreshChats()
             }catch(e:Exception){error=e.message?:"Upload failed"}
@@ -1087,15 +1127,10 @@ class LemmiqViewModel(app:Application):AndroidViewModel(app){
     fun uploadGroupUri(uri:Uri)=viewModelScope.launch{
         val g=activeGroup?:return@launch;groupBusy=true;error=null
         try{
-            val data=withContext(Dispatchers.IO){
-                val cr=appCtx.contentResolver;var name="group_attachment"
-                cr.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{c->if(c.moveToFirst())name=c.getString(0)?:name}
-                val bytes=cr.openInputStream(uri)?.use{it.readBytes()}?:throw IllegalArgumentException("Cannot read selected file")
-                if(bytes.size>20*1024*1024)throw IllegalArgumentException("Attachment exceeds 20 MB")
-                Triple(name,cr.getType(uri)?:"application/octet-stream",bytes)
-            }
-            val m=api.uploadGroup(g.id,data.first,data.second,data.third)
+            val (name,reqBody)=withContext(Dispatchers.IO){prepareFastUpload(uri,"group_attachment")}
+            val m=api.uploadGroupStream(g.id,name,reqBody)
             if(groupMessages.none{it.id==m.id})groupMessages=groupMessages+m
+            refreshGroups()
         }catch(e:Exception){error=e.message}finally{groupBusy=false}
     }
     suspend fun groupMediaBytes(id:Int)=api.groupMediaBytes(id)

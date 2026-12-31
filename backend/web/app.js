@@ -703,7 +703,7 @@ function renderMessages(scrollToBottom=true){
     html+=`<div class="msg ${mine?"mine":"theirs"}${photo?" v318-photo-msg":""}" data-mid="${m.id}">
       <button class="mini msg-action-trigger message-menu" aria-label="Message actions" onclick="openMessageMenu(${m.id})">⋯</button>
       ${m.forwarded?`<div class="v318-forwarded">↗ Forwarded</div>`:""}${m.ai_generated&&!photo?`<div class="micro">✨ AI generated</div>`:""}${quote}${photo?attach:""}
-      ${(!photo||m.text)?`<div class="${photo?"v318-caption":""}">${(m.ai_generated?formatChatText300(m.text):((window.v2131RenderChatOffer?.(m.text,mine))||formatChatText300(m.text)))}${m.edited_at?`<span class="edited-tag"> edited</span>`:""}</div>`:""}
+      ${(!photo)?`<div>${(m.ai_generated?formatChatText300(m.text):((window.v2131RenderChatOffer?.(m.text,mine))||formatChatText300(m.text)))}${m.edited_at?`<span class="edited-tag"> edited</span>`:""}</div>`:""}
       ${photo?"":attach}${reactions?`<div class="reaction-strip">${reactions}</div>`:""}
       ${!mine&&!m.deleted_for_everyone&&!photo?`<div class="msg-actions"><button class="mini" onclick="checkMessage(${m.id})">🛡 Fact / Scam Check</button></div>`:""}
       <div class="meta"><span>${timeOnly(m.created_at)}</span>${mine?`<span>${m.read_at?"✓✓":"✓"}</span>`:""}</div>
@@ -816,15 +816,72 @@ async function downloadMedia(id,name){
 }
 window.downloadMedia=downloadMedia;
 
+async function compressPhotoForChat(file){
+  const mime=(file?.type||"").toLowerCase();
+  if(!file||!mime.startsWith("image/")||mime==="image/gif"||file.size<=320*1024)return file;
+  try{
+    const url=URL.createObjectURL(file);
+    const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
+    URL.revokeObjectURL(url);
+    const maxDim=1600,scale=Math.min(1,maxDim/Math.max(img.naturalWidth||1,img.naturalHeight||1));
+    const w=Math.max(1,Math.round((img.naturalWidth||1)*scale)),h=Math.max(1,Math.round((img.naturalHeight||1)*scale));
+    const c=document.createElement("canvas");c.width=w;c.height=h;
+    c.getContext("2d").drawImage(img,0,0,w,h);
+    const blob=await new Promise(res=>c.toBlob(res,"image/jpeg",0.82));
+    if(!blob||blob.size>=file.size)return file;
+    const base=(file.name||"photo").replace(/\.[^.]+$/,"");
+    return new File([blob],base+".jpg",{type:"image/jpeg",lastModified:Date.now()});
+  }catch{return file}
+}
+function uploadMediaWithProgress(url,formData,onProgress){
+  return new Promise((resolve,reject)=>{
+    const xhr=new XMLHttpRequest();
+    xhr.open("POST",url,true);
+    const h=authHeaders();
+    for(const [k,v] of Object.entries(h))xhr.setRequestHeader(k,v);
+    if(xhr.upload&&typeof onProgress==="function"){
+      xhr.upload.onprogress=e=>{if(e.lengthComputable)onProgress(Math.min(99,Math.round((e.loaded/e.total)*100)))};
+    }
+    xhr.onload=()=>{
+      let d={};try{d=JSON.parse(xhr.responseText||"{}")}catch{}
+      if(xhr.status>=200&&xhr.status<300)resolve(d);
+      else reject(new Error(typeof d.detail==="string"?d.detail:`Upload failed (${xhr.status})`));
+    };
+    xhr.onerror=()=>reject(new Error("Network error while uploading"));
+    xhr.send(formData);
+  });
+}
+function appendOptimisticUpload(hostId,file,isPhoto){
+  const host=$(hostId);if(!host)return {update(){},remove(){},localUrl:null};
+  const localUrl=isPhoto?URL.createObjectURL(file):null;
+  const el=document.createElement("div");
+  el.className="msg mine v300-pending"+(isPhoto?" v318-photo-msg":"");
+  el.innerHTML=isPhoto
+    ? `<div class="v318-photo-wrap"><img class="v631-opt-img" src="${localUrl}" alt="Uploading photo"><div class="v631-upload-pill">Uploading…</div></div>`
+    : `<div class="v631-upload-file"><span>${(file.type||"").startsWith("video/")?"🎬":"📎"} ${escapeHtml(file.name||"Attachment")}</span><div class="v631-upload-pill">Uploading…</div></div>`;
+  host.appendChild(el);host.scrollTop=host.scrollHeight;
+  const pill=el.querySelector(".v631-upload-pill");
+  return {
+    localUrl,
+    update(pct){if(pill)pill.textContent=pct>=99?"Finalizing…":`Uploading ${pct}%`},
+    remove(){el.remove()}
+  };
+}
 async function uploadAttachment(file){
   if(!state.activeChat||!file)return;
   const cid=state.activeChat.id,token=state.token;
-  const fd=new FormData();fd.append("file",file);
+  const isImg=(file.type||"").toLowerCase().startsWith("image/")||/\.(jpe?g|png|webp|gif)$/i.test(file.name||"");
+  const opt=appendOptimisticUpload("messageList",file,isImg);
   try{
-    toast("Uploading…");
-    const sent=await api(`/chats/${cid}/attachments`,{method:"POST",body:fd});
-    if(token===state.token&&state.activeChat?.id===cid){if(sent?.id&&!state.messages.some(x=>x.id===sent.id))state.messages.push(sent);renderMessages(true)}scheduleChatListRefresh();toast("Sent");
-  }catch(e){toast(e.message,true)}
+    const ready=isImg?await compressPhotoForChat(file):file;
+    const fd=new FormData();fd.append("file",ready);
+    const sent=await uploadMediaWithProgress(`/chats/${cid}/attachments`,fd,pct=>opt.update(pct));
+    opt.remove();
+    if(sent?.id&&opt.localUrl){state.mediaBlobUrls.set(`/v21316/media/thumb/${sent.id}`,opt.localUrl);}
+    else if(opt.localUrl)URL.revokeObjectURL(opt.localUrl);
+    if(token===state.token&&state.activeChat?.id===cid){if(sent?.id&&!state.messages.some(x=>x.id===sent.id))state.messages.push(sent);renderMessages(true)}
+    scheduleChatListRefresh();
+  }catch(e){opt.remove();if(opt.localUrl)URL.revokeObjectURL(opt.localUrl);toast(e.message,true)}
 }
 async function showNewChat(){
   openModal(`<h3>Start a new chat</h3><input id="userSearch" placeholder="Search username or name"><div id="userResults" class="modal-results"></div>`);
@@ -1271,7 +1328,7 @@ function renderGroupMessages(scrollToBottom=true){
     if(a?.kind==="VOICE")attach=`<div class="voice-note"><button class="mini" onclick="loadVoice(${m.id},true,this)">▶ ${Math.round((a.duration_ms||0)/1000)}s</button></div>${a.transcript?`<div class="micro">Transcript: ${escapeHtml(a.transcript)}</div>`:""}`;
     else if(a?.media_id&&isImageAttachment(a))attach=state.activeGroup?.media_visible===false?fileCard300(m.id,a,"group"):mediaPreviewHtml(m.id,a,true);
     else if(a?.media_id)attach=fileCard300(m.id,a,"group");
-    html+=`<div class="msg ${mine?"mine":"theirs"}${photo?" v318-photo-msg":""}" data-mid="${m.id}"><div class="micro">${escapeHtml(m.sender?.display_name||"Member")}</div>${m.forwarded?`<div class="v318-forwarded">↗ Forwarded</div>`:""}${photo?attach:""}${(!photo||m.text)?`<div class="${photo?"v318-caption":""}">${escapeHtml(m.text)}</div>`:""}${photo?"":attach}<div class="meta"><span>${timeOnly(m.created_at)}</span></div></div>`;
+    html+=`<div class="msg ${mine?"mine":"theirs"}${photo?" v318-photo-msg":""}" data-mid="${m.id}"><div class="micro">${escapeHtml(m.sender?.display_name||"Member")}</div>${m.forwarded?`<div class="v318-forwarded">↗ Forwarded</div>`:""}${photo?attach:""}${(!photo)?`<div>${escapeHtml(m.text)}</div>`:""}${photo?"":attach}<div class="meta"><span>${timeOnly(m.created_at)}</span></div></div>`;
   }
   if(state.groupHasMore)html=`<div class="load-older-wrap"><button class="ghost load-older-btn" onclick="loadOlderGroupMessages()">↑ Load older messages</button></div>`+html;
   $("groupMessageList").innerHTML=html;hydrateMediaPreviews("groupMessageList");v306Restore(host306,snap306,scrollToBottom);
@@ -2037,7 +2094,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 
   $("groupVoiceBtn").onclick=()=>toggleVoice("group");$("groupSendBtn").onclick=sendGroupMessage;
   $("groupMessageInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendGroupMessage()}});
-  const sendGroupFile317=async f=>{if(f&&state.activeGroup){const fd=new FormData();fd.append("file",f);try{const sent=await api(`/v24/groups/${state.activeGroup.id}/attachments`,{method:"POST",body:fd});if(sent?.id&&!state.groupMessages.some(x=>x.id===sent.id))state.groupMessages.push(sent);renderGroupMessages();scheduleChatListRefresh()}catch(err){toast(err.message,true)}}};
+  const sendGroupFile317=async f=>{if(!f||!state.activeGroup)return;const gid=state.activeGroup.id,token=state.token,isImg=(f.type||"").toLowerCase().startsWith("image/")||/\.(jpe?g|png|webp|gif)$/i.test(f.name||"");const opt=appendOptimisticUpload("groupMessageList",f,isImg);try{const ready=isImg?await compressPhotoForChat(f):f;const fd=new FormData();fd.append("file",ready);const sent=await uploadMediaWithProgress(`/v24/groups/${gid}/attachments`,fd,pct=>opt.update(pct));opt.remove();if(sent?.id&&opt.localUrl)state.mediaBlobUrls.set(`/v24/group-media/${sent.id}/thumb`,opt.localUrl);else if(opt.localUrl)URL.revokeObjectURL(opt.localUrl);if(token===state.token&&state.activeGroup?.id===gid){if(sent?.id&&!state.groupMessages.some(x=>x.id===sent.id))state.groupMessages.push(sent);renderGroupMessages(true)}scheduleChatListRefresh()}catch(err){opt.remove();if(opt.localUrl)URL.revokeObjectURL(opt.localUrl);toast(err.message,true)}};
   $("groupFileInput").onchange=async e=>{await sendGroupFile317(e.target.files[0]);e.target.value=""};
   if($("groupCameraInput"))$("groupCameraInput").onchange=async e=>{await sendGroupFile317(e.target.files[0]);e.target.value=""};
   $("groupSuggestBtn").onclick=groupSuggestReply;$("groupSuggestTop").onclick=groupSuggestReply;$("groupCatchupBtn").onclick=groupCatchup;$("groupQBtn").onclick=groupAsk;$("groupSettingsBtn").onclick=groupSettings;

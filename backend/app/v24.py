@@ -61,10 +61,17 @@ def gjson(db,g,uid):
         if x:out.append({**_user_json(x),"role":m.role})
     from .group610 import GroupPrefs610
     prefs=db.get(GroupPrefs610,{"group_id":g.id,"user_id":uid})
+    last_preview=None
+    if last:
+        if last.text and last.text.strip():
+            last_preview=last.text
+        else:
+            la=db.get(GroupMessageAttachment,last.id)
+            last_preview="📷 Photo" if la and la.kind=="PHOTO" else "🎬 Video" if la and la.kind=="VIDEO" else "📎 Attachment"
     return {"id":g.id,"name":g.name,"created_by":g.created_by,"has_photo":bool(g.photo_key),"favourite":bool(prefs and prefs.favourite),"muted":bool(prefs and prefs.muted),"media_visible":prefs.media_visible if prefs else True,
             "photo_url":f"/v24/groups/{g.id}/photo?v={hashlib.sha256(g.photo_key.encode()).hexdigest()[:16]}" if g.photo_key else None,"member_count":len(members),
             "role":next((x.role for x in members if x.user_id==uid),"MEMBER"),"ai_mode":s.ai_mode,"tone":s.tone,
-            "last_message":last.text if last else None,"updated_at":g.updated_at.isoformat(),"unread":unread,"members":out}
+            "last_message":last_preview,"updated_at":g.updated_at.isoformat(),"unread":unread,"members":out}
 
 async def gpush(db,gid,payload,exclude=None):
     for m in db.scalars(select(GroupMember).where(GroupMember.group_id==gid)).all():
@@ -387,16 +394,25 @@ def register_routes(current_user):
         except:return {"answer":raw[:1800],"references":[]}
 
     @router.post("/v24/groups/{gid}/attachments")
-    async def group_attachment(gid:int,background:BackgroundTasks,file:UploadFile=File(...),u=Depends(current_user),db:Session=Depends(dep_db)):
+    async def group_attachment(gid:int,background:BackgroundTasks,file:UploadFile=File(...),caption:str=Form(default=""),u=Depends(current_user),db:Session=Depends(dep_db)):
         from .groups602 import enforce_group_can_send
-        g,gm=gmember(db,gid,u.id);enforce_group_can_send(db,gid,gm);mime=(file.content_type or "").split(";")[0].lower();kind="PHOTO" if mime.startswith("image/") else "VIDEO" if mime.startswith("video/") else "FILE";payload=await file.read(20*1024*1024+1)
+        g,gm=gmember(db,gid,u.id);enforce_group_can_send(db,gid,gm)
+        mime=(file.content_type or "").split(";")[0].lower().strip()
+        if mime=="image/jpg": mime="image/jpeg"
+        kind="PHOTO" if mime.startswith("image/") else "VIDEO" if mime.startswith("video/") else "FILE"
+        payload=await file.read(20*1024*1024+1)
         if not payload or len(payload)>20*1024*1024:raise HTTPException(413,"File must be 20 MB or less")
-        key=media_store.store(payload);name=re.sub(r"[^A-Za-z0-9 .()\-]","_",(file.filename or "Attachment").split("/")[-1])[:190]
-        m=GroupMessage(group_id=gid,sender_id=u.id,text=f"[{kind.title()}] {name}");g.updated_at=datetime.now(timezone.utc);db.add(m);db.flush();db.add(GroupMessageAttachment(message_id=m.id,kind=kind,object_key=key,original_name=name,mime_type=mime,size_bytes=len(payload)));db.commit();db.refresh(m);data=gmjson(db,m);await gpush(db,gid,{"type":"group_message","group_id":gid,"data":data})
+        key=await asyncio.to_thread(media_store.store,payload)
+        if kind=="PHOTO": background.add_task(media_store.prewarm_thumbnail,key,payload)
+        name=re.sub(r"[^A-Za-z0-9 .()\-]","_",(file.filename or "Attachment").split("/")[-1])[:190] or "Attachment"
+        clean_caption=" ".join((caption or "").strip().split())[:1000]
+        msg_text=clean_caption if kind in {"PHOTO","VIDEO"} else (clean_caption or f"[File] {name}")
+        m=GroupMessage(group_id=gid,sender_id=u.id,text=msg_text);g.updated_at=datetime.now(timezone.utc);db.add(m);db.flush();db.add(GroupMessageAttachment(message_id=m.id,kind=kind,object_key=key,original_name=name,mime_type=mime,size_bytes=len(payload)));db.commit();db.refresh(m);data=gmjson(db,m);await gpush(db,gid,{"type":"group_message","group_id":gid,"data":data})
+        notify_body=m.text or ("📷 Photo" if kind=="PHOTO" else "🎬 Video" if kind=="VIDEO" else f"📎 {name}")
         for x in db.scalars(select(GroupMember).where(GroupMember.group_id==gid,GroupMember.user_id!=u.id)).all():
             from .group610 import muted
             if muted(db,gid,x.user_id): continue
-            background.add_task(push_service.notify_data,_push_tokens(db,x.user_id),{"type":"group","group_id":gid,"group_name":g.name,"sender_name":u.display_name,"body":m.text})
+            background.add_task(push_service.notify_data,_push_tokens(db,x.user_id),{"type":"group","group_id":gid,"group_name":g.name,"sender_name":u.display_name,"body":notify_body})
         return data
 
     @router.get("/v24/group-media/{mid}")

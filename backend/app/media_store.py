@@ -116,3 +116,32 @@ def thumbnail(obj_key: str) -> bytes:
         client().put_object(Bucket=BUCKET,Key=key,Body=out,
                             ContentType='image/webp',CacheControl='private, max-age=3600')
     return out
+
+
+def prewarm_thumbnail(obj_key: str, raw_bytes: bytes) -> None:
+    """Generate & cache WebP thumbnail directly from in-memory upload bytes in a background task."""
+    from PIL import Image, ImageOps, UnidentifiedImageError
+    if not raw_bytes or len(raw_bytes) > 24 * 1024 * 1024:
+        return
+    key = 'thumbnails/v21316/' + hashlib.sha256(obj_key.encode()).hexdigest() + '.webp'
+    try:
+        Image.MAX_IMAGE_PIXELS = 24_000_000
+        with Image.open(io.BytesIO(raw_bytes)) as src:
+            if src.width * src.height > 24_000_000:
+                return
+            src = ImageOps.exif_transpose(src)
+            src.thumbnail((448, 448), Image.Resampling.LANCZOS)
+            buf = io.BytesIO()
+            src.convert('RGB').save(buf, format='WEBP', quality=68, method=4)
+            out = buf.getvalue()
+        if LOCAL:
+            target = LOCAL_DIR / key
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(out)
+        else:
+            client().put_object(Bucket=BUCKET, Key=key, Body=out,
+                                ContentType='image/webp', CacheControl='private, max-age=3600')
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+        return
+    except Exception:
+        return

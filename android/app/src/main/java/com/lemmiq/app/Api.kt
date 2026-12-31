@@ -282,6 +282,19 @@ class Api(private val store:SessionStore){
         },MessageDto::class.java)
     }
 
+    suspend fun uploadStream(cid:Int,name:String,fileBody:RequestBody):MessageDto {
+        val body=MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("file",name,fileBody)
+            .build()
+        return gson.fromJson(withContext(Dispatchers.IO){
+            mediaClient.newCall(b("$base/chats/$cid/attachments").post(body).build()).execute().use{res->
+                val response=res.body?.string().orEmpty()
+                if(!res.isSuccessful)throw IOException("Upload HTTP ${res.code}: ${response.take(220)}")
+                response
+            }
+        },MessageDto::class.java)
+    }
+
     suspend fun shareContact(cid:Int,name:String,phone:String):MessageDto {
         val jsonBody=gson.toJson(mapOf("display_name" to name,"phone" to phone)).toRequestBody(json)
         return gson.fromJson(req(b("$base/chats/$cid/contacts").post(jsonBody).build()),MessageDto::class.java)
@@ -449,6 +462,18 @@ class Api(private val store:SessionStore){
     suspend fun uploadGroup(gid:Int,name:String,mime:String,bytes:ByteArray):GroupMessageDto{
         val body=MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("file",name,bytes.toRequestBody(mime.toMediaType())).build()
+        val text=withContext(Dispatchers.IO){
+            mediaClient.newCall(b("$base/v24/groups/$gid/attachments").post(body).build()).execute().use{res->
+                val response=res.body?.string().orEmpty()
+                if(!res.isSuccessful)throw IOException("Group upload HTTP ${res.code}: ${response.take(220)}")
+                response
+            }
+        }
+        return gson.fromJson(text,GroupMessageDto::class.java)
+    }
+    suspend fun uploadGroupStream(gid:Int,name:String,fileBody:RequestBody):GroupMessageDto{
+        val body=MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("file",name,fileBody).build()
         val text=withContext(Dispatchers.IO){
             mediaClient.newCall(b("$base/v24/groups/$gid/attachments").post(body).build()).execute().use{res->
                 val response=res.body?.string().orEmpty()

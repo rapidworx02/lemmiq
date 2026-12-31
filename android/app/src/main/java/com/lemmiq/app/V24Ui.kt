@@ -509,7 +509,7 @@ private fun V24GroupBubble(
                                 else Text("Unable to load this photo",fontSize=11.sp,color=if(mine)Color.White else V24Muted)
                             }
                         }
-                        if(m.text.isNotBlank())V2138LinkedText(m.text,V24Ink)
+                        // V6.3.1: Hide uploaded group image captions inside chat bubbles.
                     }
                     else -> V2138LinkedText(m.text,if(mine)Color.White else V24Ink)
                 }

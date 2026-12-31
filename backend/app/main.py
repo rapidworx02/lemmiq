@@ -30,7 +30,7 @@ from .business_agent import (profile_for, profile_json, knowledge_json, chat_set
 SECRET = os.getenv("LEMMIQ_JWT_SECRET", "")
 if len(SECRET) < 32 or SECRET.startswith("CHANGE_"):
     raise RuntimeError("Set a long random LEMMIQ_JWT_SECRET in backend/.env before starting the server")
-app = FastAPI(title="LEMMIQ Server", version="6.3.0")
+app = FastAPI(title="LEMMIQ Server", version="6.3.1")
 from fastapi.middleware.gzip import GZipMiddleware
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 connections: Dict[int, Set[WebSocket]] = {}
@@ -1032,6 +1032,8 @@ async def upload_attachment(cid: int, background: BackgroundTasks, file: UploadF
                             u: User = Depends(current_user), db: Session = Depends(get_db)):
     c = ensure_member(db,cid,u.id)
     mime=(file.content_type or "").split(";")[0].lower().strip()
+    if mime == "image/jpg":
+        mime = "image/jpeg"
     kind=ALLOWED_MIME.get(mime)
     if kind is None:
         raise HTTPException(415,"Unsupported file type. Use JPEG/PNG/WebP, MP4/WebM/MOV, PDF, TXT, CSV, ZIP, DOCX or XLSX.")
@@ -1047,7 +1049,9 @@ async def upload_attachment(cid: int, background: BackgroundTasks, file: UploadF
         raise HTTPException(415,"File bytes do not match the declared type")
     if mime == "video/mp4" and b"ftyp" not in payload[:16]:
         raise HTTPException(415,"Not an MP4 file")
-    object_key=media_store.store(payload)
+    object_key=await asyncio.to_thread(media_store.store,payload)
+    if kind=="PHOTO":
+        background.add_task(media_store.prewarm_thumbnail,object_key,payload)
     original=(file.filename or "Attachment").replace("\\","/").split("/")[-1]
     original=re.sub(r"[^A-Za-z0-9 .()\-]", "_", original)[:190] or "Attachment"
     # Premium media UX: photos/videos show only a user-supplied caption.

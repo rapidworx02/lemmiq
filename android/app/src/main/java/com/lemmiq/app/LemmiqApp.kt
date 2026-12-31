@@ -1060,11 +1060,7 @@ private fun Bubble(m:MessageDto,me:Int,vm:LemmiqViewModel,onTrust:()->Unit,onAct
                                 }
                             }
 
-                            if(m.text.isNotBlank())Text(
-                                m.text,
-                                Modifier.padding(horizontal=7.dp,vertical=6.dp),
-                                color=Ink
-                            )
+                            // V6.3.1: Hide uploaded image captions inside chat bubbles for clean photo presentation.
 
                             // V21318: AI actions live on the photo overlay.
 
