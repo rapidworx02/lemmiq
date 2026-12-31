@@ -1,0 +1,81 @@
+/* LEMMIQ V6.3.0 — Unified Experience. Scoped overrides, existing theme and feature gates retained. */
+:root{--u630-accent:#7752e8;--u630-radius:16px;--u630-muted:var(--muted,#687083)}
+#nav button[hidden],.v630-group [hidden],.v2124-admin-sidebar [hidden]{display:none!important}
+#appView .view:not(.active){display:none}
+#appView button:focus-visible,#appView a:focus-visible,#appView summary:focus-visible{outline:2px solid #9d83ff!important;outline-offset:3px}
+#appView .home317-tabs{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:4px!important;width:100%;overflow:visible!important;max-width:none!important}
+#appView .home317-tabs button{width:100%;min-width:0!important;min-height:44px!important;padding:7px 3px!important;white-space:normal!important;font-size:12px!important;line-height:1.2}
+#view-chats .list-tools{display:grid!important;grid-template-columns:minmax(0,1fr) repeat(4,40px);gap:5px!important;align-items:center}
+#view-chats .list-tools #chatFilter{width:100%;min-width:0!important;min-height:44px;padding:8px 9px!important;font-size:13px}
+#view-chats .list-tools button{min-width:40px!important;width:40px!important;min-height:44px!important;padding:0!important}
+#view-q-creators>.home317-tabs,#view-updates>.home317-tabs,#view-meetings>.home317-tabs{max-width:640px!important;margin:0 auto 12px}
+#view-chats .conversation-list,#view-chats .chat-pane{min-width:0!important}
+@media(min-width:1050px){#view-chats .chat-layout{grid-template-columns:minmax(370px,34%) minmax(0,1fr)!important}}
+@media(min-width:901px) and (max-width:1049px){#view-chats .chat-layout{grid-template-columns:minmax(310px,43%) minmax(0,1fr)!important}}
+@media(max-width:900px){#appView .sidebar nav{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important}#appView .sidebar nav button:not([hidden]){font-size:10px!important;min-height:46px!important;white-space:normal!important;line-height:1.05;padding:4px 1px!important}#appView .sidebar nav button span{font-size:18px!important;margin:0 auto 3px}}
+@media(max-width:385px){#view-chats .list-tools{grid-template-columns:minmax(0,1fr) repeat(4,34px);gap:4px!important}#view-chats .list-tools button{width:34px!important;min-width:34px!important}#view-chats .list-tools #chatFilter{font-size:12px!important}}
+#view-more .more-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start;gap:14px!important}
+#view-more .v630-group{min-width:0;display:grid;gap:6px;padding:13px;border:1px solid var(--line);border-radius:var(--u630-radius);background:var(--panel)}
+#view-more .v630-group h3{font-size:14px;letter-spacing:.01em;margin:0 0 4px;text-transform:none;color:var(--text)}
+#view-more .v630-group .more-card{width:100%!important;min-height:62px!important;border:1px solid var(--line)!important;background:var(--panel2)!important;color:var(--text)!important;box-shadow:none!important}
+#view-more .v630-group .more-card small{font-size:12px!important;color:var(--muted)!important;opacity:1!important;line-height:1.35}
+#view-more #v2137Panel{grid-column:1/-1;margin:0}
+#view-more #v2137PushStatus,#view-more #v2137Panel .micro,#view-money .micro{color:var(--text)!important;opacity:.95!important}
+@media(max-width:720px){#view-more .more-grid{grid-template-columns:1fr!important;gap:10px!important}}
+/* One Q input; original standard and context-aware AI requests remain separate actions. */
+#view-agent{max-width:1000px;margin:auto}
+#view-agent #v315QWorkspace{margin-bottom:12px}
+#view-agent .v315-q-pulse{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#view-agent .v315-q-tile{min-width:0;white-space:normal;overflow-wrap:anywhere;min-height:72px}
+#view-agent .v315-chips{display:flex;flex-wrap:wrap;overflow:visible}
+#view-agent .v315-chip{min-height:38px;white-space:normal}
+#view-agent .q27-compose .q27-input-actions{display:flex;flex-wrap:wrap;gap:7px}
+#view-agent .q27-input-actions>*{min-height:44px}
+@media(max-width:600px){#view-agent .v315-q-pulse{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Groups preserve server membership gates, media loading and existing settings. */
+.v602-gi-head .avatar{width:76px!important;height:76px!important;border:1px solid var(--line);font-size:26px!important;overflow:hidden}
+.v602-gi-head .avatar img{width:100%;height:100%;object-fit:cover}
+.v602-gi-tabs{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.v602-gi-tabs button{min-width:0!important;min-height:44px!important;padding:7px 4px!important;white-space:normal!important}
+#view-calls .calls317-controls{display:flex!important;flex-wrap:wrap!important;gap:6px!important}
+#view-calls .calls317-controls button{min-height:42px;flex:0 1 auto}
+#view-calls .calls317-controls input{min-width:130px;flex:1 1 180px}
+#view-calls .calls317-controls .active,.v630-business-tabs .active{background:var(--u630-accent)!important;color:#fff!important}
+#view-updates .status-list>.micro{padding:18px;border:1px dashed var(--line);border-radius:12px;color:var(--muted)!important}
+#view-updates .status-create-actions>*{min-height:44px}
+#view-q-economy .q28-tabs{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;overflow:visible!important;gap:6px!important;white-space:normal!important}
+#view-q-economy .q28-tabs button{min-width:0!important;min-height:44px!important;white-space:normal!important;font-size:12px!important;padding:6px!important}
+#view-q-economy .q28-hero{margin-bottom:12px}
+#view-q-economy .q28-inline{flex-wrap:wrap}
+#v21310PredictRoot .pq319-chips{flex-wrap:wrap!important;overflow:visible!important}
+#v21310PredictRoot .pq319-chip{min-height:38px}
+#view-q-predict .pq-counters{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:8px!important}
+#view-q-predict .pq-counters>div{min-width:0;overflow-wrap:anywhere}
+.v630-business-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
+.v630-business-tabs button{min-height:44px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:12px;font-weight:650;padding:8px 4px;font-size:13px}
+#v610Business .v610-card{overflow-wrap:anywhere}
+#v610Business .v610-row{flex-wrap:wrap}
+#v610Business .v610-row button{min-height:42px}
+#view-q-creators .v213-tabs,#view-professional-inbox .v2134-tabs,#view-business [role=tablist]{display:flex;flex-wrap:wrap;gap:6px}
+#view-q-creators .v213-tabs button,#view-professional-inbox .v2134-tabs button{min-height:42px;border-radius:12px}
+#view-q-admin #v2124AdminShell{max-width:none}
+#v2124AdminShell .v2124-admin-sidebar{max-height:calc(100dvh - 44px);overflow:auto}
+#v2124AdminShell .v2124-admin-sidebar label{font-size:12px;color:var(--text)}
+#v630AdminSearch{min-height:42px;padding:9px}
+#v2124AdminShell .v2124-admin-nav-btn{min-height:42px}
+#view-q-admin .v2124-admin-layout{grid-template-columns:minmax(210px,245px) minmax(0,1fr)}
+@media(max-width:950px){#view-q-admin .v2124-admin-layout{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){#appView *{scroll-behavior:auto!important;transition:none!important;animation-duration:.001ms!important}}
+.v630-current-destination{display:grid;place-items:center;min-height:44px;border-radius:12px;background:var(--u630-accent);color:white;font-weight:650;font-size:13px;text-align:center}
+#v630AdminBack{display:none}
+body.v307-admin-active #v630AdminBack{display:inline-flex}
+@media(min-width:901px){
+  body.v307-admin-active #appView:not(.hidden){grid-template-columns:minmax(0,1fr)!important}
+  body.v307-admin-active #appView>.sidebar{display:none!important}
+  body.v307-admin-active #appView .workspace{max-width:1600px;width:100%;margin:auto}
+}
+.v630-admin-category{display:grid;gap:3px}
+.v630-admin-category h4{margin:11px 8px 4px;color:var(--muted);text-transform:uppercase;font-size:10px;letter-spacing:.08em}
+.v630-admin-category button{width:100%;text-align:left}
+.v630-admin-category[hidden]{display:none!important}
+.v602-gi-tabs~* button{min-height:38px}

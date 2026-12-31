@@ -803,3 +803,18 @@ body.in-call .detail { flex: 1; display: flex; flex-direction: column; min-heigh
   .dock-btn { min-width: 44px; padding: 6px 6px; }
   .dock-lbl { font-size: 9.5px; }
 }
+
+/* V6.3.0 local budget planning; server remains authoritative. */
+.v630-estimate{border:1px solid rgba(138,115,255,.5);border-radius:12px;background:rgba(126,94,255,.1);padding:12px;line-height:1.5;font-size:14px;overflow-wrap:anywhere}
+
+.v630-meeting-mode{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.v630-meeting-mode button[aria-pressed="true"]{background:#6745de;color:#fff;border-color:#9b80ff}
+#v630ScheduleField[hidden]{display:none!important}
+
+#v630BudgetMeter{display:grid;grid-template-columns:1fr auto;gap:6px;margin-top:12px;align-items:center}
+#v630BudgetMeter label{grid-column:1/-1;font-weight:600}
+#v630BudgetProgress{width:100%;accent-color:#947aff}
+#v630Receipt{margin-top:12px}
+#v630Receipt dl{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:10px 0 0}
+#v630Receipt dd{margin:0;font-weight:650;text-align:right}
+#v630BudgetMeter[hidden],#v630Receipt[hidden],#v630PrejoinNote[hidden]{display:none!important}

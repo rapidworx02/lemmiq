@@ -16,7 +16,7 @@
  const terms=p=>p?`${p.fan_sent}/${p.max_messages} fan messages · ${p.creator_sent}/${p.max_messages} creator replies · ${esc(p.status)}`:'No paid chat pass active';
  function shell(){
    if(by('view-professional-inbox'))return;
-   const v=document.createElement('section');v.id='view-professional-inbox';v.className='view';v.innerHTML='<div id="v2134Page"></div>';
+   const v=document.createElement('section');v.id='view-professional-inbox';v.className='view';v.innerHTML='<div class="v630-business-tabs" role="group" aria-label="Creator destinations"><button type="button" id="v630CreatorChats">Personal chats</button><button type="button" id="v630CreatorDiscover">Discover creators</button><span class="v630-current-destination" aria-current="page">Creator inbox</span></div><div id="v2134Page"></div>';
    (by('view-q-creators')||by('view-more'))?.after(v);
    // V300: one chat navigation bar.
    const more=by('view-more')?.querySelector('.more-grid');if(more&&!by('v2134MoreInbox')){
@@ -197,3 +197,5 @@
 })();
 // V300_INSTALLED
 // V304_INSTALLED
+
+ document.addEventListener('click',e=>{if(e.target.closest('#v630CreatorChats'))window.setView?.('chats');if(e.target.closest('#v630CreatorDiscover'))window.setView?.('q-creators')});

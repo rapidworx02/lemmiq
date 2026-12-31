@@ -51,6 +51,8 @@ fun V21317CallsScreen(vm:LemmiqViewModel,onOpenChat:(Int)->Unit){
     val filtered=remember(vm.callHistory,search,filter){
         vm.callHistory.filter{c->
             (filter!="MISSED" || c.status.uppercase() in setOf("MISSED","RINGING")) &&
+            (filter!="VOICE" || !c.call_type.equals("VIDEO",true)) &&
+            (filter!="VIDEO" || c.call_type.equals("VIDEO",true)) &&
             (search.isBlank() || c.other_user?.display_name.orEmpty().contains(search,true) || c.other_user?.username.orEmpty().contains(search,true))
         }
     }
@@ -64,7 +66,10 @@ fun V21317CallsScreen(vm:LemmiqViewModel,onOpenChat:(Int)->Unit){
         Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)){
             FilterChip(filter=="ALL",{filter="ALL"},label={Text("All")})
             FilterChip(filter=="MISSED",{filter="MISSED"},label={Text("Missed")})
-            Spacer(Modifier.weight(1f))
+            FilterChip(filter=="VOICE",{filter="VOICE"},label={Text("Voice")})
+            FilterChip(filter=="VIDEO",{filter="VIDEO"},label={Text("Video")})
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),horizontalArrangement=Arrangement.End){
             OutlinedButton(onClick={newCall=true}){Text("＋ New call")}
         }
         OutlinedTextField(value=search,onValueChange={search=it.take(80)},modifier=Modifier.fillMaxWidth().padding(horizontal=17.dp,vertical=6.dp),

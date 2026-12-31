@@ -256,7 +256,7 @@
 
     box.innerHTML=`
       <div class="v315-head">
-        <div><span class="eyebrow">INTERACTIVE Q · V3.1.5</span><h3 style="margin:2px 0 0">Smart LEMMIQ Assistant</h3></div>
+        <div><span class="eyebrow">Q INSIGHTS</span><h3 style="margin:2px 0 0">Your Q overview</h3></div>
         <div style="display:flex;gap:6px">
           <button type="button" class="ghost" id="v315QRefresh">↻ Pulse</button>
           ${qTurns.length?'<button type="button" class="ghost" id="v315QClear">Clear</button>':''}
@@ -271,7 +271,7 @@
           <strong>${Number(p.wallet?.economy_q||0).toLocaleString(undefined,{maximumFractionDigits:2})} Q</strong><small>Q Economy${p.wallet?.verified?' · Verified ✓':''}</small>
         </button>
         <button type="button" class="v315-q-tile" data-v315-qprompt="Tell me my AI Trading Pool status and next Sunday window">
-          <strong>${p.pools?.active_count||0} pool${p.pools?.active_count===1?'':'s'}</strong><small>${p.pools?.entry_open?'Sunday entry OPEN':esc(p.pools?.phase||'Weekly schedule')}</small>
+          <strong>${p.pools?.active_count||0} pool${p.pools?.active_count===1?'':'s'}</strong><small>${p.pools?.entry_open?'Sunday entry OPEN':esc(String(p.pools?.phase||'Weekly schedule').replaceAll('_',' ').toLowerCase().replace(/^./,c=>c.toUpperCase()))}</small>
         </button>
         <button type="button" class="v315-q-tile" data-v315-qprompt="What are the top live Q Predict markets right now?">
           <strong>${p.predict?.live_count||0} live</strong><small>Q Predict markets</small>
@@ -291,10 +291,7 @@
 
       ${pills.length?`<div class="v315-chips">${pills.map(pr=>`<button type="button" class="v315-chip" data-v315-qprompt="${esc(pr)}">${esc(pr)}</button>`).join('')}</div>`:''}
 
-      <form id="v315QForm" class="v315-q-composer">
-        <input id="v315QInput" placeholder="Ask Q anything or request a draft reply…" maxlength="1500" ${qBusy?'disabled':''}>
-        <button type="submit" class="primary" ${qBusy?'disabled':''}>${qBusy?'…':'Ask Q'}</button>
-      </form>`;
+      <p class="micro">Use the Ask Q box below. Choose “Ask with insights” for wallet, chat and activity context.</p>`;
 
     const thr=$('v315QThread');if(thr)thr.scrollTop=thr.scrollHeight;
     $('v315QRefresh')?.addEventListener('click',loadQPulse);
@@ -305,11 +302,10 @@
       const [ti,ai]=b.dataset.v315Qact.split(':').map(Number);
       runQAction(qTurns[ti]?.actions?.[ai]);
     });
-    $('v315QForm')?.addEventListener('submit',e=>{
-      e.preventDefault();
-      const v=($('v315QInput')?.value||'').trim();
-      if(v)sendQAssist(v);
-    });
+    const ask=$('v630InsightsAsk');
+    if(ask){ask.disabled=qBusy;ask.textContent=qBusy?'Working…':'Ask with insights';
+      ask.onclick=()=>{const input=$('agentQuestion'),v=(input?.value||'').trim();if(!v){input?.focus();return}if(v.length>1500){toast('Insights supports up to 1500 characters.',true);return}sendQAssist(v);};}
+
   }
 
   async function sendQAssist(text){

@@ -284,7 +284,7 @@ private fun Home(vm:LemmiqViewModel){
                     val glyph=item.second
                     val labelText=item.third
                     NavigationBarItem(
-                        selected=!qFullScreen && if(tabIdx==5) showMore else (!showMore && tab==tabIdx),
+                        selected=!qFullScreen && if(tabIdx==5) showMore else (!showMore && (tab==tabIdx || (tabIdx==0 && tab==1))),
                         onClick={
                             qFullScreen=false
                             qThreadOpen=false
@@ -421,7 +421,7 @@ private fun V241MoreMenu(onOpen:(String)->Unit){
     val shieldContext=LocalContext.current
     val menuItems=listOf(
         Triple("🙂","Me / Profile","Photo, account and sign out") to "me", // V3 profile-first
-        Triple("✈️","Q Services","Q Travel, Q Exchange, Q Card and more") to "life6",
+        Triple("✈️","Q Services","Q Travel, partner payouts, Q Card and more") to "life6",
         Triple("🛡️","Q Shield","Private chats, vault and Q permissions") to "shield",
         Triple("🤝","My Network Business","Referrals, sales rank, leaderboards and Q requests") to "networker",
         Triple("✦","Creators","Discover creators, posts and paid inbox") to "creators-home",
@@ -436,7 +436,14 @@ private fun V241MoreMenu(onOpen:(String)->Unit){
     )
     LazyColumn(Modifier.fillMaxSize().background(Bg),contentPadding=PaddingValues(top=8.dp,bottom=24.dp)){
         item{Text("More",fontSize=28.sp,fontWeight=FontWeight.Black,color=Ink,modifier=Modifier.padding(horizontal=20.dp,vertical=10.dp))}
-        items(menuItems){entry->
+        val menuGroups=listOf(
+            "Account" to listOf("me","settings","privacy","notifications"),
+            "Q tools" to listOf("life6","shield","trust"),
+            "Business & activity" to listOf("networker","creators","business","activity","money")
+        )
+        menuGroups.forEach{(heading,keys)->
+            item{Text(heading,fontSize=14.sp,fontWeight=FontWeight.Bold,color=Muted,modifier=Modifier.padding(start=20.dp,top=12.dp,bottom=5.dp))}
+            items(keys.mapNotNull{key->menuItems.firstOrNull{it.second==key}}){entry->
             val info=entry.first
             Card(
                 Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp).clickable{if(entry.second=="life6") LifeActivity.open(shieldContext) else if(entry.second=="shield") ShieldActivity.open(shieldContext) else onOpen(entry.second)},
@@ -449,6 +456,7 @@ private fun V241MoreMenu(onOpen:(String)->Unit){
                     Text("›",fontSize=28.sp,color=Muted)
                 }
             }
+        }
         }
         item{V301AdminMoreEntry(onOpen={onOpen("communication")},onOpenCommand={onOpen("admin-command")})}
     }
@@ -496,7 +504,7 @@ private fun V2102SettingsScreen(vm:LemmiqViewModel){
         Card(Modifier.fillMaxWidth().padding(horizontal=18.dp),shape=RoundedCornerShape(20.dp)){
             Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
                 Text("Q & app controls",fontWeight=FontWeight.Bold,fontSize=17.sp)
-                Text("Chats, Creators, Q, Calls and More are the main tabs. Updates and settings live under More.",fontSize=11.sp,color=Muted)
+                Text("Chats, Q Economy, Q Earning, Calls and More are the main tabs. Creators and Updates are chat destinations.",fontSize=11.sp,color=Muted)
             }
         }
     }

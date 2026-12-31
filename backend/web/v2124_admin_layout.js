@@ -46,10 +46,15 @@
     let shell=byId('v2124AdminShell');if(shell)return shell;
     const view=host(),hero=view?.querySelector('.q28-hero');if(!view||!hero)return null;
     shell=document.createElement('div');shell.id='v2124AdminShell';shell.className='v2124-admin-shell';
-    const menu=GROUPS.map(([key,title])=>`<button class="v2124-admin-nav-btn" type="button" data-v2124-admin-nav="${key}">${esc(title)}</button>`).join('');
-    const options=GROUPS.map(([key,title])=>`<option value="${key}">${esc(title)}</option>`).join('');
+    const categories=[
+      ['Workspace',['overview','users','networkers','refer_earn','creators']],
+      ['Finance & markets',['financial_requests','economy','payments','market','predict']],
+      ['Operations',['analytics','communication','calling','connect','settings']]
+    ];
+    const menu=categories.map(([title,keys])=>`<div class="v630-admin-category"><h4>${esc(title)}</h4>${keys.map(key=>`<button class="v2124-admin-nav-btn" type="button" data-v2124-admin-nav="${key}">${esc(NAME[key])}</button>`).join('')}</div>`).join('');
+    const options=categories.map(([title,keys])=>`<optgroup label="${esc(title)}">${keys.map(key=>`<option value="${key}">${esc(NAME[key])}</option>`).join('')}</optgroup>`).join('');
     shell.innerHTML=`<div class="v2124-admin-mobile"><label for="v2124AdminMobileMenu">Admin section</label><select id="v2124AdminMobileMenu">${options}</select></div>
-      <div class="v2124-admin-layout"><nav class="v2124-admin-sidebar" aria-label="Q Admin sections">${menu}</nav>
+      <div class="v2124-admin-layout"><nav class="v2124-admin-sidebar" aria-label="Q Admin sections"><label for="v630AdminSearch">Find admin section</label><input id="v630AdminSearch" type="search" placeholder="Search sections">${menu}<p id="v630NoAdminSections" class="micro" hidden>No matching section.</p></nav>
       <main class="v2124-admin-main"><div class="v2124-admin-heading"><h3 id="v2124ActiveHeading">Overview</h3>
         <p>Choose a category, then expand only the controls you need.</p></div>
         ${GROUPS.map(([key,title,desc])=>`<section class="v2124-admin-panel" data-v2124-admin-panel="${key}" aria-label="${esc(title)}" hidden>
@@ -57,6 +62,12 @@
       </main></div>`;
     hero.after(shell);
     shell.querySelectorAll('[data-v2124-admin-nav]').forEach(b=>b.addEventListener('click',()=>selectGroup(b.dataset.v2124AdminNav)));
+    byId('v630AdminSearch')?.addEventListener('input',e=>{
+      const query=e.target.value.trim().toLowerCase();let matches=0;
+      shell.querySelectorAll('[data-v2124-admin-nav]').forEach(b=>{const item=GROUPS.find(x=>x[0]===b.dataset.v2124AdminNav);const show=!query||item.join(' ').toLowerCase().includes(query);b.hidden=!show;if(show)matches++});
+      shell.querySelectorAll('.v630-admin-category').forEach(g=>g.hidden=!Array.from(g.querySelectorAll('button')).some(b=>!b.hidden));
+      byId('v630NoAdminSections').hidden=matches>0;
+    });
     byId('v2124AdminMobileMenu').addEventListener('change',e=>selectGroup(e.target.value));
     // Shortcuts are within Overview and survive future admin data refreshes.
     const shortcuts=document.createElement('div');shortcuts.className='v2124-admin-shortcuts';

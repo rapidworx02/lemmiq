@@ -109,6 +109,7 @@ async function init() {
       ? 'Host rate: ' + config.activation_q + ' Q activation · ' + config.minute_q + ' Q/min per participant (up to ' + config.max_people + ' people / ' + config.max_minutes + ' min)' + bal + '. Unused Q budget is released automatically when the meeting ends.'
       : 'Q Meetings are currently disabled by admin.');
     $('createBtn').disabled = !config.meetings;
+    previewCreate630();
     const id = parse(location.hash.slice(1));
     if (id) await open(id);
     else await home();
@@ -169,6 +170,7 @@ async function open(id) {
   text('status', '');
   text('link', link(id));
   text('billing', '');
+  set('v630Receipt',false);set('v630BudgetMeter',false);set('v630PrejoinNote',false);
   set('statusBadge', false);
   set('lockBadge', false);
   set('passBadge', false);
@@ -426,6 +428,19 @@ function draw() {
   }
   text('billing', billing);
   text('drawerBilling', billing);
+  const endedHost=m.is_host&&m.status==='ENDED';
+  set('v630BudgetMeter',m.is_host&&m.status==='OPEN');
+  $('v630BudgetProgress').value=Math.max(0,Math.min(100,Number(n)||0));
+  text('v630BudgetPercent',String(Math.round(Number(n)||0))+'% used');
+  set('v630Receipt',endedHost);
+  if(endedHost){
+    text('v630Held',m.budget_q+' Q');
+    text('v630Charged',m.spent_q+' Q');
+    text('v630Released',m.released_q+' Q');
+    text('v630Minutes',String(m.participant_minutes));
+  }
+  set('v630PrejoinNote',m.status==='OPEN'&&!room&&!['REMOVED','DENIED','WAITING'].includes(m.admission));
+
   const qHint = m.is_host ? ' · ~' + m.estimated_minutes_left + 'm (' + m.remaining_q.toFixed(1) + ' Q)' : '';
   text('roomMeta', m.connected + ' in call' + qHint);
 
@@ -477,11 +492,29 @@ function draw() {
   estimate();
 }
 
+function previewCreate630() {
+  const f=$('create'); if(!f||!config)return;
+  const cap=(el,fallback)=>Math.min(Number(fallback),Math.max(0,Number(el.value)||Number(fallback)));
+  const people=cap(f.elements.max_people,config.max_people), minutes=cap(f.elements.max_minutes,config.max_minutes);
+  const a=Number(config.activation_q), r=Number(config.minute_q);
+  const format=x=>x.toLocaleString(undefined,{maximumFractionDigits:2});
+  const scheduled=f.elements.scheduled.required||!!f.elements.scheduled.value;
+  text('v630CreateEstimate', (scheduled?'Scheduled meeting':'Instant room')+' · '+people+' people × '+minutes+' min = '+format(people*minutes)+' participant-minutes. Estimated maximum at full attendance: '+format(a+people*minutes*r)+' Q ('+format(a)+' activation + '+format(people*minutes*r)+' usage). Choose a hold budget when starting; actual charges follow the server meter.');
+  $('createBtn').textContent=scheduled?'Create scheduled meeting':'Create instant room';
+}
+$('create')?.addEventListener('input',previewCreate630);
+document.querySelectorAll('[data-v630-meeting]').forEach(btn=>btn.addEventListener('click',()=>{
+  const scheduled=btn.dataset.v630Meeting==='scheduled',input=$('create').elements.scheduled;
+  $('v630ScheduleField').hidden=!scheduled;input.required=scheduled;
+  if(!scheduled)input.value='';
+  document.querySelectorAll('[data-v630-meeting]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+  previewCreate630();
+}));
 function estimate() {
   const b = Number($('start').elements.budget.value);
   const a = config?.activation_q ?? 10;
   const r = config?.minute_q ?? 1;
-  text('estimate', 'Estimated ' + Math.max(0, (b - a) / r).toFixed(1) + ' participant-minutes. Unused Q is automatically returned after closure.');
+  text('estimate', b<=a?'Budget must exceed the activation charge of '+a+' Q.':(r>0?'Activation: '+a+' Q · Usage budget: '+Math.max(0,b-a)+' Q · Estimated '+Math.max(0,(b-a)/r).toFixed(1)+' participant-minutes.':'Activation: '+a+' Q · No per-minute charge configured.')+' Unused Q is automatically returned after closure.');
 }
 
 async function memberAction(uid, act) {

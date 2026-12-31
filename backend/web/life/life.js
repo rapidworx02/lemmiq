@@ -99,7 +99,7 @@ const items = {
     'Discover offers from participating merchants and check the terms before you shop.',
   ],
   exchange: [
-    'Q Exchange',
+    'Partner exchange',
     'Redeem partner rewards',
     'Redeem verified partner rewards for benefits. Purchased Q, promotional Q and Q Predict stay separate. There is no guaranteed cash value or conversion rate.',
   ],
@@ -213,7 +213,7 @@ function home() {
   show(
     `<button class="hero" data-do="travel">${chip(groups[0][1].some(isActive), 'Explore travel')}<strong>Q Travel</strong><span class="copy">Plan your trip, find flights and discover places to stay.</span><span class="go">${isActive('planner') ? 'Plan a trip' : 'Explore Q Travel'} ${icon('go')}</span></button>
  <section class="duo" aria-label="Featured services">
- <button class="exchange" data-do="service:exchange"><h2>Q Exchange</h2>${chip(isActive('exchange'))}</button>
+ <button class="exchange" data-do="service:exchange"><h2>Partner exchange</h2>${chip(isActive('exchange'))}</button>
  <button class="card" data-do="cards"><h2>Q Card</h2>${chip(isActive('virtual') || isActive('physical'))}</button></section>
  <h2 id="explore">Explore services</h2><div id="tabs" class="tabs" role="group" aria-label="Service type"></div><div id="list" class="services"></div>
  <footer>${Object.keys(items).some(isActive) ? 'Partner availability and eligibility may vary.' : 'Coming soon · No bookings, charges or applications are open.'}<br>LEMMIQ · V6.0</footer>`,
@@ -400,7 +400,7 @@ async function controls(before = '') {
     field(label, k, 'number', `value="${v}" min="0" max="${max}" step="${step}"`);
   show(
     heading('Service controls') +
-      `<p>Master Admin · V6.0 · Revision ${admin.revision}</p>
+      `<p>Master Admin · V6.3 · Revision ${admin.revision}</p>
  <form data-form="admin"><section class="panel"><h2>Public availability</h2><p>Disabled services show “Coming soon”. Provider services require approval and server configuration. A change applies to all members when saved.</p>
  <details><summary>How to activate services</summary><p>The trip planner can open on its own. For other services, secure the partner’s approval and have the server integration configured and tested. Keep all keys and identity documents outside this panel.</p><p>Confirm the provider shown here, set any required limits, then switch on only the approved service. Add a reason and review the changes. Turning it off later blocks new requests. Existing requests still need reconciliation with the partner.</p></details>
  ${groups.map(([title, ks]) => `<h3 class="group">${title}</h3><div class="grid">${ks.map(control).join('')}</div>`).join('')}</section>

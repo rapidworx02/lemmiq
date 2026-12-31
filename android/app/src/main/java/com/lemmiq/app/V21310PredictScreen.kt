@@ -182,7 +182,7 @@ fun V21310PredictScreen(onBusinessContact:(Int)->Unit={}){
                     Text(if(demoMode)"Demo predictions" else "Q Earning Wallet",color=Color.White,fontWeight=FontWeight.Black,fontSize=20.sp)
                     Text(if(source==null)"—" else if(demoMode)"${pqNumber(source.optDouble("available",0.0))} Demo USDT" else "${pqNumber(source.optDouble("available_q",0.0))} Q",
                         color=Color.White,fontWeight=FontWeight.Black,fontSize=22.sp)
-                    Text(if(demoMode)"Locked: ${source?.let{pqNumber(it.optDouble("locked",0.0))}?:"—"} Demo USDT · No cash value" else "Locked: ${pqNumber(source?.optDouble("locked_q",0.0)?:0.0)} Q · Main Q Economy wallet is separate",
+                    Text(if(demoMode)"Locked: ${source?.let{pqNumber(it.optDouble("locked",0.0))}?:"—"} Demo USDT · No cash value" else "Locked in predictions: ${pqNumber(source?.optDouble("locked_q",0.0)?:0.0)} Q · Pool allocations shown separately",
                         color=Color(0xFFEAE4FF),fontSize=11.sp)
                     if(!demoMode)Text("Buy Q +5% · Sell Q −5%",color=Color(0xFFDFD8FF),fontSize=11.sp)
                 }

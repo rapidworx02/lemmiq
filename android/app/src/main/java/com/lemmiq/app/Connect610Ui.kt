@@ -28,7 +28,7 @@ private suspend fun connect610(ctx:Context,path:String,body:JSONObject?=null,met
 fun Business610(onContact:(Int)->Unit){
     val ctx=LocalContext.current;val scope=rememberCoroutineScope()
     var data by remember{mutableStateOf<JSONObject?>(null)};var err by remember{mutableStateOf("")}
-    var applying by remember{mutableStateOf(false)};var busy by remember{mutableStateOf(false)}
+    var applying by remember{mutableStateOf(false)};var section by remember{mutableStateOf("discover")};var busy by remember{mutableStateOf(false)}
     fun refresh(){scope.launch{try{data=connect610(ctx,"/partners");err=""}catch(e:Exception){err=e.message.orEmpty()}}}
     LaunchedEffect(Unit){refresh()}
     Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -36,10 +36,21 @@ fun Business610(onContact:(Int)->Unit){
         Text("Independent business directory. No Q/USDT investment or withdrawal services. LEMMIQ does not guarantee third-party performance.",fontSize=12.sp)
         if(err.isNotBlank())Text(err,color=MaterialTheme.colorScheme.error)
         val rows=data?.optJSONArray("items")
+        val own=data?.optJSONArray("mine")
+        val owned=(0 until (own?.length()?:0)).mapNotNull{own?.optJSONObject(it)?.optInt("id")}.toSet()
+        val enabled=data?.optBoolean("enabled")==true
+        if(data==null&&err.isBlank())LinearProgressIndicator(Modifier.fillMaxWidth())
         if(data?.optBoolean("enabled")==false)Text("Marketplace is not open yet.")
-        if(rows?.length()==0&&data?.optBoolean("enabled")==true)Text("No approved businesses yet.")
+        if(enabled)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+            listOf("discover" to "Discover","mine" to "My businesses","applications" to "Applications").forEach{(key,label)->
+                FilterChip(selected=section==key,onClick={section=key;applying=false},label={Text(label,fontSize=11.sp)},modifier=Modifier.weight(1f))
+            }
+        }
+        if(section=="discover"&&rows?.length()==0&&enabled)Text("No approved businesses yet.")
+        if(section=="mine"&&enabled&&(0 until (rows?.length()?:0)).none{idx->rows?.optJSONObject(idx)?.let{it.optBoolean("following")||it.optInt("id") in owned}==true})Text("Follow an approved business to see its updates here.")
         for(i in 0 until (rows?.length()?:0)){
             val p=rows?.optJSONObject(i)?:continue
+            if(!enabled||section=="applications"||(section=="mine"&&!p.optBoolean("following")&&p.optInt("id") !in owned))continue
             Card{Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                 Text(p.optString("name"),style=MaterialTheme.typography.titleMedium)
                 Text(p.optString("category")+" · "+p.optString("country"),fontSize=12.sp)
@@ -51,10 +62,12 @@ fun Business610(onContact:(Int)->Unit){
                 }
             }}
         }
-        val own=data?.optJSONArray("mine")
-        for(i in 0 until (own?.length()?:0)){val p=own?.optJSONObject(i)?:continue;Text(p.optString("name")+" · "+p.optString("status"))}
-        if(data?.optBoolean("enabled")==true)Button({applying=!applying}){Text("Become a Business Partner")}
-        if(applying){
+        if(section=="applications"||!enabled){
+            if(own?.length()==0)Text("No business applications yet.")
+            for(i in 0 until (own?.length()?:0)){val p=own?.optJSONObject(i)?:continue;Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(p.optString("name"),style=MaterialTheme.typography.titleMedium);Text("Application: "+p.optString("status"));Text(p.optString("requirements"),fontSize=12.sp)}}}
+        }
+        if(enabled&&section=="applications")Button({applying=!applying}){Text("Become a Business Partner")}
+        if(applying&&section=="applications"&&enabled){
             val labels=listOf("name" to "Company name","country" to "Country","category" to "Category","registration" to "Registration/licences","contact" to "Contact","website" to "Website/supporting documents link","requirements" to "Business model and requirements")
             val values=remember{mutableStateMapOf<String,String>()}
             labels.forEach{(k,l)->OutlinedTextField(values[k].orEmpty(),{values[k]=it},Modifier.fillMaxWidth(),label={Text(l)})}

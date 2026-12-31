@@ -9,7 +9,7 @@
   const stamp=c=>{const d=new Date(c.started_at);return Number.isNaN(+d)?'':d.toLocaleString()};
   function redraw(){
     const list=$('callsList');if(!list)return;
-    const filtered=calls.filter(c=>(filter!=='MISSED'||missed(c))&&
+    const filtered=calls.filter(c=>(filter!=='MISSED'||missed(c))&&(filter!=='VOICE'||!video(c))&&(filter!=='VIDEO'||video(c))&&
       (!search||[c.other_user?.display_name,c.other_user?.username].join(' ').toLowerCase().includes(search)));
     list.innerHTML=filtered.map(c=>{
       const person=c.other_user||{display_name:'LEMMIQ user'},direction=c.caller_id===state.user?.id?'↗':'↙';
@@ -44,8 +44,9 @@
     redraw();
   };
   document.addEventListener('DOMContentLoaded',()=>{
-    $('calls317All')?.addEventListener('click',()=>{filter='ALL';$('calls317All').classList.add('active');$('calls317Missed').classList.remove('active');redraw()});
-    $('calls317Missed')?.addEventListener('click',()=>{filter='MISSED';$('calls317Missed').classList.add('active');$('calls317All').classList.remove('active');redraw()});
+    for(const [id,key] of [['calls317All','ALL'],['calls317Missed','MISSED'],['calls317Voice','VOICE'],['calls317Video','VIDEO']]){
+      $(id)?.addEventListener('click',()=>{filter=key;for(const other of ['calls317All','calls317Missed','calls317Voice','calls317Video']){const b=$(other);b?.classList.toggle('active',other===id);b?.setAttribute('aria-pressed',String(other===id))}redraw()});
+    }
     $('calls317Search')?.addEventListener('input',e=>{search=(e.target.value||'').toLowerCase();redraw()});
     $('calls317New')?.addEventListener('click',chooseContact);
     // Replace the previous release's onclick handler rather than firing two loads.

@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <title>Q Meetings · LEMMIQ</title>
-  <link rel="stylesheet" href="/web/meet/meet.css?v=6.2.1">
+  <link rel="stylesheet" href="/web/meet/meet.css?v=6.3.0">
   <script src="/web/shield/vendor/livekit-client.umd.js" defer></script>
-  <script src="/web/meet/meet.js?v=6.2.1" defer></script>
+  <script src="/web/meet/meet.js?v=6.3.0" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -20,7 +20,7 @@
     </div>
     <div class="top-right">
       <button id="themeBtn" class="theme-btn" type="button" aria-label="Toggle theme">☀</button>
-      <span id="verPill" class="ver-pill">V6.2.1</span>
+      <span id="verPill" class="ver-pill">V6.3.0</span>
     </div>
   </header>
 
@@ -47,9 +47,13 @@
             <span>Meeting title</span>
             <input name="title" maxlength="120" required value="LEMMIQ meeting" placeholder="Team sync, Q&amp;A, Demo…">
           </label>
+          <div class="v630-meeting-mode" role="group" aria-label="Meeting type">
+            <button type="button" class="btn secondary" data-v630-meeting="instant" aria-pressed="true">Start now</button>
+            <button type="button" class="btn secondary" data-v630-meeting="scheduled" aria-pressed="false">Schedule</button>
+          </div>
           <div class="field-row">
-            <label class="field">
-              <span>Schedule <small>(optional)</small></span>
+            <label class="field" id="v630ScheduleField" hidden>
+              <span>Meeting date and time</span>
               <input name="scheduled" type="datetime-local">
             </label>
             <label class="field">
@@ -100,6 +104,7 @@
               </label>
             </div>
           </details>
+          <div id="v630CreateEstimate" class="v630-estimate" role="status" aria-live="polite">Loading host rates…</div>
           <button id="createBtn" class="btn primary" type="submit">Create meeting</button>
         </form>
 
@@ -149,6 +154,8 @@
             </div>
           </div>
           <div id="billing" class="info-strip"></div>
+          <div id="v630BudgetMeter" hidden><label for="v630BudgetProgress">Host budget used</label><progress id="v630BudgetProgress" max="100" value="0"></progress><small id="v630BudgetPercent"></small></div>
+          <div id="v630Receipt" class="v630-estimate" hidden><strong>Meeting receipt</strong><dl><dt>Q held</dt><dd id="v630Held"></dd><dt>Q charged</dt><dd id="v630Charged"></dd><dt>Q released</dt><dd id="v630Released"></dd><dt>Participant-minutes</dt><dd id="v630Minutes"></dd></dl></div>
         </div>
 
         <form id="start" class="card" hidden>
@@ -184,6 +191,7 @@
           </div>
         </div>
 
+        <p id="v630PrejoinNote" class="muted small-note" hidden>Join with mic and camera off. Enable them when ready; host permissions may restrict some controls.</p>
         <div id="actions" class="lobby-actions">
           <button id="join" class="btn primary lg" type="button" hidden>Join meeting</button>
           <button id="end" class="btn danger" type="button" hidden>End meeting</button>

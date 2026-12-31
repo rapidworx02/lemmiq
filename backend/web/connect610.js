@@ -102,7 +102,7 @@ window.v610LoadMeetingsTab=async()=>{
     host.dataset.loaded='1';
     host.innerHTML=`
       <div class="section-head">
-        <div><span class="eyebrow">LEMMIQ Q MEETINGS</span><h3>Meet together</h3><p class="micro">${cfg.meetings?`Host pays from Q Economy (${cfg.activation_q} Q activation · ${cfg.minute_q} Q/min)${qBal}. Joining is free.`:'Q Meetings are currently turned off by Admin.'}</p></div>
+        <div><span class="eyebrow">LEMMIQ Q MEETINGS</span><h3>Meet together</h3><p class="micro">${cfg.meetings?`Host pays from Q Economy (${cfg.activation_q} Q activation · ${cfg.minute_q} Q/participant-minute)${qBal}. Joining is free.`:'Q Meetings are currently turned off by Admin.'}</p></div>
         <a class="primary" style="text-decoration:none;display:inline-flex;align-items:center;padding:10px 14px;border-radius:12px;white-space:nowrap;flex-shrink:0" href="/web/meet/index.html">+ New Meeting</a>
       </div>
       <div class="v610-card">
@@ -132,19 +132,27 @@ window.v610LoadMeetingsTab=async()=>{
     host.innerHTML=`<div class="v610-card"><p>${esc(e.message||'Unable to load Q Meetings')}</p><a class="primary" style="text-decoration:none;display:inline-flex;padding:10px 14px;border-radius:12px" href="/web/meet/index.html">Open Q Meetings</a></div>`;
   }
 };
+let businessTab='discover', businessEpoch=0;
 window.v610Business=async()=>{
+  const epoch=++businessEpoch;
   const el=$('v610Business');if(!el)return;
   el.innerHTML='<div class="v610-card">Loading Business Packages…</div>';
   try{
-    const data=await api('/partners');if(el.hidden)return;
-    el.innerHTML='<div class="v610-card"><h2>Business Packages</h2><p>Independent business directory. No Q or USDT purchases, balances or withdrawals are supported here. LEMMIQ does not guarantee third-party performance.</p></div>'+
-      (data.enabled?data.items.map(p=>`<article class="v610-card"><h3>${esc(p.name)}</h3><small>${esc(p.category)} · ${esc(p.country)}</small><p>${esc(p.description)}</p>${p.report?'<h4>Business update</h4><p>'+esc(p.report)+'</p><small>Published '+esc(p.report_date?.slice(0,10))+' · Not an investment recommendation</small>':''}<div class="v610-row"><button data-follow="${p.id}" data-action="${p.following?'UNFOLLOW':'FOLLOW'}">${p.following?'Unfollow':'Follow'}</button><button data-contact="${p.owner_id}">Contact business</button></div></article>`).join('')||'<div class="v610-card">No approved businesses yet.</div>':'<p>Marketplace is not open yet.</p>')+
-      data.mine.map(p=>`<div class="v610-card"><strong>${esc(p.name)}</strong><p>Application: ${esc(p.status)}</p><small>${esc(p.requirements)}</small></div>`).join('')+
-      (data.enabled?`<div class="v610-card"><h3>Become a Business Partner</h3><form id="v610Apply">${[['name','Company name'],['country','Country'],['category','Category'],['registration','Registration / licences'],['contact','Contact email or phone'],['website','Website / supporting documents link']].map(([n,l])=>`<label>${l}<input name="${n}" ${['name','country','category','contact'].includes(n)?'required':''} maxlength="180"></label>`).join('')}<label>Business model and custom development requirements<textarea name="requirements" required minlength="10" maxlength="5000" rows="5"></textarea></label><button class="primary">Submit application</button></form></div>`:'');
+    const data=await api('/partners');if(el.hidden||epoch!==businessEpoch)return;
+    const cards=(items)=>items.map(p=>
+      `<article class="v610-card"><h3>${esc(p.name)}</h3><small>${esc(p.category)} · ${esc(p.country)}</small><p>${esc(p.description)}</p>${p.report?'<h4>Business update</h4><p>'+esc(p.report)+'</p><small>Published '+esc(p.report_date?.slice(0,10))+' · Not an investment recommendation</small>':''}<div class="v610-row"><button data-follow="${p.id}" data-action="${p.following?'UNFOLLOW':'FOLLOW'}">${p.following?'Unfollow':'Follow'}</button><button data-contact="${p.owner_id}">Contact business</button></div></article>`).join('');
+    const owned=new Set(data.mine.map(p=>p.id));
+    const discover=cards(data.items)||'<div class="v610-card">No approved businesses yet.</div>';
+    const my=cards(data.items.filter(p=>p.following||owned.has(p.id)))||'<div class="v610-card">Follow an approved company to see its updates here.</div>';
+    const applications=
+      data.mine.map(p=>`<div class="v610-card"><strong>${esc(p.name)}</strong><p>Application: ${esc(p.status)}</p><small>${esc(p.requirements)}</small></div>`).join('')||'<p class="micro">You have no business applications yet.</p>';
+    const apply=(data.enabled?`<div class="v610-card"><h3>Become a Business Partner</h3><form id="v610Apply">${[['name','Company name'],['country','Country'],['category','Category'],['registration','Registration / licences'],['contact','Contact email or phone'],['website','Website / supporting documents link']].map(([n,l])=>`<label>${l}<input name="${n}" ${['name','country','category','contact'].includes(n)?'required':''} maxlength="180"></label>`).join('')}<label>Business model and custom development requirements<textarea name="requirements" required minlength="10" maxlength="5000" rows="5"></textarea></label><button class="primary">Submit application</button></form></div>`:'');
+    el.innerHTML='<div class="v610-card"><h2>Business Packages</h2><p>Independent businesses. No Q or USDT purchases, balances or withdrawals are supported here. LEMMIQ does not guarantee third-party performance.</p></div>'+ (data.enabled?'<div class="v630-business-tabs" role="group" aria-label="Business directory">'+[['discover','Discover'],['mine','My businesses'],['applications','Applications']].map(([key,label])=>'<button type="button" data-v630-business="'+key+'" aria-pressed="'+(businessTab===key)+'" class="'+(businessTab===key?'active':'')+'">'+label+'</button>').join('')+'</div>':'<p>Marketplace is not open yet.</p>')+(businessTab==='applications'||!data.enabled?applications+apply:businessTab==='mine'?my:discover);
+    el.querySelectorAll('[data-v630-business]').forEach(b=>b.onclick=()=>{businessTab=b.dataset.v630Business;window.v610Business()});
     el.querySelectorAll('[data-follow]').forEach(b=>b.onclick=async()=>{try{await api('/partners/'+b.dataset.follow+'/follow',{action:b.dataset.action});window.v610Business()}catch(e){msg(e.message,true)}});
     el.querySelectorAll('[data-contact]').forEach(b=>b.onclick=async()=>{try{if(window.lemmiqState?.user?.id===Number(b.dataset.contact))return msg('This is your own business');const r=await window.api('/chats/direct',{method:'POST',body:JSON.stringify({user_id:Number(b.dataset.contact)})});await window.loadChats?.();document.querySelector('[data-view="chats"]')?.click();window.openChat?.(r.id)}catch(e){msg(e.message,true)}});
-    $('v610Apply')?.addEventListener('submit',async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{await api('/partners',Object.fromEntries(new FormData(e.target)));msg('Application sent');window.v610Business()}catch(err){msg(err.message,true);b.disabled=false}});
-  }catch(e){el.textContent=e.message}
+    $('v610Apply')?.addEventListener('submit',async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{await api('/partners',Object.fromEntries(new FormData(e.target)));msg('Application sent');businessTab='applications';window.v610Business()}catch(err){msg(err.message,true);b.disabled=false}});
+  }catch(e){if(epoch===businessEpoch&&!el.hidden)el.textContent=e.message}
 };
 async function admin(){
   const el=$('v610AdminContent');if(!el)return;

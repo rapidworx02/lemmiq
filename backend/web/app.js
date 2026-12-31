@@ -230,8 +230,8 @@ function setView(name){
     document.body.classList.toggle("v300-conversation",open);
     document.body.classList.toggle("v305-chat-list",!open);
   }
-  const secondary=["trust","business","activity","money","me","q-admin"];
-  const navName=(name==="updates"||name==="meetings")?"chats":(name==="professional-inbox"?"q-creators":(secondary.includes(name)?"more":(name==="agent"?"q-economy":name)));
+  const secondary=["trust","business","activity","money","me","q-admin","networker"];
+  const navName=(name==="updates"||name==="meetings"||name==="q-creators"||name==="professional-inbox")?"chats":(secondary.includes(name)?"more":(name==="agent"?"q-economy":name));
   qsa("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===navName));
   const meta={
     chats:["Chats","Search conversations or ask Q."],
@@ -239,7 +239,8 @@ function setView(name){
     updates:["Updates","LEMMIQ Status — text, photo and video for 24 hours."],
     agent:["Q","Ask across chats, groups, voice-note transcripts and Social IQ memory."],
     calls:["Calls","Voice and video call history."],
-    more:["More","Account and utilities."],
+    more:["More","Account, Q tools and support."],
+    networker:["My Network Business","Referrals, package sales, rank and requests."],
     trust:["LEMMIQ Trust","Fact / Scam Check with saved history."],
     business:["Business Agent","Teach LEMMIQ how your business operates."],
     activity:["Activity","Detected phone activity synced by your Android companion."],

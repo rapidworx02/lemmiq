@@ -1,0 +1,13 @@
+LEMMIQ V6.3.0 — Unified Experience | Test report
+Date: 31 December 2026
+Baseline: V6.2.1 GitHub 6b86d708af8266dfce68a21e8e531397b5fdf826
+
+PASS — 49 changed current source files fetched from GitHub and blob-verified against the comparison; published/generated APK excluded.
+PASS — changed JavaScript parses with Node --check, git diff --check.
+PASS — offline qa/ui630_test.cjs: primary navigation and cache, single Q composer, 4 call filters; business discovery/followed/owned/application UI, disabled-marketplace gate and HTML escaping using fake API; real meeting estimate functions for 150 participant-minutes, 150 Q hold, zero rate and scheduled mode.
+PASS — focused backend suite: 11 passed (connect610, groups602, smoke_ci, v315 Q/admin, v318 networker).
+PARTIAL — full existing backend suite: 40 passed, 1 failed (48 framework/deprecation warnings). tests/test_v23.py::test_groups_voice_and_call_status expected HTTP 200 from legacy POST /v23/chats/{id}/voice but received 404. Same 404 independently reproduced by running that exact test against the unmodified V6.2.1 source. No change to this existing endpoint attempted. Verify the current voice-note route in staging.
+PASS — Android Gradle :app:assemblePublicBeta final build SUCCESSFUL; 51 actionable tasks, 11 executed and 40 up-to-date on final incremental build. APK signature verified (Android Debug certificate); badging verified package com.lemmiq.app.lifebeta, versionCode 124, versionName 6.3.0-beta, min SDK 26/target SDK 37. Not production-signed.
+NOT TESTED — modified PWA visual rendering / responsive screenshots: Chromium startup prohibited by executor socket restrictions. Offline checks are logic/contract tests, not screenshot tests.
+NOT TESTED — real-device calls, AV, camera/mic permissions, actual push notifications, live payment, withdrawal, trading, full device installation, full role and live data UX. No production service changed; no GitHub push, no live deployment. No production transaction executed.
+RELEASE STATUS — staging candidate, not production-certified. Existing financial logic intentionally unchanged. See upgrade guide checklist.

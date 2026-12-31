@@ -206,13 +206,13 @@ private fun Q28WalletTab(vm:LemmiqViewModel,onOpenServices:()->Unit={},onLaunchL
                 Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
                         Column(Modifier.weight(1f)){
-                            Text("Q Exchange & Q Card",fontWeight=FontWeight.Bold,fontSize=17.sp)
+                            Text("Partner exchange & Q Card",fontWeight=FontWeight.Bold,fontSize=17.sp)
                             Text("Exchange, payout & card services live inside Q Economy · Q Services.",fontSize=11.sp,color=Q28Muted)
                         }
                         TextButton(onClick=onOpenServices){Text("All →",fontSize=11.sp,color=Q28Purple)}
                     }
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        OutlinedButton(onClick=onLaunchLife,modifier=Modifier.weight(1f)){Text("💱 Q Exchange",fontSize=12.sp,maxLines=1)}
+                        OutlinedButton(onClick=onLaunchLife,modifier=Modifier.weight(1f)){Text("💱 Partner exchange",fontSize=12.sp,maxLines=1)}
                         OutlinedButton(onClick=onLaunchLife,modifier=Modifier.weight(1f)){Text("💳 Q Card",fontSize=12.sp,maxLines=1)}
                     }
                 }
@@ -778,7 +778,7 @@ private fun Q28ServicesTab(context:android.content.Context){
             Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){
                 Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     Text("Q SERVICES · FINANCIAL & LIFESTYLE",fontSize=10.sp,fontWeight=FontWeight.Bold,color=Q28Purple)
-                    Text("Q Exchange, Q Card & Q Services",fontWeight=FontWeight.Black,fontSize=19.sp)
+                    Text("Partner exchange, Q Card & Q Services",fontWeight=FontWeight.Black,fontSize=19.sp)
                     Text("Exchange, payout, virtual/physical cards, travel planning and daily partner services — managed cleanly inside Q Economy.",fontSize=12.sp,color=Q28Muted)
                     Spacer(Modifier.height(4.dp))
                     Button(onClick={LifeActivity.open(context)},modifier=Modifier.fillMaxWidth()){Text("Open Q Services Hub →")}
@@ -789,11 +789,11 @@ private fun Q28ServicesTab(context:android.content.Context){
             Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)){
                 Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                        Text("💱 Q Exchange & Payout",fontWeight=FontWeight.Bold,fontSize=15.sp)
+                        Text("💱 Partner exchange & Payout",fontWeight=FontWeight.Bold,fontSize=15.sp)
                         Text("Q ECONOMY",fontSize=9.sp,fontWeight=FontWeight.Black,color=Q28Purple)
                     }
                     Text("Redeem eligible rewards and connect with verified external exchange & payout partners.",fontSize=12.sp,color=Q28Muted)
-                    OutlinedButton(onClick={LifeActivity.open(context)},modifier=Modifier.fillMaxWidth()){Text("Open Q Exchange")}
+                    OutlinedButton(onClick={LifeActivity.open(context)},modifier=Modifier.fillMaxWidth()){Text("Open partner exchange")}
                 }
             }
         }
