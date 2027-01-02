@@ -1,0 +1,1166 @@
+/* LEMMIQ V6.4.0 — Sleek Obsidian + Electric Violet Design System (Rapivo-Inspired)
+   Palette 1: Crisp Neutral Canvas / Carbon Obsidian Surfaces + LEMMIQ Electric Violet & Cyan Brand Accents
+   Animated Sliding Segmented Tabs, Horizontal Pill Rails, Tactile Buttons & Premium Executive Cards */
+
+/* =========================================================
+   1. SELF-HOSTED DM SANS TYPOGRAPHY & DESIGN TOKENS
+   ========================================================= */
+@font-face {
+  font-family: "DM Sans";
+  src: url("/web/fonts/DMSans-Regular.ttf") format("truetype");
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("/web/fonts/DMSans-Bold.ttf") format("truetype");
+  font-weight: 600 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root,
+html[data-lemmiq-theme="light"] {
+  --v640-bg: #f7f7f8;
+  --v640-surface: #ffffff;
+  --v640-surface-2: #f4f4f6;
+  --v640-track: #eceef3;
+  --v640-border: #e4e4e7;
+  --v640-border-strong: #d4d4d8;
+  --v640-ink: #0d0d0f;
+  --v640-ink-2: #27272a;
+  --v640-muted: #52525b;
+  --v640-obsidian: #0d0d0f;
+  --v640-obsidian-2: #18181b;
+  --v640-violet: #6c4cff;
+  --v640-violet-hover: #5b3df0;
+  --v640-violet-soft: #f2eeff;
+  --v640-cyan: #38bdf8;
+  --v640-green: #16a34a;
+  --v640-red: #dc2626;
+  --v640-card-shadow: 0 8px 24px rgba(13, 13, 15, 0.055), 0 1px 3px rgba(13, 13, 15, 0.04);
+  --v640-card-hover: 0 16px 36px rgba(13, 13, 15, 0.1), 0 2px 6px rgba(13, 13, 15, 0.05);
+  --v640-pill-shadow: 0 2px 8px rgba(13, 13, 15, 0.09), 0 1px 2px rgba(13, 13, 15, 0.05);
+  --v640-hero-bg: linear-gradient(135deg, #09090b 0%, #14141c 58%, #1e163d 100%);
+  --v640-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --bg: var(--v640-bg);
+  --panel: var(--v640-surface);
+  --panel2: var(--v640-surface-2);
+  --text: var(--v640-ink);
+  --muted: var(--v640-muted);
+  --line: var(--v640-border);
+}
+
+html[data-lemmiq-theme="dark"] {
+  --v640-bg: #09090b;
+  --v640-surface: #141417;
+  --v640-surface-2: #1c1c20;
+  --v640-track: #1c1c20;
+  --v640-border: #27272a;
+  --v640-border-strong: #3f3f46;
+  --v640-ink: #fafafa;
+  --v640-ink-2: #e4e4e7;
+  --v640-muted: #a1a1aa;
+  --v640-obsidian: #09090b;
+  --v640-obsidian-2: #141417;
+  --v640-violet: #7c5cff;
+  --v640-violet-hover: #8f74ff;
+  --v640-violet-soft: rgba(124, 92, 255, 0.16);
+  --v640-cyan: #38bdf8;
+  --v640-green: #22c55e;
+  --v640-red: #f87171;
+  --v640-card-shadow: 0 12px 32px rgba(0, 0, 0, 0.42), 0 1px 3px rgba(0, 0, 0, 0.28);
+  --v640-card-hover: 0 18px 42px rgba(0, 0, 0, 0.56);
+  --v640-pill-shadow: 0 4px 12px rgba(0, 0, 0, 0.36);
+  --v640-hero-bg: linear-gradient(135deg, #0d0d10 0%, #151421 56%, #23194a 100%);
+
+  --bg: var(--v640-bg);
+  --panel: var(--v640-surface);
+  --panel2: var(--v640-surface-2);
+  --text: var(--v640-ink);
+  --muted: var(--v640-muted);
+  --line: var(--v640-border);
+}
+
+html,
+body {
+  font-family: "DM Sans", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  background: var(--v640-bg) !important;
+  color: var(--v640-ink) !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Remove floating ambient blur orbs inside authenticated app for crisp Rapivo clarity */
+body .orb {
+  opacity: 0.08 !important;
+  filter: blur(90px) !important;
+}
+html[data-lemmiq-theme="light"] body .orb {
+  display: none !important;
+}
+
+h1, h2, h3 {
+  letter-spacing: -0.03em;
+  line-height: 1.16;
+  text-wrap: balance;
+}
+
+/* Tabular numbers on all financial figures, balances, odds, counts, and timestamps */
+.pq-counters strong,
+#q28Balance,
+#q28Usd,
+.q28-plan strong,
+.v211-chat-time,
+.msg-time,
+.call-timer,
+.badge,
+.pq319-prob,
+.pq319-btn-yes,
+.pq319-btn-no {
+  font-variant-numeric: tabular-nums;
+}
+
+/* =========================================================
+   2. CLEAN SURFACES, SHELL, SIDEBAR & BOTTOM NAVIGATION
+   ========================================================= */
+.glass,
+.card,
+.modal-card,
+.auth-card,
+.conversation-list,
+.chat-pane,
+.updates-card,
+.v610-card,
+.pq-market,
+.q28-plan {
+  background: var(--v640-surface) !important;
+  border: 1px solid var(--v640-border) !important;
+  box-shadow: var(--v640-card-shadow) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.card,
+.modal-card,
+.v610-card,
+.pq-market,
+.q28-plan {
+  border-radius: 20px !important;
+}
+
+/* Desktop Sidebar — Sleek Minimal Editorial Rail */
+.sidebar.glass {
+  background: var(--v640-surface) !important;
+  border: 1px solid var(--v640-border) !important;
+  border-radius: 22px !important;
+  padding: 16px 14px !important;
+  box-shadow: var(--v640-card-shadow) !important;
+}
+.sidebar .brand-row {
+  padding: 4px 6px 18px !important;
+  border-bottom: 1px solid var(--v640-border);
+  margin-bottom: 12px;
+}
+.sidebar .brand-row img {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 12px !important;
+  box-shadow: 0 4px 12px rgba(108, 76, 255, 0.22);
+}
+.sidebar .brand-row strong {
+  font-size: 19px !important;
+  letter-spacing: -0.02em !important;
+  color: var(--v640-ink) !important;
+}
+.sidebar .brand-row small {
+  font-size: 11px !important;
+  color: var(--v640-muted) !important;
+}
+.sidebar nav {
+  gap: 4px !important;
+}
+.sidebar nav button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px !important;
+  border-radius: 13px !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  color: var(--v640-muted) !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  transition: background 0.16s ease, color 0.16s ease, transform 0.12s ease !important;
+}
+.sidebar nav button span {
+  width: 24px !important;
+  text-align: center;
+  font-size: 16px !important;
+}
+.sidebar nav button:hover {
+  background: var(--v640-surface-2) !important;
+  color: var(--v640-ink) !important;
+}
+html[data-lemmiq-theme="light"] .sidebar nav button.active {
+  background: var(--v640-obsidian) !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 16px rgba(13, 13, 15, 0.16) !important;
+}
+html[data-lemmiq-theme="dark"] .sidebar nav button.active {
+  background: var(--v640-violet) !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 18px rgba(124, 92, 255, 0.32) !important;
+}
+.sidebar .sidebar-foot {
+  padding-top: 12px;
+  border-top: 1px solid var(--v640-border);
+  font-size: 11.5px !important;
+  font-weight: 600;
+  color: var(--v640-muted) !important;
+}
+
+/* Slim, Crisp Topbar */
+.topbar.glass {
+  height: auto !important;
+  min-height: 64px !important;
+  padding: 12px 18px !important;
+  border-radius: 20px !important;
+  margin-bottom: 12px !important;
+}
+.topbar h2 {
+  font-size: 21px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.03em !important;
+  color: var(--v640-ink) !important;
+}
+.topbar p {
+  font-size: 12.5px !important;
+  color: var(--v640-muted) !important;
+  margin-top: 2px !important;
+}
+.top-actions button {
+  min-height: 38px !important;
+  border-radius: 12px !important;
+  padding: 6px 12px !important;
+  font-weight: 700 !important;
+  font-size: 13px !important;
+}
+
+/* Mobile Floating Bottom Navigation — Rapivo Top-Line Active Indicator */
+@media (max-width: 900px) {
+  .app-shell {
+    padding: 8px 8px calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .sidebar.glass {
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    border-radius: 20px 20px 0 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+    border-bottom: 0 !important;
+    padding: 4px 6px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+    height: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+    box-shadow: 0 -6px 24px rgba(13, 13, 15, 0.08) !important;
+  }
+  html[data-lemmiq-theme="dark"] .sidebar.glass {
+    background: #0d0d0f !important;
+    border-top: 1px solid #27272a !important;
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.5) !important;
+  }
+  #appView .sidebar nav {
+    gap: 2px !important;
+    height: 100%;
+    align-items: center;
+  }
+  #appView .sidebar nav button:not([hidden]) {
+    position: relative;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    border-radius: 12px !important;
+    padding: 6px 2px 4px !important;
+    min-height: 50px !important;
+    font-size: 10.5px !important;
+    font-weight: 700 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--v640-muted) !important;
+  }
+  #appView .sidebar nav button.active {
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--v640-violet) !important;
+  }
+  html[data-lemmiq-theme="light"] #appView .sidebar nav button.active {
+    color: var(--v640-obsidian) !important;
+  }
+  #appView .sidebar nav button.active::after {
+    content: "";
+    position: absolute;
+    top: -4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 32px;
+    height: 3px;
+    border-radius: 0 0 4px 4px;
+    background: var(--v640-violet);
+  }
+  .topbar.glass {
+    min-height: 54px !important;
+    padding: 10px 14px !important;
+    border-radius: 16px !important;
+    margin-bottom: 10px !important;
+  }
+  .topbar h2 {
+    font-size: 18.5px !important;
+  }
+}
+
+/* =========================================================
+   3. FOUR-TIER TACTILE BUTTONS, INPUTS & TOGGLE SWITCHES
+   ========================================================= */
+.primary,
+button.primary {
+  background: linear-gradient(180deg, #7a5cff 0%, #6c4cff 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(108, 76, 255, 0.25) !important;
+  border-radius: 13px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.01em;
+  box-shadow: 0 3px 10px rgba(108, 76, 255, 0.24), inset 0 1px rgba(255, 255, 255, 0.22) !important;
+  transition: transform 0.12s ease, box-shadow 0.16s ease, background 0.16s ease !important;
+}
+.primary:hover:not(:disabled),
+button.primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #876cff 0%, #5b3df0 100%) !important;
+  box-shadow: 0 6px 18px rgba(108, 76, 255, 0.34), inset 0 1px rgba(255, 255, 255, 0.26) !important;
+}
+
+.ghost,
+button.ghost,
+.upload {
+  background: var(--v640-surface-2) !important;
+  color: var(--v640-ink) !important;
+  border: 1px solid var(--v640-border) !important;
+  border-radius: 12px !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease !important;
+}
+.ghost:hover:not(:disabled),
+button.ghost:hover:not(:disabled) {
+  background: var(--v640-track) !important;
+  border-color: var(--v640-border-strong) !important;
+}
+
+.danger,
+button.danger {
+  background: rgba(220, 38, 38, 0.1) !important;
+  color: #dc2626 !important;
+  border: 1px solid rgba(220, 38, 38, 0.26) !important;
+  border-radius: 12px !important;
+  font-weight: 700 !important;
+}
+html[data-lemmiq-theme="dark"] .danger,
+html[data-lemmiq-theme="dark"] button.danger {
+  background: rgba(248, 113, 113, 0.14) !important;
+  color: #fca5a5 !important;
+  border-color: rgba(248, 113, 113, 0.32) !important;
+}
+
+/* Signature Rapivo Obsidian Card CTAs (High-Contrast Black in Light, Crisp White in Dark) */
+#q28Plans .q28-plan button.primary,
+#v610Business .v610-card button.primary,
+#androidDownloadBtn,
+#androidDownloadPublicBtn {
+  background: #0d0d0f !important;
+  color: #ffffff !important;
+  border: 1px solid #0d0d0f !important;
+  box-shadow: 0 4px 14px rgba(13, 13, 15, 0.16) !important;
+}
+#q28Plans .q28-plan button.primary:hover,
+#v610Business .v610-card button.primary:hover,
+#androidDownloadBtn:hover,
+#androidDownloadPublicBtn:hover {
+  background: #6c4cff !important;
+  border-color: #6c4cff !important;
+  color: #ffffff !important;
+}
+html[data-lemmiq-theme="dark"] #q28Plans .q28-plan button.primary,
+html[data-lemmiq-theme="dark"] #v610Business .v610-card button.primary,
+html[data-lemmiq-theme="dark"] #androidDownloadBtn,
+html[data-lemmiq-theme="dark"] #androidDownloadPublicBtn {
+  background: #fafafa !important;
+  color: #0d0d0f !important;
+  border-color: #fafafa !important;
+}
+html[data-lemmiq-theme="dark"] #q28Plans .q28-plan button.primary:hover,
+html[data-lemmiq-theme="dark"] #v610Business .v610-card button.primary:hover,
+html[data-lemmiq-theme="dark"] #androidDownloadBtn:hover,
+html[data-lemmiq-theme="dark"] #androidDownloadPublicBtn:hover {
+  background: #7c5cff !important;
+  border-color: #7c5cff !important;
+  color: #ffffff !important;
+}
+
+/* Crisp Inputs & Focus Rings (Rapivo 1.5px border + clean focus halo) */
+input,
+textarea,
+select {
+  background: var(--v640-surface) !important;
+  color: var(--v640-ink) !important;
+  border: 1.5px solid var(--v640-border) !important;
+  border-radius: 13px !important;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease !important;
+}
+html[data-lemmiq-theme="dark"] input,
+html[data-lemmiq-theme="dark"] textarea,
+html[data-lemmiq-theme="dark"] select {
+  background: #1c1c20 !important;
+  border-color: #2e2e34 !important;
+}
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--v640-violet) !important;
+  box-shadow: 0 0 0 3px rgba(108, 76, 255, 0.18) !important;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--v640-muted) !important;
+  opacity: 0.78;
+}
+
+/* Sleek Toggle Switches */
+.switch span {
+  width: 44px !important;
+  height: 25px !important;
+  background: var(--v640-border-strong) !important;
+  transition: background 0.18s ease !important;
+}
+.switch span::after {
+  width: 19px !important;
+  height: 19px !important;
+  top: 3px !important;
+  left: 3px !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+.switch input:checked + span {
+  background: var(--v640-violet) !important;
+}
+.switch input:checked + span::after {
+  transform: translateX(19px) !important;
+}
+
+/* =========================================================
+   4. UNIVERSAL ANIMATED SLIDING SEGMENTED TABS (RAPIVO STYLE)
+   ========================================================= */
+.v640-seg-track,
+.segmented,
+#appView .home317-tabs,
+#view-chats .chat-filters,
+#v21310PredictRoot .pq-mode-bar,
+#v21310PredictRoot .pq311-tabs,
+.v630-business-tabs,
+.v602-gi-tabs {
+  position: relative !important;
+  background: var(--v640-track) !important;
+  border: 1px solid var(--v640-border) !important;
+  border-radius: 15px !important;
+  padding: 4px !important;
+  gap: 4px !important;
+  isolation: isolate;
+}
+
+/* The animated sliding pill managed by v640_sleek_ui.js */
+.v640-slider {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: calc(100% - 8px);
+  border-radius: 11px;
+  background: var(--v640-surface);
+  box-shadow: var(--v640-pill-shadow);
+  border: 1px solid rgba(13, 13, 15, 0.04);
+  z-index: 0;
+  pointer-events: none;
+  transition: transform 0.24s var(--v640-ease), width 0.24s var(--v640-ease), opacity 0.16s ease;
+  opacity: 0;
+}
+html[data-lemmiq-theme="dark"] .v640-slider {
+  background: var(--v640-violet);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 4px 14px rgba(124, 92, 255, 0.34);
+}
+.v640-slider.ready {
+  opacity: 1;
+}
+
+/* Buttons inside sliding segmented tracks */
+.segmented > button,
+#appView .home317-tabs > button,
+#view-chats .chat-filters > button,
+#v21310PredictRoot .pq-mode-bar > button,
+#v21310PredictRoot .pq311-tabs > button,
+.v630-business-tabs > button,
+.v602-gi-tabs > button {
+  position: relative !important;
+  z-index: 1 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 11px !important;
+  color: var(--v640-muted) !important;
+  font-weight: 700 !important;
+  font-size: 13px !important;
+  min-height: 38px !important;
+  padding: 7px 10px !important;
+  transition: color 0.18s ease !important;
+}
+
+/* Fallback active styling if slider not ready yet */
+.v640-seg-ready > button.active,
+.v640-seg-ready > button.on,
+.v640-seg-ready > button[aria-pressed="true"],
+.v640-seg-ready > button[aria-selected="true"] {
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--v640-ink) !important;
+}
+html[data-lemmiq-theme="dark"] .v640-seg-ready > button.active,
+html[data-lemmiq-theme="dark"] .v640-seg-ready > button.on,
+html[data-lemmiq-theme="dark"] .v640-seg-ready > button[aria-pressed="true"],
+html[data-lemmiq-theme="dark"] .v640-seg-ready > button[aria-selected="true"] {
+  color: #ffffff !important;
+}
+
+/* Non-JS / pre-init fallback */
+.segmented:not(.v640-seg-ready) > button.active,
+#appView .home317-tabs:not(.v640-seg-ready) > button.active,
+#view-chats .chat-filters:not(.v640-seg-ready) > button.active,
+#v21310PredictRoot .pq-mode-bar:not(.v640-seg-ready) > button.active,
+#v21310PredictRoot .pq-mode-bar:not(.v640-seg-ready) > button[aria-pressed="true"],
+#v21310PredictRoot .pq311-tabs:not(.v640-seg-ready) > button.active,
+.v630-business-tabs:not(.v640-seg-ready) > button.active,
+.v602-gi-tabs:not(.v640-seg-ready) > button.active {
+  background: var(--v640-surface) !important;
+  color: var(--v640-ink) !important;
+  box-shadow: var(--v640-pill-shadow) !important;
+}
+
+/* Chats top bar (Personal · Meetings · Creators · Updates) */
+#appView .home317-tabs {
+  margin: 10px 10px 6px !important;
+  width: calc(100% - 20px) !important;
+}
+#view-q-creators > .home317-tabs,
+#view-updates > .home317-tabs,
+#view-meetings > .home317-tabs {
+  width: 100% !important;
+  max-width: 560px !important;
+  margin: 0 auto 14px !important;
+}
+#appView .home317-tabs > button {
+  min-height: 38px !important;
+  font-size: 12.5px !important;
+  padding: 6px 4px !important;
+}
+
+/* Chat Filters (All · Unread · Groups) */
+#view-chats .chat-filters {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  margin: 0 10px 8px !important;
+  width: calc(100% - 20px) !important;
+  overflow: visible !important;
+}
+#view-chats .chat-filters > button {
+  min-height: 34px !important;
+  font-size: 12.5px !important;
+  padding: 5px 8px !important;
+}
+
+/* =========================================================
+   5. SINGLE-ROW HORIZONTAL SLIDING PILL RAILS
+   (Q Economy, Q Earning Sub-Tabs & Q Predict Categories)
+   ========================================================= */
+#view-q-economy .q28-tabs,
+#view-q-economy .v300-wallet-tabs,
+#v21310PredictRoot .v300-predict-switch {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  gap: 6px !important;
+  padding: 5px !important;
+  margin: 10px 0 14px !important;
+  background: var(--v640-track) !important;
+  border: 1px solid var(--v640-border) !important;
+  border-radius: 16px !important;
+  scrollbar-width: none !important;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+  white-space: nowrap !important;
+}
+#view-q-economy .q28-tabs::-webkit-scrollbar,
+#view-q-economy .v300-wallet-tabs::-webkit-scrollbar,
+#v21310PredictRoot .v300-predict-switch::-webkit-scrollbar,
+#v21310PredictRoot .pq319-chips::-webkit-scrollbar {
+  display: none !important;
+}
+#view-q-economy .q28-tabs > button,
+#view-q-economy .v300-wallet-tabs > button,
+#v21310PredictRoot .v300-predict-switch > button {
+  flex: 0 0 auto !important;
+  scroll-snap-align: center;
+  min-height: 38px !important;
+  padding: 8px 15px !important;
+  border-radius: 12px !important;
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--v640-muted) !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+  box-shadow: none !important;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease !important;
+}
+#view-q-economy .q28-tabs > button:hover,
+#view-q-economy .v300-wallet-tabs > button:hover,
+#v21310PredictRoot .v300-predict-switch > button:hover {
+  color: var(--v640-ink) !important;
+  background: rgba(255, 255, 255, 0.45) !important;
+}
+html[data-lemmiq-theme="dark"] #view-q-economy .q28-tabs > button:hover,
+html[data-lemmiq-theme="dark"] #view-q-economy .v300-wallet-tabs > button:hover,
+html[data-lemmiq-theme="dark"] #v21310PredictRoot .v300-predict-switch > button:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+}
+#view-q-economy .q28-tabs > button.active,
+#view-q-economy .v300-wallet-tabs > button.active,
+#v21310PredictRoot .v300-predict-switch > button[aria-pressed="true"],
+#v21310PredictRoot .v300-predict-switch > button.active {
+  background: var(--v640-obsidian) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(13, 13, 15, 0.18) !important;
+}
+html[data-lemmiq-theme="dark"] #view-q-economy .q28-tabs > button.active,
+html[data-lemmiq-theme="dark"] #view-q-economy .v300-wallet-tabs > button.active,
+html[data-lemmiq-theme="dark"] #v21310PredictRoot .v300-predict-switch > button[aria-pressed="true"],
+html[data-lemmiq-theme="dark"] #v21310PredictRoot .v300-predict-switch > button.active {
+  background: var(--v640-violet) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px rgba(124, 92, 255, 0.36) !important;
+}
+
+/* Q Predict Category Chips — Sleek Single-Row Sliding Rail (overrides v630 multi-row wrap) */
+#v21310PredictRoot .pq319-chips {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  gap: 7px !important;
+  padding: 2px 2px 8px !important;
+  margin: 4px 0 8px !important;
+  scrollbar-width: none !important;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+}
+#v21310PredictRoot .pq319-chip {
+  flex: 0 0 auto !important;
+  scroll-snap-align: center;
+  min-height: 36px !important;
+  padding: 6px 13px !important;
+  border-radius: 999px !important;
+  background: var(--v640-surface) !important;
+  border: 1px solid var(--v640-border) !important;
+  color: var(--v640-ink-2) !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+}
+#v21310PredictRoot .pq319-chip:hover {
+  border-color: var(--v640-obsidian) !important;
+}
+#v21310PredictRoot .pq319-chip.on {
+  background: var(--v640-obsidian) !important;
+  border-color: var(--v640-obsidian) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(13, 13, 15, 0.16) !important;
+}
+html[data-lemmiq-theme="dark"] #v21310PredictRoot .pq319-chip.on {
+  background: var(--v640-violet) !important;
+  border-color: var(--v640-violet) !important;
+}
+#v21310PredictRoot .pq319-chip small {
+  background: var(--v640-track);
+  color: var(--v640-ink);
+  border-radius: 999px;
+  padding: 1px 6px;
+  margin-left: 4px;
+  font-size: 11px;
+  font-weight: 700;
+}
+#v21310PredictRoot .pq319-chip.on small {
+  background: rgba(255, 255, 255, 0.18) !important;
+  color: #ffffff !important;
+}
+
+/* =========================================================
+   6. PREMIUM OBSIDIAN EXECUTIVE HERO CARDS
+   (Q Economy, Q Predict, Q Trading Pools, Q Meetings)
+   ========================================================= */
+#view-q-economy .q28-hero,
+#v21310PredictRoot .pq-hero,
+#v300Trading .v302-preview-wallet,
+#v300Trading .v313-hero,
+#v300Trading .v313-wallet,
+#view-agent .hero-card,
+#view-trust .hero-card,
+#view-money .hero-card {
+  background: var(--v640-hero-bg) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-bottom: 2.5px solid var(--v640-violet) !important;
+  border-radius: 22px !important;
+  box-shadow: 0 18px 40px rgba(9, 9, 11, 0.22) !important;
+  position: relative;
+  overflow: hidden;
+}
+#view-q-economy .q28-hero::before,
+#v21310PredictRoot .pq-hero::before {
+  content: "";
+  position: absolute;
+  top: -60px;
+  right: -40px;
+  width: 220px;
+  height: 220px;
+  background: radial-gradient(circle, rgba(108, 76, 255, 0.32) 0%, rgba(56, 189, 248, 0.12) 45%, transparent 72%);
+  pointer-events: none;
+}
+#view-q-economy .q28-hero .eyebrow,
+#v21310PredictRoot .pq-hero .eyebrow,
+#v21310PredictRoot .pq-hero small:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(108, 76, 255, 0.22);
+  border: 1px solid rgba(167, 139, 250, 0.36);
+  color: #ddd6fe !important;
+  font-size: 10.5px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+#view-q-economy .q28-hero #q28Balance {
+  font-size: clamp(26px, 4vw, 34px) !important;
+  letter-spacing: -0.04em !important;
+  line-height: 1.08 !important;
+}
+#v21310PredictRoot .pq-counters > div,
+#view-q-economy .q28-hero .q28-balance-box,
+#view-q-economy .q28-hero .stat {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid rgba(255, 255, 255, 0.13) !important;
+  border-radius: 14px !important;
+}
+
+/* =========================================================
+   7. PREMIUM CARDS & RAPIVO MOBILE SWIPE RAILS
+   (Q Economy Packages, Q Predict Markets, Business, Meetings)
+   ========================================================= */
+#q28Plans .q28-plan {
+  border-radius: 20px !important;
+  padding: 20px !important;
+  border: 1px solid var(--v640-border) !important;
+  background: var(--v640-surface) !important;
+  transition: transform 0.2s var(--v640-ease), box-shadow 0.2s ease, border-color 0.2s ease !important;
+}
+#q28Plans .q28-plan:hover {
+  transform: translateY(-3px);
+  border-color: var(--v640-obsidian) !important;
+  box-shadow: var(--v640-card-hover) !important;
+}
+html[data-lemmiq-theme="dark"] #q28Plans .q28-plan:hover {
+  border-color: var(--v640-violet) !important;
+}
+#q28Plans .q28-plan.featured {
+  border: 1.5px solid var(--v640-violet) !important;
+  box-shadow: 0 14px 34px rgba(108, 76, 255, 0.16) !important;
+}
+
+/* Rapivo-style Mobile Swipe Rail for Q Economy Packages (<= 720px) */
+.v640-rail-bar,
+.v640-rail-dots {
+  display: none;
+}
+@media (max-width: 720px) {
+  .v640-rail-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 4px 0 10px;
+  }
+  .v640-rail-counter {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--v640-surface);
+    border: 1px solid var(--v640-border);
+    color: var(--v640-muted);
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .v640-rail-counter b {
+    color: var(--v640-ink);
+  }
+  .v640-rail-arrows {
+    display: inline-flex;
+    gap: 6px;
+  }
+  .v640-rail-arrow {
+    width: 34px;
+    height: 34px;
+    min-height: 34px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    display: grid;
+    place-items: center;
+    background: var(--v640-surface);
+    border: 1px solid var(--v640-border-strong);
+    color: var(--v640-ink);
+    font-weight: 800;
+    box-shadow: 0 2px 8px rgba(13, 13, 15, 0.08);
+  }
+  .v640-rail-arrow:disabled {
+    opacity: 0.35;
+  }
+  .v640-rail-dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: 10px 0 6px;
+  }
+  .v640-rail-dot {
+    width: 8px;
+    height: 8px;
+    min-height: 8px !important;
+    padding: 0 !important;
+    border-radius: 999px;
+    border: 0;
+    background: var(--v640-border-strong);
+    transition: width 0.22s var(--v640-ease), background 0.22s ease;
+  }
+  .v640-rail-dot.on {
+    width: 24px;
+    background: var(--v640-violet);
+  }
+  #q28Plans.v640-rail-track {
+    display: grid !important;
+    grid-auto-flow: column !important;
+    grid-template-columns: none !important;
+    grid-auto-columns: minmax(260px, 84%) !important;
+    overflow-x: auto !important;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 2px;
+    gap: 12px !important;
+    padding: 4px 2px 10px !important;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  #q28Plans.v640-rail-track::-webkit-scrollbar {
+    display: none;
+  }
+  #q28Plans.v640-rail-track > .q28-plan {
+    scroll-snap-align: start;
+  }
+}
+
+/* Q Predict Market Cards — Clean Editorial Hierarchy */
+#v21310PredictRoot .pq-market {
+  padding: 16px 18px !important;
+  border-radius: 20px !important;
+  border: 1px solid var(--v640-border) !important;
+  background: var(--v640-surface) !important;
+  transition: transform 0.18s var(--v640-ease), border-color 0.18s ease, box-shadow 0.18s ease !important;
+}
+#v21310PredictRoot .pq-market:hover {
+  transform: translateY(-2px);
+  border-color: var(--v640-violet) !important;
+  box-shadow: var(--v640-card-hover) !important;
+}
+#v21310PredictRoot .pq319-btn-yes,
+#v21310PredictRoot .pq319-btn-no {
+  min-height: 42px !important;
+  border-radius: 12px !important;
+  font-weight: 800 !important;
+  font-size: 13.5px !important;
+}
+
+/* =========================================================
+   8. SLEEK CHATS LIST, MESSAGES & MODERN COMPOSER
+   ========================================================= */
+#view-chats .conversation-list,
+#view-chats .chat-pane {
+  border-radius: 22px !important;
+}
+#view-chats .list-tools {
+  padding: 8px 10px !important;
+  border-bottom: 1px solid var(--v640-border) !important;
+}
+#view-chats .list-tools #chatFilter {
+  border-radius: 999px !important;
+  padding: 8px 14px !important;
+  min-height: 40px !important;
+  background: var(--v640-surface-2) !important;
+  border-color: var(--v640-border) !important;
+}
+#view-chats .list-tools #chatFilter:focus {
+  background: var(--v640-surface) !important;
+}
+#view-chats .list-tools button {
+  min-height: 40px !important;
+  height: 40px !important;
+  border-radius: 12px !important;
+}
+
+/* Clean Uber/Rapivo-style Conversation Rows with Hairline Separators */
+#conversationList {
+  padding: 6px 8px !important;
+}
+#conversationList .chat-row,
+#conversationList .group-row {
+  padding: 10px 11px !important;
+  border-radius: 14px !important;
+  border-bottom: 0 !important;
+  margin-bottom: 2px;
+  transition: background 0.14s ease !important;
+}
+#conversationList .chat-row:hover,
+#conversationList .group-row:hover {
+  background: var(--v640-surface-2) !important;
+}
+#conversationList .chat-row.active,
+#conversationList .group-row.active {
+  background: var(--v640-violet-soft) !important;
+}
+#conversationList .avatar {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 14px !important;
+  box-shadow: 0 3px 10px rgba(108, 76, 255, 0.16);
+}
+#conversationList .chat-row strong,
+#conversationList .group-row strong {
+  font-size: 14.5px !important;
+  font-weight: 750 !important;
+  letter-spacing: -0.015em;
+  color: var(--v640-ink) !important;
+}
+#conversationList .chat-row small,
+#conversationList .group-row small {
+  font-size: 12.5px !important;
+  color: var(--v640-muted) !important;
+}
+
+/* Clean Chat Header, Bubbles & Composer */
+#activeChat .chat-head,
+#activeGroup .chat-head,
+#activeQThread .chat-head {
+  background: var(--v640-surface) !important;
+  border-bottom: 1px solid var(--v640-border) !important;
+  padding: 11px 14px !important;
+}
+#activeChat .messages,
+#activeGroup .messages {
+  background: var(--v640-bg) !important;
+  padding: 16px 16px 12px !important;
+}
+.messages .msg.mine {
+  background: linear-gradient(135deg, #6c4cff 0%, #7d59ff 100%) !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  border-radius: 18px 18px 5px 18px !important;
+  box-shadow: 0 4px 14px rgba(108, 76, 255, 0.22);
+}
+.messages .msg.theirs {
+  background: var(--v640-surface) !important;
+  color: var(--v640-ink) !important;
+  border: 1px solid var(--v640-border) !important;
+  border-radius: 18px 18px 18px 5px !important;
+  box-shadow: 0 2px 8px rgba(13, 13, 15, 0.04);
+}
+#activeChat .composer,
+#activeGroup .composer {
+  background: var(--v640-surface) !important;
+  border-top: 1px solid var(--v640-border) !important;
+  padding: 10px 12px !important;
+}
+#activeChat .composer textarea,
+#activeGroup .composer textarea {
+  border-radius: 20px !important;
+  padding: 9px 14px !important;
+  background: var(--v640-surface-2) !important;
+}
+#activeChat .composer textarea:focus,
+#activeGroup .composer textarea:focus {
+  background: var(--v640-surface) !important;
+}
+
+/* =========================================================
+   9. MORE HUB — UNIFIED RAPIVO DIVIDER CARDS & PROFILE HERO
+   ========================================================= */
+#view-more .v630-group {
+  background: var(--v640-surface) !important;
+  border: 1px solid var(--v640-border) !important;
+  border-radius: 20px !important;
+  padding: 14px 14px 10px !important;
+  gap: 0 !important;
+  box-shadow: var(--v640-card-shadow) !important;
+}
+#view-more .v630-group h3 {
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.07em !important;
+  text-transform: uppercase !important;
+  color: var(--v640-muted) !important;
+  padding: 0 6px 10px !important;
+  margin: 0 0 2px !important;
+  border-bottom: 1px solid var(--v640-border);
+}
+#view-more .v630-group .more-card {
+  border: 0 !important;
+  border-bottom: 1px solid var(--v640-border) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 12px 6px !important;
+  min-height: 58px !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 12px !important;
+  transition: background 0.14s ease !important;
+}
+#view-more .v630-group .more-card:last-child {
+  border-bottom: 0 !important;
+}
+#view-more .v630-group .more-card:hover {
+  background: var(--v640-surface-2) !important;
+  border-radius: 12px !important;
+  transform: none !important;
+}
+#view-more .v630-group .more-card > span:first-child,
+#view-more .v630-group .more-card .more-ic {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 12px !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  flex: none !important;
+  font-size: 18px !important;
+  background: var(--v640-surface-2) !important;
+  border: 1px solid var(--v640-border) !important;
+}
+html[data-lemmiq-theme="light"] #view-more .v630-group .more-card > span:first-child {
+  background: #f2eeff !important;
+  border-color: #e4dcff !important;
+}
+/* Signature Obsidian Profile Card inside Account group */
+#view-more .v630-group [data-more-view="me"] {
+  background: var(--v640-hero-bg) !important;
+  color: #ffffff !important;
+  border-radius: 15px !important;
+  border-bottom: 0 !important;
+  padding: 14px 14px !important;
+  margin: 8px 0 6px !important;
+}
+#view-more .v630-group [data-more-view="me"] strong {
+  color: #ffffff !important;
+}
+#view-more .v630-group [data-more-view="me"] small {
+  color: rgba(226, 232, 240, 0.85) !important;
+}
+#view-more .v630-group [data-more-view="me"] > span:first-child {
+  background: rgba(108, 76, 255, 0.28) !important;
+  border-color: rgba(167, 139, 250, 0.4) !important;
+  color: #ffffff !important;
+}
+/* Signature Violet Android App Card inside Support & App group */
+#view-more .v630-group #moreAndroidDownloadBtn {
+  background: linear-gradient(135deg, #6c4cff 0%, #5535e8 100%) !important;
+  color: #ffffff !important;
+  border-radius: 15px !important;
+  border-bottom: 0 !important;
+  padding: 14px 14px !important;
+  margin-top: 8px !important;
+}
+#view-more .v630-group #moreAndroidDownloadBtn strong,
+#view-more .v630-group #moreAndroidDownloadBtn small {
+  color: #ffffff !important;
+}
+#view-more .v630-group #moreAndroidDownloadBtn > span:first-child {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border-color: rgba(255, 255, 255, 0.26) !important;
+  color: #ffffff !important;
+}
+
+/* =========================================================
+   10. AUTH SCREEN, CALLS & MEETINGS POLISH
+   ========================================================= */
+#authView .auth-card {
+  border-radius: 24px !important;
+  padding: 26px !important;
+}
+#authView .hero-pills span {
+  background: var(--v640-surface) !important;
+  border: 1px solid var(--v640-border) !important;
+  color: var(--v640-ink) !important;
+  font-weight: 700 !important;
+  box-shadow: 0 2px 8px rgba(13, 13, 15, 0.04);
+}
+html[data-lemmiq-theme="dark"] #authView .hero-pills span {
+  background: #141417 !important;
+  border-color: #27272a !important;
+  color: #e4e4e7 !important;
+}
+#view-calls .calls317-controls {
+  background: var(--v640-track);
+  border: 1px solid var(--v640-border);
+  border-radius: 15px;
+  padding: 5px;
+}
+#view-calls .calls317-controls button {
+  min-height: 36px !important;
+  border-radius: 10px !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--v640-muted) !important;
+}
+#view-calls .calls317-controls button.active {
+  background: var(--v640-obsidian) !important;
+  color: #ffffff !important;
+  box-shadow: var(--v640-pill-shadow) !important;
+}
+html[data-lemmiq-theme="dark"] #view-calls .calls317-controls button.active {
+  background: var(--v640-violet) !important;
+  color: #ffffff !important;
+}
+#view-calls .calls317-row {
+  border-bottom: 1px solid var(--v640-border) !important;
+  padding: 11px 6px !important;
+}
+#view-calls .calls317-row:last-child {
+  border-bottom: 0 !important;
+}

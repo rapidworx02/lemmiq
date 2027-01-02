@@ -111,28 +111,40 @@ fun V24Inbox(vm:LemmiqViewModel,onNewGroup:()->Unit,onAskQ:(String)->Unit,onQThr
         }.sortedByDescending{(_,data)->when(data){is ChatDto->data.updated_at.orEmpty();is GroupDto->data.updated_at.orEmpty();else->""}}
     }
     Column(Modifier.fillMaxSize()){
-        Column(Modifier.padding(horizontal=18.dp,vertical=12.dp)){
-            Text("lemmiq",fontSize=28.sp,fontWeight=FontWeight.Black)
-            val ctx611=LocalContext.current
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                FilterChip(selected=true,onClick={},label={Text("Personal",fontSize=10.sp,maxLines=1)})
-                FilterChip(selected=false,onClick={Meeting610Activity.open(ctx611)},label={Text("Meetings",fontSize=10.sp,maxLines=1)})
-                FilterChip(selected=false,onClick={LemmiqLaunchRouterV2103.route.value=LemmiqLaunchRouteV2103("creator_inbox")},label={Text("Creators",fontSize=10.sp,maxLines=1)})
-                FilterChip(selected=false,onClick=onUpdates317,label={Text("Updates",fontSize=10.sp,maxLines=1)})
+        Column(Modifier.padding(horizontal=16.dp,vertical=10.dp)){
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+                Text("lemmiq",fontSize=26.sp,fontWeight=FontWeight.Black,color=V640Colors.Ink)
+                Text(if(vm.socketStatus=="online")"● Live" else "○ ${vm.socketStatus}",color=if(vm.socketStatus=="online")V640Colors.Green else V640Colors.Muted,fontSize=11.sp,fontWeight=FontWeight.Bold)
             }
-            Text(if(vm.socketStatus=="online")"● connected" else "○ ${vm.socketStatus}",color=V24Muted,fontSize=11.sp)
+            Spacer(Modifier.height(8.dp))
+            val ctx611=LocalContext.current
+            V640SlidingSegmentedTabs(
+                items=listOf("Personal","Meetings","Creators","Updates"),
+                selectedIndex=0,
+                onSelect={idx->
+                    when(idx){
+                        1->Meeting610Activity.open(ctx611)
+                        2->LemmiqLaunchRouterV2103.route.value=LemmiqLaunchRouteV2103("creator_inbox")
+                        3->onUpdates317()
+                    }
+                }
+            )
             Row(Modifier.fillMaxWidth().padding(top=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
                 OutlinedTextField(search,{search=it},Modifier.weight(1f),singleLine=true,
-                    placeholder={Text("Search chats or ask Q")},shape=RoundedCornerShape(24.dp))
-                FilledTonalButton(onClick={onAskQ(search.trim())},contentPadding=PaddingValues(horizontal=14.dp,vertical=12.dp)){Text("Q",fontWeight=FontWeight.Black,color=V24Purple)}
+                    placeholder={Text("Search chats or ask Q")},shape=RoundedCornerShape(999.dp))
+                FilledTonalButton(onClick={onAskQ(search.trim())},shape=RoundedCornerShape(13.dp),contentPadding=PaddingValues(horizontal=14.dp,vertical=12.dp)){Text("Q",fontWeight=FontWeight.Black,color=V640Colors.Violet)}
             }
-            Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
-                listOf("ALL" to "All","UNREAD" to "Unread ${if(unreadTotal>0)unreadTotal else ""}".trim(),"GROUPS" to "Groups").forEach{(value,label)->
-                    FilterChip(mode==value,{mode=value},{Text(label,fontSize=11.sp)})
-                }
-                Spacer(Modifier.weight(1f))
-                TextButton({joinGroup602=true},contentPadding=PaddingValues(horizontal=5.dp)){Text("🔗",fontSize=15.sp)}
-                TextButton(onNewGroup,contentPadding=PaddingValues(horizontal=6.dp)){Text("👥+",fontSize=14.sp)}
+            Row(Modifier.fillMaxWidth().padding(top=9.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
+                val filterModes=listOf("ALL","UNREAD","GROUPS")
+                val filterLabels=listOf("All",if(unreadTotal>0)"Unread ($unreadTotal)" else "Unread","Groups")
+                V640SlidingSegmentedTabs(
+                    items=filterLabels,
+                    selectedIndex=filterModes.indexOf(mode).coerceAtLeast(0),
+                    onSelect={mode=filterModes[it]},
+                    modifier=Modifier.weight(1f)
+                )
+                FilledTonalIconButton(onClick={joinGroup602=true},modifier=Modifier.size(40.dp)){Text("🔗",fontSize=14.sp)}
+                FilledTonalIconButton(onClick=onNewGroup,modifier=Modifier.size(40.dp)){Text("👥",fontSize=14.sp)}
             }
         }
         val qPreview=vm.qThread.items.firstOrNull()
@@ -671,12 +683,18 @@ fun V24Updates(vm:LemmiqViewModel,embedded317:Boolean=false,onPersonal317:()->Un
             Column(Modifier.padding(horizontal=18.dp,vertical=14.dp)){
                 if(embedded317){
                     val ctx611u=LocalContext.current
-                    Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                        FilterChip(false,onPersonal317,label={Text("Personal",fontSize=10.sp,maxLines=1)})
-                        FilterChip(false,{Meeting610Activity.open(ctx611u)},label={Text("Meetings",fontSize=10.sp,maxLines=1)})
-                        FilterChip(false,onCreator317,label={Text("Creators",fontSize=10.sp,maxLines=1)})
-                        FilterChip(true,{},label={Text("Updates",fontSize=10.sp,maxLines=1)})
-                    }
+                    V640SlidingSegmentedTabs(
+                        items=listOf("Personal","Meetings","Creators","Updates"),
+                        selectedIndex=3,
+                        onSelect={idx->
+                            when(idx){
+                                0->onPersonal317()
+                                1->Meeting610Activity.open(ctx611u)
+                                2->onCreator317()
+                            }
+                        }
+                    )
+                    Spacer(Modifier.height(6.dp))
                 }else Text("Updates",fontSize=30.sp,fontWeight=FontWeight.Black)
                 Text("Status · disappears after 24 hours",fontSize=11.sp,color=V24Muted)
                 Text("Status",fontSize=21.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=if(embedded317)8.dp else 18.dp,bottom=10.dp))

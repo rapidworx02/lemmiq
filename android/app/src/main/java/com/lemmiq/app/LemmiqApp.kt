@@ -56,15 +56,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 
-private val Purple=Color(0xFF6C4DFF)
-private val Soft=Color(0xFFF0ECFF)
-private val Bg=Color(0xFFF7F7FB)
-private val Ink=Color(0xFF17182A)
-private val Muted=Color(0xFF7E8095)
+private val Purple=V640Colors.Violet
+private val Soft=V640Colors.VioletSoft
+private val Bg=V640Colors.Canvas
+private val Ink=V640Colors.Ink
+private val Muted=V640Colors.Muted
 private val Blue=Color(0xFF2678F4)
 private val Pink=Color(0xFFFF4B9C)
-private val Mint=Color(0xFF16AB90)
-private val BrandGradient=Brush.linearGradient(listOf(Blue,Purple,Pink))
+private val Mint=V640Colors.Green
+private val BrandGradient=V640Colors.ObsidianHeroBrush
 
 @Composable private fun BrandMark(size:androidx.compose.ui.unit.Dp=46.dp){
     Image(painterResource(R.drawable.lemmiq_brand_icon),contentDescription="LEMMIQ logo",
@@ -175,17 +175,23 @@ private fun Auth(vm:LemmiqViewModel){
     var pass by remember{mutableStateOf("")}
     var referral by remember{mutableStateOf("")}
     Box(Modifier.fillMaxSize().background(Bg),contentAlignment=Alignment.Center){
-        Card(Modifier.fillMaxWidth().padding(24.dp),shape=RoundedCornerShape(28.dp)){
-            Column(Modifier.padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                BrandMark(88.dp)
-                Spacer(Modifier.height(12.dp))
-                Text("lemmiq",fontSize=36.sp,fontWeight=FontWeight.Black)
-                Text("Stop Searching. Ask Q.",color=Muted)
-                Spacer(Modifier.height(24.dp))
-                OutlinedTextField(user,{user=it.filter{c->c.isLetterOrDigit()||c=='_'}},Modifier.fillMaxWidth(),label={Text("Username")},prefix={Text("@")},singleLine=true)
+        V640SleekCard(Modifier.padding(22.dp)){
+            Column(Modifier.padding(22.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                BrandMark(76.dp)
+                Spacer(Modifier.height(10.dp))
+                Text("lemmiq",fontSize=32.sp,fontWeight=FontWeight.Black,color=Ink)
+                Text("Stop Searching. Ask Q.",color=Muted,fontSize=13.sp)
+                Spacer(Modifier.height(18.dp))
+                V640SlidingSegmentedTabs(
+                    items=listOf("Sign in","Create account"),
+                    selectedIndex=if(signup) 1 else 0,
+                    onSelect={signup=(it==1)}
+                )
+                Spacer(Modifier.height(16.dp))
+                OutlinedTextField(user,{user=it.filter{c->c.isLetterOrDigit()||c=='_'}},Modifier.fillMaxWidth(),label={Text("Username")},prefix={Text("@")},singleLine=true,shape=RoundedCornerShape(13.dp))
                 if(signup){
                     Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(name,{name=it},Modifier.fillMaxWidth(),label={Text("Display name")},singleLine=true)
+                    OutlinedTextField(name,{name=it},Modifier.fillMaxWidth(),label={Text("Display name")},singleLine=true,shape=RoundedCornerShape(13.dp))
                     Spacer(Modifier.height(10.dp))
                     OutlinedTextField(
                         referral,
@@ -193,22 +199,23 @@ private fun Auth(vm:LemmiqViewModel){
                         Modifier.fillMaxWidth(),
                         label={Text("Referral code (optional)")},
                         placeholder={Text("Q123-ABCDEF")},
-                        singleLine=true
+                        singleLine=true,
+                        shape=RoundedCornerShape(13.dp)
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                OutlinedTextField(pass,{pass=it},Modifier.fillMaxWidth(),label={Text("Password")},singleLine=true,visualTransformation=PasswordVisualTransformation())
+                OutlinedTextField(pass,{pass=it},Modifier.fillMaxWidth(),label={Text("Password")},singleLine=true,visualTransformation=PasswordVisualTransformation(),shape=RoundedCornerShape(13.dp))
                 vm.error?.let{Text(it,color=MaterialTheme.colorScheme.error,fontSize=12.sp,modifier=Modifier.padding(top=8.dp))}
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 Button(
                     onClick={if(signup)vm.register(user,name.ifBlank{user},pass,referral) else vm.login(user,pass)},
                     enabled=!vm.busy&&user.length>=3&&pass.length>=6&&(!signup||name.isNotBlank()),
                     modifier=Modifier.fillMaxWidth().height(50.dp),
-                    shape=RoundedCornerShape(18.dp)
-                ){Text(if(vm.busy)"Please wait…" else if(signup)"Create account" else "Log in")}
-                TextButton(onClick={signup=!signup}){Text(if(signup)"Already have an account? Log in" else "New to LEMMIQ? Create account")}
+                    shape=RoundedCornerShape(13.dp)
+                ){Text(if(vm.busy)"Please wait…" else if(signup)"Create LEMMIQ account" else "Enter LEMMIQ",fontWeight=FontWeight.Bold)}
+                Spacer(Modifier.height(6.dp))
                 V301GuestSupportLinks()
-                Text("Private beta — not end-to-end encrypted yet.",color=Muted,fontSize=10.sp)
+                Text("Private beta — standard chats are cloud synced.",color=Muted,fontSize=10.sp)
             }
         }
     }
@@ -278,7 +285,9 @@ private fun Home(vm:LemmiqViewModel){
     Scaffold(
         containerColor=Bg,
         bottomBar={
-            if(!qFullScreen&&!qThreadOpen&&morePage==null)NavigationBar{
+            if(!qFullScreen&&!qThreadOpen&&morePage==null)Column{
+                HorizontalDivider(color=V640Colors.Border,thickness=1.dp)
+                NavigationBar(containerColor=V640Colors.Surface,tonalElevation=0.dp){
                 nav.forEach{item->
                     val tabIdx=item.first
                     val glyph=item.second
@@ -298,17 +307,25 @@ private fun Home(vm:LemmiqViewModel){
                                 showMore=false
                             }
                         },
+                        colors=NavigationBarItemDefaults.colors(
+                            selectedIconColor=V640Colors.Obsidian,
+                            selectedTextColor=V640Colors.Obsidian,
+                            indicatorColor=V640Colors.VioletSoft,
+                            unselectedIconColor=V640Colors.Muted,
+                            unselectedTextColor=V640Colors.Muted
+                        ),
                         icon={
                             if(tabIdx==0 && totalUnread>0){
-                                BadgedBox(badge={Badge{Text(if(totalUnread>99)"99+" else totalUnread.toString())}}){
+                                BadgedBox(badge={Badge(containerColor=V640Colors.Violet){Text(if(totalUnread>99)"99+" else totalUnread.toString())}}){
                                     Text(glyph,fontWeight=FontWeight.Bold,fontSize=18.sp)
                                 }
                             }else Text(glyph,fontWeight=FontWeight.Bold,fontSize=if(tabIdx==2)16.sp else 18.sp)
                         },
-                        label={Text(labelText,fontSize=10.sp,maxLines=1)},
+                        label={Text(labelText,fontSize=10.sp,fontWeight=FontWeight.SemiBold,maxLines=1)},
                         alwaysShowLabel=true
                     )
                 }
+            }
             }
         },
         floatingActionButton={
@@ -434,29 +451,54 @@ private fun V241MoreMenu(onOpen:(String)->Unit){
         Triple("⚙","Settings","Notifications, app version and controls") to "settings",
         Triple("🔒","Privacy & Security","Profile, last-seen and status privacy") to "privacy"
     )
-    LazyColumn(Modifier.fillMaxSize().background(Bg),contentPadding=PaddingValues(top=8.dp,bottom=24.dp)){
-        item{Text("More",fontSize=28.sp,fontWeight=FontWeight.Black,color=Ink,modifier=Modifier.padding(horizontal=20.dp,vertical=10.dp))}
-        val menuGroups=listOf(
-            "Account" to listOf("me","settings","privacy","notifications"),
-            "Q tools" to listOf("life6","shield","trust"),
-            "Business & activity" to listOf("networker","creators","business","activity","money")
-        )
-        menuGroups.forEach{(heading,keys)->
-            item{Text(heading,fontSize=14.sp,fontWeight=FontWeight.Bold,color=Muted,modifier=Modifier.padding(start=20.dp,top=12.dp,bottom=5.dp))}
-            items(keys.mapNotNull{key->menuItems.firstOrNull{it.second==key}}){entry->
-            val info=entry.first
-            Card(
-                Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp).clickable{if(entry.second=="life6") LifeActivity.open(shieldContext) else if(entry.second=="shield") ShieldActivity.open(shieldContext) else onOpen(entry.second)},
-                shape=RoundedCornerShape(12.dp)
-            ){
-                Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){
-                    Text(info.first,fontSize=26.sp)
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)){Text(info.second,fontWeight=FontWeight.Bold,fontSize=16.sp);Text(info.third,color=Muted,fontSize=11.sp)}
-                    Text("›",fontSize=28.sp,color=Muted)
+    LazyColumn(Modifier.fillMaxSize().background(Bg),contentPadding=PaddingValues(top=10.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+        item{
+            Column(Modifier.padding(horizontal=18.dp)){
+                Text("More",fontSize=28.sp,fontWeight=FontWeight.Black,color=Ink)
+                Spacer(Modifier.height(10.dp))
+                V640ObsidianHeroCard(eyebrow="LEMMIQ ACCOUNT",modifier=Modifier.clickable{onOpen("me")}){
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                        Column(Modifier.weight(1f)){
+                            Text("Me / Profile",color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Black)
+                            Text("Photo, account security, privacy & sign out",color=Color.White.copy(alpha=.76f),fontSize=12.sp)
+                        }
+                        Text("›",color=V640Colors.VioletLight,fontSize=26.sp,fontWeight=FontWeight.Bold)
+                    }
                 }
             }
         }
+        val menuGroups=listOf(
+            "ACCOUNT" to listOf("settings","privacy","notifications"),
+            "Q TOOLS" to listOf("life6","shield","trust"),
+            "BUSINESS & ACTIVITY" to listOf("networker","creators","business","activity","money")
+        )
+        menuGroups.forEach{(heading,keys)->
+            item{
+                val entries=keys.mapNotNull{key->menuItems.firstOrNull{it.second==key}}
+                Column(Modifier.padding(horizontal=16.dp)){
+                    Text(heading,fontSize=11.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=0.8.sp,color=Muted,modifier=Modifier.padding(start=6.dp,bottom=6.dp))
+                    V640SleekCard{
+                        entries.forEachIndexed{idx,entry->
+                            val info=entry.first
+                            Row(
+                                Modifier.fillMaxWidth().clickable{if(entry.second=="life6") LifeActivity.open(shieldContext) else if(entry.second=="shield") ShieldActivity.open(shieldContext) else onOpen(entry.second)}.padding(horizontal=14.dp,vertical=13.dp),
+                                verticalAlignment=Alignment.CenterVertically
+                            ){
+                                Surface(color=V640Colors.VioletSoft,shape=RoundedCornerShape(12.dp),modifier=Modifier.size(40.dp)){
+                                    Box(contentAlignment=Alignment.Center){Text(info.first,fontSize=19.sp)}
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)){
+                                    Text(info.second,fontWeight=FontWeight.Bold,fontSize=15.sp,color=Ink)
+                                    Text(info.third,color=Muted,fontSize=11.5.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                }
+                                Text("›",fontSize=24.sp,color=Muted)
+                            }
+                            if(idx<entries.lastIndex)HorizontalDivider(color=V640Colors.Border,modifier=Modifier.padding(start=66.dp,end=14.dp))
+                        }
+                    }
+                }
+            }
         }
         item{V301AdminMoreEntry(onOpen={onOpen("communication")},onOpenCommand={onOpen("admin-command")})}
     }

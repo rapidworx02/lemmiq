@@ -7,8 +7,12 @@
 /* V21360_CREATOR_UX */
 /* V21356_STUDIO_DELETE */
 /* V21354_CREATOR_AUTOPUBLISH */
-const CACHE = "lemmiq-631-r1";
+const CACHE = "lemmiq-640-r1";
 const SHELL = [
+  "/web/fonts/DMSans-Regular.ttf",
+  "/web/fonts/DMSans-Bold.ttf",
+  "/web/v640_sleek_ui.css?v=6.4.0",
+  "/web/v640_sleek_ui.js?v=6.4.0",
   "/web/v630_unified.css?v=6.3.0",
   "/web/v630_unified.js?v=6.3.0",
   "/web/v621_premium_ui.css?v=6.3.1",
@@ -77,7 +81,7 @@ self.addEventListener("fetch",event=>{
   const apiPrefixes=["/chats","/agent","/business","/trust","/insights","/media","/users","/login","/register","/download","/push","/v24","/v26","/v27","/v28","/v29","/v210","/v2104","/v2105","/v2106","/v21072","/v21074","/v213","/v2131","/v2132","/v2134","/app-config"];
   if(apiPrefixes.some(x=>url.pathname.startsWith(x)))return;
   const isHtml=url.pathname==="/web/"||url.pathname.endsWith("/index.html");
-  const versioned=/\.(js|css|png|webmanifest)$/.test(url.pathname);
+  const versioned=/\.(js|css|png|ttf|webmanifest)$/.test(url.pathname);
   if(isHtml){event.respondWith(fetch(req).then(res=>{const copy=res.clone();caches.open(CACHE).then(c=>c.put(req,copy)).catch(()=>{});return res}).catch(()=>caches.match(req).then(x=>x||caches.match("/web/"))));return}
   if(versioned){event.respondWith(caches.match(req).then(hit=>hit||fetch(req).then(res=>{const copy=res.clone();caches.open(CACHE).then(c=>c.put(req,copy)).catch(()=>{});return res})));}
 });

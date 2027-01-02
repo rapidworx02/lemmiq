@@ -41,17 +41,20 @@ fun Business610(onContact:(Int)->Unit){
         val enabled=data?.optBoolean("enabled")==true
         if(data==null&&err.isBlank())LinearProgressIndicator(Modifier.fillMaxWidth())
         if(data?.optBoolean("enabled")==false)Text("Marketplace is not open yet.")
-        if(enabled)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            listOf("discover" to "Discover","mine" to "My businesses","applications" to "Applications").forEach{(key,label)->
-                FilterChip(selected=section==key,onClick={section=key;applying=false},label={Text(label,fontSize=11.sp)},modifier=Modifier.weight(1f))
-            }
+        if(enabled){
+            val keys=listOf("discover","mine","applications")
+            V640SlidingSegmentedTabs(
+                items=listOf("Discover","My businesses","Applications"),
+                selectedIndex=keys.indexOf(section).coerceAtLeast(0),
+                onSelect={section=keys[it];applying=false}
+            )
         }
         if(section=="discover"&&rows?.length()==0&&enabled)Text("No approved businesses yet.")
         if(section=="mine"&&enabled&&(0 until (rows?.length()?:0)).none{idx->rows?.optJSONObject(idx)?.let{it.optBoolean("following")||it.optInt("id") in owned}==true})Text("Follow an approved business to see its updates here.")
         for(i in 0 until (rows?.length()?:0)){
             val p=rows?.optJSONObject(i)?:continue
             if(!enabled||section=="applications"||(section=="mine"&&!p.optBoolean("following")&&p.optInt("id") !in owned))continue
-            Card{Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+            V640SleekCard{Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 Text(p.optString("name"),style=MaterialTheme.typography.titleMedium)
                 Text(p.optString("category")+" · "+p.optString("country"),fontSize=12.sp)
                 Text(p.optString("description"))

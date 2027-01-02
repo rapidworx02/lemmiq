@@ -1,34 +1,46 @@
+@font-face {
+  font-family: "DM Sans";
+  src: url("/web/fonts/DMSans-Regular.ttf") format("truetype");
+  font-weight: 400 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("/web/fonts/DMSans-Bold.ttf") format("truetype");
+  font-weight: 600 900;
+  font-display: swap;
+}
 :root {
   color-scheme: dark;
-  --bg: #0b0d18;
-  --surface: #13172a;
-  --surface-2: #1b2038;
-  --surface-3: #242b4a;
-  --border: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --text: #f5f7ff;
-  --muted: #9ea6c4;
+  --bg: #09090b;
+  --surface: #141417;
+  --surface-2: #1c1c20;
+  --surface-3: #25252b;
+  --border: #27272a;
+  --border-strong: #3f3f46;
+  --text: #fafafa;
+  --muted: #a1a1aa;
   --accent: #7c5cff;
-  --accent-2: #b44cff;
-  --green: #10b981;
+  --accent-2: #38bdf8;
+  --green: #16a34a;
   --amber: #f59e0b;
   --danger: #ef4444;
-  --radius: 18px;
-  font: 15px/1.45 "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --radius: 20px;
+  font: 15px/1.45 "DM Sans", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 html[data-theme="light"] {
   color-scheme: light;
-  --bg: #f6f4fd;
+  --bg: #f7f7f8;
   --surface: #ffffff;
-  --surface-2: #f4f1fc;
-  --surface-3: #eae4fa;
-  --border: rgba(108, 76, 255, 0.13);
-  --border-strong: rgba(108, 76, 255, 0.24);
-  --text: #0f172a;
-  --muted: #475569;
+  --surface-2: #f4f4f6;
+  --surface-3: #eceef3;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --text: #0d0d0f;
+  --muted: #52525b;
   --accent: #6c4cff;
-  --accent-2: #9b4dff;
+  --accent-2: #38bdf8;
 }
 html[data-theme="light"] body:not(.in-call) {
   background: radial-gradient(circle at 12% 0%, rgba(124, 92, 255, 0.11), transparent 42%),

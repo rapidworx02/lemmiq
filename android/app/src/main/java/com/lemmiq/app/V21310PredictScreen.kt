@@ -156,36 +156,47 @@ fun V21310PredictScreen(onBusinessContact:(Int)->Unit={}){
 
     LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentPadding=PaddingValues(12.dp,12.dp,12.dp,24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        item{Text("Q Earning",fontSize=22.sp,fontWeight=FontWeight.Bold)}
-        item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            FilterChip(!tradingPreview300&&!business610&&!exchange610,{tradingPreview300=false;exchange610=false;business610=false},label={Text("Q Predict")},modifier=Modifier.weight(1f))
-            FilterChip(tradingPreview300,{tradingPreview300=true;business610=false;exchange610=false;selected=null;buyOpen=false;showHistory=false},label={Text("Q Trading Pools",fontSize=11.sp)},modifier=Modifier.weight(1f))
-        }}
-        item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            FilterChip(business610,{business610=true;exchange610=false;tradingPreview300=false;selected=null;buyOpen=false;showHistory=false},label={Text("Business Packages",fontSize=11.sp)},modifier=Modifier.weight(1f))
-            FilterChip(exchange610,{exchange610=true;business610=false;tradingPreview300=false;demoMode=false;selected=null},label={Text("Q Exchange")},modifier=Modifier.weight(1f))
-        }}
-        if(business610){item{Business610(onBusinessContact)}}else if(tradingPreview300){item{V300TradingPreview(config300?.optDouble("reference_usdt_per_q",0.0)?:0.0,config300?.optDouble("available_q",Double.NaN)?:Double.NaN)}}else{
-        if(!exchange610)item{Column(verticalArrangement=Arrangement.spacedBy(2.dp)){
-            Text("Prediction mode",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                FilterChip(demoMode,{demoMode=true;target311=null;historyOffset311=0;selected=null;buyOpen=false;showHistory=false},label={Text("Demo")},modifier=Modifier.weight(1f))
-                FilterChip(!demoMode,{demoMode=false;target311=null;historyOffset311=0;selected=null;buyOpen=false;showHistory=false},label={Text("Real (Q Wallet)")},modifier=Modifier.weight(1f))
+        item{Text("Q Earning",fontSize=24.sp,fontWeight=FontWeight.Black,color=V640Colors.Ink)}
+        item{
+            val earningIdx = when {
+                tradingPreview300 -> 1
+                business610 -> 2
+                exchange610 -> 3
+                else -> 0
             }
-        }}
+            V640SlidingPillRail(
+                items=listOf("Q Predict","Q Trading Pools","Business Packages","Q Exchange"),
+                selectedIndex=earningIdx,
+                onSelect={idx->
+                    when(idx){
+                        0->{tradingPreview300=false;exchange610=false;business610=false}
+                        1->{tradingPreview300=true;business610=false;exchange610=false;selected=null;buyOpen=false;showHistory=false}
+                        2->{business610=true;exchange610=false;tradingPreview300=false;selected=null;buyOpen=false;showHistory=false}
+                        3->{exchange610=true;business610=false;tradingPreview300=false;demoMode=false;selected=null}
+                    }
+                }
+            )
+        }
+        if(business610){item{Business610(onBusinessContact)}}else if(tradingPreview300){item{V300TradingPreview(config300?.optDouble("reference_usdt_per_q",0.0)?:0.0,config300?.optDouble("available_q",Double.NaN)?:Double.NaN)}}else{
+        if(!exchange610)item{
+            V640SlidingSegmentedTabs(
+                items=listOf("Demo","Real (Q Wallet)"),
+                selectedIndex=if(demoMode) 0 else 1,
+                onSelect={idx->
+                    demoMode=(idx==0);target311=null;historyOffset311=0;selected=null;buyOpen=false;showHistory=false
+                }
+            )
+        }
         if(!accessible311){item{V317ZeroPiiVerifyCard(home,onRefresh={refresh()},onDemo={exchange610=false;demoMode=true})}}
         if(accessible311){
         item{
-            Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF29215F)),shape=RoundedCornerShape(21.dp)){
-                Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                    Text(if(demoMode)"PRACTICE · NO CASH VALUE" else "DEDICATED Q EARNING WALLET",color=Color(0xFFDCD5FF),fontSize=10.sp,fontWeight=FontWeight.Bold)
-                    Text(if(demoMode)"Demo predictions" else "Q Earning Wallet",color=Color.White,fontWeight=FontWeight.Black,fontSize=20.sp)
-                    Text(if(source==null)"—" else if(demoMode)"${pqNumber(source.optDouble("available",0.0))} Demo USDT" else "${pqNumber(source.optDouble("available_q",0.0))} Q",
-                        color=Color.White,fontWeight=FontWeight.Black,fontSize=22.sp)
-                    Text(if(demoMode)"Locked: ${source?.let{pqNumber(it.optDouble("locked",0.0))}?:"—"} Demo USDT · No cash value" else "Locked in predictions: ${pqNumber(source?.optDouble("locked_q",0.0)?:0.0)} Q · Pool allocations shown separately",
-                        color=Color(0xFFEAE4FF),fontSize=11.sp)
-                    if(!demoMode)Text("Buy Q +5% · Sell Q −5%",color=Color(0xFFDFD8FF),fontSize=11.sp)
-                }
+            V640ObsidianHeroCard(eyebrow=if(demoMode)"PRACTICE · NO CASH VALUE" else "DEDICATED Q EARNING WALLET"){
+                Text(if(demoMode)"Demo predictions" else "Q Earning Wallet",color=Color.White,fontWeight=FontWeight.Black,fontSize=19.sp)
+                Text(if(source==null)"—" else if(demoMode)"${pqNumber(source.optDouble("available",0.0))} Demo USDT" else "${pqNumber(source.optDouble("available_q",0.0))} Q",
+                    color=Color.White,fontWeight=FontWeight.Black,fontSize=26.sp)
+                Text(if(demoMode)"Locked: ${source?.let{pqNumber(it.optDouble("locked",0.0))}?:"—"} Demo USDT · No cash value" else "Locked in predictions: ${pqNumber(source?.optDouble("locked_q",0.0)?:0.0)} Q · Pool allocations shown separately",
+                    color=Color.White.copy(alpha=.76f),fontSize=11.5.sp)
+                if(!demoMode)Text("Buy Q +5% · Sell Q −5%",color=V640Colors.VioletLight,fontSize=11.sp,fontWeight=FontWeight.SemiBold)
             }
         }
         if(busy)item{LinearProgressIndicator(Modifier.fillMaxWidth())}
@@ -204,10 +215,15 @@ fun V21310PredictScreen(onBusinessContact:(Int)->Unit={}){
         }
         if(!demoMode&&exchange610)item{V21311PredictExtras(onWalletChanged={refresh()})}
         if(!exchange610){
-        item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            FilterChip(!my311,{my311=false;target311=null},label={Text("Markets")},modifier=Modifier.weight(1f))
-            FilterChip(my311,{my311=true;target311=null;historyOffset311=0},label={Text("My Predictions")},modifier=Modifier.weight(1f))
-        }}
+        item{
+            V640SlidingSegmentedTabs(
+                items=listOf("Markets","My Predictions"),
+                selectedIndex=if(my311) 1 else 0,
+                onSelect={idx->
+                    if(idx==0){my311=false;target311=null} else {my311=true;target311=null;historyOffset311=0}
+                }
+            )
+        }
         if(my311){
             item{Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
                 androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){

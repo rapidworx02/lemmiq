@@ -51,29 +51,22 @@ fun V28QEconomyScreen(vm:LemmiqViewModel){
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)){
         val w=vm.qWallet
-        Surface(color=Color(0xFF15142A),modifier=Modifier.fillMaxWidth()){
-            Column(Modifier.padding(13.dp)){
-                Text("LEMMIQ Q",color=Color(0xFFC9BFFF),fontSize=11.sp,fontWeight=FontWeight.Bold)
-                Text("Q Economy",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Black)
-                Spacer(Modifier.height(8.dp))
-                Text(if(w==null)"— Q" else "${q28Q(w.balance_q)} Q",color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Black)
-                Text("≈ ${q28Usd(w?.balance_usd_reference?:0.0)} reference · 1 Q ≈ ${q28Usd(w?.q_reference_usd?:0.05)}",color=Color(0xFFC4C1D2),fontSize=11.sp)
+        Box(Modifier.padding(horizontal=14.dp,vertical=10.dp)){
+            V640ObsidianHeroCard(eyebrow="LEMMIQ Q ECONOMY"){
+                Text(if(w==null)"— Q" else "${q28Q(w.balance_q)} Q",color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Black)
+                Text("≈ ${q28Usd(w?.balance_usd_reference?:0.0)} reference · 1 Q ≈ ${q28Usd(w?.q_reference_usd?:0.05)}",color=Color.White.copy(alpha=.76f),fontSize=11.5.sp)
                 Text(
-                    if(vm.qWithdrawalConfig.enabled)"Q → USDT withdrawal is available" else "Q → USDT withdrawal is currently OFF",
-                    color=if(vm.qWithdrawalConfig.enabled)Color(0xFF77E1B7) else Color(0xFFFFC763),fontSize=10.sp,modifier=Modifier.padding(top=5.dp)
+                    if(vm.qWithdrawalConfig.enabled)"● Q → USDT withdrawal available" else "○ Q → USDT withdrawal paused",
+                    color=if(vm.qWithdrawalConfig.enabled)Color(0xFF4ADE80) else Color(0xFFFBBF24),fontSize=11.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.padding(top=2.dp)
                 )
             }
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-            val row1=listOf(0 to "Wallet",1 to "Packages",2 to "Q Market",3 to "Q Vault")
-            val row2=listOf(4 to "Q Services",5 to "Refer & Earn",6 to "Activity")
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                row1.forEach{(idx,label)->FilterChip(tab==idx,{tab=idx},label={Text(label,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)},modifier=Modifier.weight(1f))}
-            }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                row2.forEach{(idx,label)->FilterChip(tab==idx,{tab=idx},label={Text(label,fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)},modifier=Modifier.weight(1f))}
-            }
-        }
+        V640SlidingPillRail(
+            items=listOf("Wallet","Packages","Q Market","Q Vault","Q Services","Refer & Earn","Activity"),
+            selectedIndex=tab,
+            onSelect={tab=it},
+            modifier=Modifier.padding(horizontal=14.dp,vertical=4.dp)
+        )
         if(vm.qEconomyBusy)LinearProgressIndicator(Modifier.fillMaxWidth(),color=Q28Purple)
         vm.error?.takeIf{it.isNotBlank()}?.let{msg->
             Surface(color=Color(0xFFFFE8EC),modifier=Modifier.fillMaxWidth()){Text(msg,Modifier.padding(horizontal=14.dp,vertical=8.dp),color=Color(0xFFA2263B),fontSize=10.sp)}
@@ -382,17 +375,17 @@ private fun Q28PackagesTab(vm:LemmiqViewModel,onBuy:(QPlanDto)->Unit){
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
         item{Text("Q subscription packages",fontWeight=FontWeight.Black,fontSize=20.sp)}
         items(vm.qWallet?.plans?:emptyList(),key={it.code}){p->
-            Card(shape=RoundedCornerShape(18.dp)){
-                Column(Modifier.padding(16.dp)){
+            V640SleekCard{
+                Column(Modifier.padding(18.dp)){
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Top){
-                        Column(Modifier.weight(1f)){Text(p.name,fontWeight=FontWeight.Black,fontSize=18.sp);Text("${p.daily_rate_percent}% daily package accrual",color=Q28Purple,fontSize=12.sp)}
-                        Text("US$${p.price_usd.toInt()}",fontWeight=FontWeight.Black,fontSize=21.sp)
+                        Column(Modifier.weight(1f)){Text(p.name,fontWeight=FontWeight.Black,fontSize=18.sp,color=V640Colors.Ink);Text("${p.daily_rate_percent}% daily package accrual",color=V640Colors.Violet,fontSize=12.sp,fontWeight=FontWeight.SemiBold)}
+                        Text("US$${p.price_usd.toInt()}",fontWeight=FontWeight.Black,fontSize=22.sp,color=V640Colors.Ink)
                     }
-                    Spacer(Modifier.height(7.dp))
-                    Text("≈ ${q28Q(p.daily_q_at_current_reference)} Q/day at current Q reference",fontSize=12.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text("≈ ${q28Q(p.daily_q_at_current_reference)} Q/day at current Q reference",fontSize=12.sp,color=V640Colors.Ink)
                     Text("200% earning capacity: ${q28Usd(p.cap_usd)} · valid up to 365 days",fontSize=11.sp,color=Q28Muted)
-                    Spacer(Modifier.height(9.dp))
-                    Button(onClick={onBuy(p)},modifier=Modifier.fillMaxWidth()){Text("Buy with USDT")}
+                    Spacer(Modifier.height(12.dp))
+                    V640ObsidianButton(text="Buy with USDT →",onClick={onBuy(p)},modifier=Modifier.fillMaxWidth())
                 }
             }
         }

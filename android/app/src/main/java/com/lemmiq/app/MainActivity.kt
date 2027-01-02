@@ -26,8 +26,20 @@ class MainActivity:ComponentActivity(){
         readRoute(intent)
         setContent{
             MaterialTheme(colorScheme=lightColorScheme(
-                primary=Color(0xFF6C4DFF),secondary=Color(0xFFFF4F9A),
-                background=Color(0xFFF7F7FB),surface=Color.White
+                primary=V640Colors.Violet,
+                onPrimary=Color.White,
+                secondary=V640Colors.Obsidian,
+                onSecondary=Color.White,
+                secondaryContainer=V640Colors.VioletSoft,
+                onSecondaryContainer=V640Colors.Obsidian,
+                background=V640Colors.Canvas,
+                onBackground=V640Colors.Ink,
+                surface=V640Colors.Surface,
+                onSurface=V640Colors.Ink,
+                surfaceVariant=V640Colors.SurfaceSoft,
+                onSurfaceVariant=V640Colors.Muted,
+                outline=V640Colors.Border,
+                outlineVariant=V640Colors.Border
             )){LemmiqApp()}
         }
     }
