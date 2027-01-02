@@ -51,14 +51,36 @@ fun V28QEconomyScreen(vm:LemmiqViewModel){
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)){
         val w=vm.qWallet
-        Box(Modifier.padding(horizontal=14.dp,vertical=10.dp)){
-            V640ObsidianHeroCard(eyebrow="LEMMIQ Q ECONOMY"){
-                Text(if(w==null)"— Q" else "${q28Q(w.balance_q)} Q",color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Black)
-                Text("≈ ${q28Usd(w?.balance_usd_reference?:0.0)} reference · 1 Q ≈ ${q28Usd(w?.q_reference_usd?:0.05)}",color=Color.White.copy(alpha=.76f),fontSize=11.5.sp)
-                Text(
-                    if(vm.qWithdrawalConfig.enabled)"● Q → USDT withdrawal available" else "○ Q → USDT withdrawal paused",
-                    color=if(vm.qWithdrawalConfig.enabled)Color(0xFF4ADE80) else Color(0xFFFBBF24),fontSize=11.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.padding(top=2.dp)
-                )
+        Box(Modifier.padding(horizontal=14.dp,vertical=8.dp)){
+            V640ObsidianHeroCard(eyebrow="Q WALLET"){
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    Column(Modifier.weight(1f)){
+                        Text(if(w==null)"— Q" else "${q28Q(w.balance_q)} Q",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Black)
+                        Text("≈ ${q28Usd(w?.balance_usd_reference?:0.0)} · 1 Q ≈ ${q28Usd(w?.q_reference_usd?:0.05)}",color=Color.White.copy(alpha=.74f),fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(horizontalAlignment=Alignment.End){
+                        Button(
+                            onClick={vm.qClaimDaily()},
+                            enabled=w?.basic_claimed_today!=true&&!vm.qEconomyBusy,
+                            shape=RoundedCornerShape(999.dp),
+                            contentPadding=PaddingValues(horizontal=13.dp,vertical=7.dp),
+                            modifier=Modifier.height(36.dp),
+                            colors=ButtonDefaults.buttonColors(
+                                containerColor=V640Colors.Violet,
+                                contentColor=Color.White,
+                                disabledContainerColor=Color.White.copy(alpha=0.14f),
+                                disabledContentColor=Color.White.copy(alpha=0.72f)
+                            )
+                        ){Text(if(w?.basic_claimed_today==true)"✓ Claimed" else "✨ Claim Q",fontSize=12.sp,fontWeight=FontWeight.Bold)}
+                        Text(
+                            if(w?.basic_claimed_today==true)"Claimed today" else "+${q28Q(w?.basic_daily_q?:2.0)} Q daily",
+                            color=Color.White.copy(alpha=.68f),
+                            fontSize=9.5.sp,
+                            modifier=Modifier.padding(top=3.dp)
+                        )
+                    }
+                }
             }
         }
         V640SlidingPillRail(
@@ -140,23 +162,7 @@ private fun Q28WalletTab(vm:LemmiqViewModel,onOpenServices:()->Unit={},onLaunchL
     val recentRows=vm.qLedger.filter{x->
         if(cutoff==null)true else runCatching{OffsetDateTime.parse(x.created_at)}.getOrNull()?.let{!it.isBefore(cutoff)}?:true
     }
-    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-        item{
-            V640SleekCard{
-                Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
-                    Column(Modifier.weight(1f)){
-                        Text("Daily Q reward",fontWeight=FontWeight.Bold,fontSize=15.sp,color=V640Colors.Ink)
-                        Text(if(w?.basic_claimed_today==true)"Today's basic Q is claimed." else "Claim up to ${q28Q(w?.basic_daily_q?:0.0)} Q today.",color=Q28Muted,fontSize=11.5.sp)
-                    }
-                    Button(
-                        onClick={vm.qClaimDaily()},
-                        enabled=w?.basic_claimed_today!=true&&!vm.qEconomyBusy,
-                        shape=RoundedCornerShape(999.dp),
-                        contentPadding=PaddingValues(horizontal=14.dp,vertical=8.dp)
-                    ){Text(if(w?.basic_claimed_today==true)"Claimed" else "Claim Q",fontSize=12.sp,fontWeight=FontWeight.Bold)}
-                }
-            }
-        }
+    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(horizontal=14.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
         if(vm.qWeeklyActive.enabled)item{
             V650DropdownCard(
                 icon="★",

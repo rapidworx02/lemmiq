@@ -153,69 +153,93 @@ html[data-lemmiq-theme="dark"] .v650-dd[data-v650-open="1"] .v650-dd-chev {
 }
 
 /* =========================================================
-   2. Q ECONOMY — ULTRA-COMPACT HERO, MINING STRIP & 2x2 QUOTE
+   2. Q ECONOMY — ULTRA-SLIM ~74px OBSIDIAN BALANCE STRIP + INLINE CLAIM Q
    ========================================================= */
 #view-q-economy .q28-hero {
-  padding: 14px 16px !important;
-  border-radius: 20px !important;
+  padding: 12px 15px !important;
+  border-radius: 18px !important;
   margin-bottom: 8px !important;
+  min-height: 0 !important;
   display: flex !important;
   flex-direction: row !important;
   align-items: center !important;
   justify-content: space-between !important;
-  gap: 12px !important;
-  flex-wrap: wrap !important;
+  gap: 10px !important;
+  flex-wrap: nowrap !important;
 }
 #view-q-economy .q28-hero > div:first-child {
-  min-width: 0;
-  flex: 1 1 160px;
-}
-#view-q-economy .q28-hero h2 {
-  font-size: 18px !important;
-  margin: 5px 0 2px !important;
-}
-#view-q-economy .q28-hero p {
   display: none !important;
 }
 #view-q-economy .q28-hero .q28-balance {
-  background: rgba(255, 255, 255, 0.08) !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  border-radius: 14px !important;
-  padding: 9px 14px !important;
-  min-width: 155px;
-  text-align: right;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  min-width: 0 !important;
+  flex: 1 1 0% !important;
+  text-align: left !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 1px !important;
 }
 #view-q-economy .q28-hero .q28-balance small {
-  font-size: 10px !important;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  display: block;
+  font-size: 9.5px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+  color: #c4b5fd !important;
+  display: block !important;
+  margin: 0 !important;
 }
 #view-q-economy .q28-hero #q28Balance {
-  font-size: 22px !important;
-  display: block;
-  margin: 1px 0;
+  font-size: clamp(22px, 5.4vw, 28px) !important;
+  font-weight: 900 !important;
+  letter-spacing: -0.03em !important;
+  line-height: 1.08 !important;
+  color: #ffffff !important;
+  display: block !important;
+  margin: 1px 0 !important;
 }
 #view-q-economy .q28-hero #q28Usd {
-  font-size: 11px !important;
+  font-size: 11.5px !important;
+  color: rgba(226, 232, 240, 0.8) !important;
+  display: block !important;
 }
-@media (max-width: 520px) {
-  #view-q-economy .q28-hero {
-    flex-direction: column !important;
-    align-items: stretch !important;
-    gap: 8px !important;
-  }
-  #view-q-economy .q28-hero .q28-balance {
-    text-align: left !important;
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 4px 10px;
-  }
-  #view-q-economy .q28-hero .q28-balance small {
-    display: none;
-  }
+.v651-hero-claim-wrap {
+  flex: 0 0 auto !important;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.v651-hero-claim-wrap #q28ClaimDaily {
+  padding: 8px 13px !important;
+  min-height: 36px !important;
+  border-radius: 999px !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  white-space: nowrap !important;
+  box-shadow: 0 4px 14px rgba(108, 76, 255, 0.36) !important;
+}
+.v651-hero-claim-wrap #q28ClaimDaily:disabled {
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: rgba(226, 232, 240, 0.78) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  box-shadow: none !important;
+}
+.v651-hero-claim-sub {
+  font-size: 10px !important;
+  color: rgba(226, 232, 240, 0.72) !important;
+  text-align: right;
+  max-width: 135px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Hide the emptied Basic mining card once Claim Q is inline inside the Obsidian Hero */
+#q28Tab-wallet .v651-mining-hidden {
+  display: none !important;
 }
 
 /* Stack Q Economy Wallet grids cleanly as a sleek vertical list of compact rows & dropdowns */
@@ -799,15 +823,163 @@ html[data-lemmiq-theme="dark"] #view-calls .calls317-controls > button:not(#call
 }
 
 /* =========================================================
-   7. CHATS — SUBTLE COMPACT FLOATING Q ORB ON MOBILE
+   7. CHATS OPTION A — SLEEK WHATSAPP/TELEGRAM COMPACT HEADER
+   (Actions merged into topbar, tight sliding tabs, inline Q search, slim filter chips)
    ========================================================= */
+/* Show moved chat action icons (👥, 🔗, ＋) in topbar ONLY when Chats view is active */
+body:not(.v651-chats-active) .top-actions .v651-chat-top-btn {
+  display: none !important;
+}
+.top-actions .v651-chat-top-btn {
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  border-radius: 11px !important;
+  font-size: 14px !important;
+}
+.top-actions #newChatBtn.v651-chat-top-btn {
+  font-size: 17px !important;
+  font-weight: 800 !important;
+}
+
+/* Slimmer Topbar overall on Mobile */
+@media (max-width: 900px) {
+  .topbar.glass {
+    min-height: 46px !important;
+    padding: 7px 12px !important;
+    border-radius: 15px !important;
+    margin-bottom: 7px !important;
+  }
+  .topbar h2 {
+    font-size: 17.5px !important;
+  }
+  .top-actions {
+    gap: 5px !important;
+  }
+  .top-actions button {
+    min-height: 34px !important;
+    height: 34px !important;
+    padding: 0 9px !important;
+  }
+  .top-actions #refreshBtn,
+  .top-actions #profileMenuBtn,
+  .top-actions .v651-chat-top-btn {
+    width: 34px !important;
+    min-width: 34px !important;
+    height: 34px !important;
+    padding: 0 !important;
+  }
+}
+
+/* Compact Conversation List Header (~100px shorter!) */
+#view-chats .home317-tabs {
+  margin: 7px 8px 5px !important;
+  width: calc(100% - 16px) !important;
+  padding: 3px !important;
+  border-radius: 13px !important;
+}
+#view-chats .home317-tabs > button {
+  min-height: 31px !important;
+  height: 31px !important;
+  padding: 4px 3px !important;
+  font-size: 12px !important;
+  border-radius: 9px !important;
+}
+
+/* Full-width Slim Pill Search with Inline Q Button inside Right Edge */
+#view-chats .list-tools {
+  display: flex !important;
+  align-items: center !important;
+  position: relative !important;
+  padding: 2px 8px 6px !important;
+  gap: 0 !important;
+  border-bottom: 0 !important;
+}
+#view-chats .list-tools #chatFilter {
+  flex: 1 1 100% !important;
+  width: 100% !important;
+  min-height: 36px !important;
+  height: 36px !important;
+  padding: 6px 42px 6px 13px !important;
+  border-radius: 999px !important;
+  font-size: 13px !important;
+  background: var(--v640-surface-2) !important;
+  border: 1px solid var(--v640-border) !important;
+}
+#view-chats .list-tools #chatAskQBtn {
+  position: absolute !important;
+  right: 12px !important;
+  top: 50% !important;
+  transform: translateY(calc(-50% - 2px)) !important;
+  width: 28px !important;
+  min-width: 28px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  background: var(--v640-violet-soft) !important;
+  color: var(--v640-violet) !important;
+  border: 1px solid rgba(108, 76, 255, 0.22) !important;
+  font-size: 12px !important;
+  font-weight: 900 !important;
+}
+html[data-lemmiq-theme="dark"] #view-chats .list-tools #chatAskQBtn {
+  background: rgba(124, 92, 255, 0.24) !important;
+  color: #ddd6fe !important;
+}
+
+/* Ultra-Slim Inline Filter Pills (All · Unread · Groups — 28px sleek chips instead of 2nd heavy bar) */
+#view-chats .chat-filters {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  margin: 0 8px 6px !important;
+  padding: 0 0 6px !important;
+  width: calc(100% - 16px) !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--v640-border) !important;
+  border-radius: 0 !important;
+}
+#view-chats .chat-filters > .v640-slider {
+  display: none !important;
+}
+#view-chats .chat-filters > button {
+  width: auto !important;
+  flex: 0 0 auto !important;
+  min-height: 28px !important;
+  height: 28px !important;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  background: var(--v640-surface-2) !important;
+  color: var(--v640-muted) !important;
+  border: 1px solid var(--v640-border) !important;
+}
+#view-chats .chat-filters > button.active {
+  background: var(--v640-obsidian) !important;
+  color: #ffffff !important;
+  border-color: var(--v640-obsidian) !important;
+  box-shadow: 0 2px 6px rgba(13, 13, 15, 0.14) !important;
+}
+html[data-lemmiq-theme="dark"] #view-chats .chat-filters > button.active {
+  background: var(--v640-violet) !important;
+  color: #ffffff !important;
+  border-color: var(--v640-violet) !important;
+}
+
 @media (max-width: 900px) {
   #globalQOrb {
-    width: 42px !important;
-    height: 42px !important;
+    width: 40px !important;
+    height: 40px !important;
     right: 10px !important;
-    bottom: calc(72px + env(safe-area-inset-bottom, 0px)) !important;
-    font-size: 16px !important;
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px)) !important;
+    font-size: 15px !important;
     opacity: 0.92;
   }
 }

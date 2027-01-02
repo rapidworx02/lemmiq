@@ -44,10 +44,31 @@
     const walletTab = document.getElementById('q28Tab-wallet');
     if (!walletTab) return;
 
-    // Compact 1-row Basic Mining
+    // Move Claim daily Q button inline inside the slim Obsidian Q Economy Hero (~74px strip!)
+    const hero = document.querySelector('#view-q-economy .q28-hero');
     const claimBtn = document.getElementById('q28ClaimDaily');
+    const dailyInfo = document.getElementById('q28DailyInfo');
     const miningCard = claimBtn?.closest('article.card');
-    if (miningCard) miningCard.classList.add('v650-mining-compact');
+    if (hero && claimBtn && !hero.querySelector('.v651-hero-claim-wrap')) {
+      const wrap = document.createElement('div');
+      wrap.className = 'v651-hero-claim-wrap';
+      claimBtn.textContent = claimBtn.disabled ? '✓ Claimed' : '✨ Claim Q';
+      wrap.appendChild(claimBtn);
+      const sub = document.createElement('span');
+      sub.className = 'v651-hero-claim-sub';
+      sub.dataset.v651DailyMirror = '1';
+      wrap.appendChild(sub);
+      hero.appendChild(wrap);
+      if (miningCard) miningCard.classList.add('v651-mining-hidden');
+    }
+    const mirror = hero?.querySelector('[data-v651-daily-mirror]');
+    if (mirror && dailyInfo) {
+      const txt = (dailyInfo.textContent || '').trim();
+      if (txt) {
+        const m = txt.match(/(\d+(?:\.\d+)?\s*Q)/i);
+        mirror.textContent = /claimed/i.test(txt) ? 'Claimed today' : (m ? `Daily: +${m[1]}` : 'Daily reward');
+      }
+    }
 
     // Withdraw Q -> USDT dropdown (collapsed by default!)
     const withdrawCard = document.getElementById('q21074WithdrawCard');
@@ -267,6 +288,26 @@
     }
   }
 
+  /* 5. Chats Option A — Merge New Group / Join Link / New Chat into Topbar when on Chats */
+  function enhanceChatsHeader() {
+    const isChats = !!document.getElementById('view-chats')?.classList.contains('active');
+    document.body.classList.toggle('v651-chats-active', isChats);
+    const topActions = document.querySelector('.topbar .top-actions');
+    const refreshBtn = document.getElementById('refreshBtn');
+    if (!topActions) return;
+    ['newGroupBtn', 'joinGroupLinkBtn', 'newChatBtn'].forEach(id => {
+      const btn = document.getElementById(id);
+      if (!btn || btn.dataset.v651Moved) return;
+      btn.dataset.v651Moved = '1';
+      btn.classList.add('v651-chat-top-btn');
+      if (refreshBtn && refreshBtn.parentElement === topActions) {
+        topActions.insertBefore(btn, refreshBtn);
+      } else {
+        topActions.appendChild(btn);
+      }
+    });
+  }
+
   let raf = false;
   function runAll() {
     if (raf) return;
@@ -277,6 +318,7 @@
       enhanceQPredict();
       enhanceTradingPools();
       enhanceMoreHub();
+      enhanceChatsHeader();
     });
   }
 
@@ -285,7 +327,7 @@
     setTimeout(runAll, 200);
     setTimeout(runAll, 600);
     const obs = new MutationObserver(runAll);
-    obs.observe(document.body, { subtree: true, childList: true });
+    obs.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'disabled'] });
     window.addEventListener('hashchange', () => setTimeout(runAll, 80));
   }
 

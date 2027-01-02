@@ -111,12 +111,14 @@ fun V24Inbox(vm:LemmiqViewModel,onNewGroup:()->Unit,onAskQ:(String)->Unit,onQThr
         }.sortedByDescending{(_,data)->when(data){is ChatDto->data.updated_at.orEmpty();is GroupDto->data.updated_at.orEmpty();else->""}}
     }
     Column(Modifier.fillMaxSize()){
-        Column(Modifier.padding(horizontal=16.dp,vertical=10.dp)){
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
-                Text("lemmiq",fontSize=26.sp,fontWeight=FontWeight.Black,color=V640Colors.Ink)
-                Text(if(vm.socketStatus=="online")"● Live" else "○ ${vm.socketStatus}",color=if(vm.socketStatus=="online")V640Colors.Green else V640Colors.Muted,fontSize=11.sp,fontWeight=FontWeight.Bold)
+        Column(Modifier.padding(horizontal=14.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                Text("Chats",fontSize=22.sp,fontWeight=FontWeight.Black,color=V640Colors.Ink)
+                Text(if(vm.socketStatus=="online")"●" else "○",color=if(vm.socketStatus=="online")V640Colors.Green else V640Colors.Muted,fontSize=10.sp)
+                Spacer(Modifier.weight(1f))
+                FilledTonalIconButton(onClick={joinGroup602=true},modifier=Modifier.size(34.dp)){Text("🔗",fontSize=13.sp)}
+                FilledTonalIconButton(onClick=onNewGroup,modifier=Modifier.size(34.dp)){Text("👥",fontSize=13.sp)}
             }
-            Spacer(Modifier.height(8.dp))
             val ctx611=LocalContext.current
             V640SlidingSegmentedTabs(
                 items=listOf("Personal","Meetings","Creators","Updates"),
@@ -129,22 +131,42 @@ fun V24Inbox(vm:LemmiqViewModel,onNewGroup:()->Unit,onAskQ:(String)->Unit,onQThr
                     }
                 }
             )
-            Row(Modifier.fillMaxWidth().padding(top=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                OutlinedTextField(search,{search=it},Modifier.weight(1f),singleLine=true,
-                    placeholder={Text("Search chats or ask Q")},shape=RoundedCornerShape(999.dp))
-                FilledTonalButton(onClick={onAskQ(search.trim())},shape=RoundedCornerShape(13.dp),contentPadding=PaddingValues(horizontal=14.dp,vertical=12.dp)){Text("Q",fontWeight=FontWeight.Black,color=V640Colors.Violet)}
-            }
-            Row(Modifier.fillMaxWidth().padding(top=9.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
-                val filterModes=listOf("ALL","UNREAD","GROUPS")
-                val filterLabels=listOf("All",if(unreadTotal>0)"Unread ($unreadTotal)" else "Unread","Groups")
-                V640SlidingSegmentedTabs(
-                    items=filterLabels,
-                    selectedIndex=filterModes.indexOf(mode).coerceAtLeast(0),
-                    onSelect={mode=filterModes[it]},
-                    modifier=Modifier.weight(1f)
-                )
-                FilledTonalIconButton(onClick={joinGroup602=true},modifier=Modifier.size(40.dp)){Text("🔗",fontSize=14.sp)}
-                FilledTonalIconButton(onClick=onNewGroup,modifier=Modifier.size(40.dp)){Text("👥",fontSize=14.sp)}
+            OutlinedTextField(
+                value=search,
+                onValueChange={search=it},
+                modifier=Modifier.fillMaxWidth(),
+                singleLine=true,
+                placeholder={Text("Search or ask Q",fontSize=13.sp)},
+                shape=RoundedCornerShape(999.dp),
+                trailingIcon={
+                    Surface(
+                        color=V640Colors.VioletSoft,
+                        shape=CircleShape,
+                        modifier=Modifier.padding(end=6.dp).size(30.dp).clickable{onAskQ(search.trim())}
+                    ){
+                        Box(contentAlignment=Alignment.Center){
+                            Text("Q",fontWeight=FontWeight.Black,fontSize=12.sp,color=V640Colors.Violet)
+                        }
+                    }
+                }
+            )
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
+                listOf("ALL" to "All","UNREAD" to (if(unreadTotal>0)"Unread ($unreadTotal)" else "Unread"),"GROUPS" to "Groups").forEach{(value,label)->
+                    val on=mode==value
+                    Surface(
+                        color=if(on)V640Colors.Obsidian else V640Colors.SurfaceSoft,
+                        shape=RoundedCornerShape(999.dp),
+                        modifier=Modifier.clickable{mode=value}
+                    ){
+                        Text(
+                            label,
+                            color=if(on)Color.White else V640Colors.Muted,
+                            fontSize=11.5.sp,
+                            fontWeight=FontWeight.Bold,
+                            modifier=Modifier.padding(horizontal=12.dp,vertical=6.dp)
+                        )
+                    }
+                }
             }
         }
         val qPreview=vm.qThread.items.firstOrNull()
