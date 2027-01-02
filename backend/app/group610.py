@@ -46,8 +46,13 @@ def register_groups610(app,current_user,get_db):
     r=APIRouter(prefix="/v610/groups")
     @r.get("/{gid}/media")
     def media(gid:int,before:int=0,u=Depends(current_user),db:Session=Depends(get_db)):
+        from .models import GroupMessageMeta, GroupMessageHidden
         gmember(db,gid,u.id)
+        hidden_ids=set(db.scalars(select(GroupMessageHidden.message_id).where(GroupMessageHidden.user_id==u.id)).all())
+        deleted_ids=set(db.scalars(select(GroupMessageMeta.message_id).where(GroupMessageMeta.deleted_for_everyone==True)).all())
+        skip_ids=hidden_ids|deleted_ids
         stmt=select(GroupMessage,GroupMessageAttachment).join(GroupMessageAttachment,GroupMessage.id==GroupMessageAttachment.message_id).where(GroupMessage.group_id==gid)
+        if skip_ids:stmt=stmt.where(GroupMessage.id.notin_(skip_ids))
         if before>0:stmt=stmt.where(GroupMessage.id<before)
         rows=db.execute(stmt.order_by(GroupMessage.id.desc()).limit(100)).all()
         return {"items":[{"id":m.id,"kind":a.kind,"name":a.original_name,"mime":a.mime_type,"size":a.size_bytes,"at":m.created_at.isoformat()} for m,a in rows],

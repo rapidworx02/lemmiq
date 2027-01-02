@@ -149,7 +149,29 @@ def test_v602_groups_invite_approval_admins_only_pins_polls_replies_reactions_se
         assert cl.status_code == 200 and cl.json()["closed"] is True
         assert client.post(f"/v602/groups/{gid}/polls/{poll_id}/vote", headers=h_dana, json={"option_index": 0}).status_code == 400
 
-        # 9. Leave group: Admin leaves -> next oldest member (Bob) auto-promoted to ADMIN
+        # 9. Delete group media/message: Delete for me vs Delete for everyone (sender/admin)
+        up = client.post(
+            f"/v24/groups/{gid}/attachments",
+            headers=h_bob,
+            files={"file": ("snap.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 64, "image/png")},
+        )
+        assert up.status_code == 200, up.text
+        photo_mid = up.json()["id"]
+        assert up.json()["attachment"]["kind"] == "PHOTO"
+        # Charlie (non-sender, non-admin) cannot delete for everyone
+        assert client.delete(f"/v24/groups/{gid}/messages/{photo_mid}?scope=everyone", headers=h_charlie).status_code == 403
+        # Charlie can delete for me -> hidden for Charlie, still visible to Bob
+        assert client.delete(f"/v24/groups/{gid}/messages/{photo_mid}?scope=me", headers=h_charlie).status_code == 200
+        assert all(x["id"] != photo_mid for x in client.get(f"/v24/groups/{gid}/messages", headers=h_charlie).json())
+        assert client.get(f"/v24/group-media/{photo_mid}", headers=h_charlie).status_code == 404
+        assert any(x["id"] == photo_mid for x in client.get(f"/v24/groups/{gid}/messages", headers=h_bob).json())
+        # Group admin deletes Bob's photo for everyone -> deleted_for_everyone & media 404 for all
+        del_all = client.delete(f"/v24/groups/{gid}/messages/{photo_mid}?scope=everyone", headers=h_admin)
+        assert del_all.status_code == 200 and del_all.json()["message"]["deleted_for_everyone"] is True
+        assert del_all.json()["message"]["attachment"] is None
+        assert client.get(f"/v24/group-media/{photo_mid}", headers=h_bob).status_code == 404
+
+        # 10. Leave group: Admin leaves -> next oldest member (Bob) auto-promoted to ADMIN
         lv = client.post(f"/v602/groups/{gid}/leave", headers=h_admin)
         assert lv.status_code == 200 and lv.json()["left"] is True and lv.json()["remaining_members"] == 3
         bob_meta = client.get(f"/v602/groups/{gid}/meta", headers=h_bob)

@@ -125,7 +125,8 @@ data class GroupDto(
 )
 data class GroupMessageDto(
     val id:Int=0,val group_id:Int=0,val sender_id:Int=0,val sender:UserDto?=null,val text:String="",
-    val created_at:String="",val ai_generated:Boolean=false,val attachment:AttachmentDto?=null,val forwarded:Boolean=false
+    val created_at:String="",val ai_generated:Boolean=false,val attachment:AttachmentDto?=null,val forwarded:Boolean=false,
+    val deleted_for_everyone:Boolean=false
 )
 data class GroupSummaryDto(val summary:String="",val decisions:List<String> = emptyList(),val actions:List<String> = emptyList())
 data class GroupAskDto(val answer:String="",val references:List<String> = emptyList())

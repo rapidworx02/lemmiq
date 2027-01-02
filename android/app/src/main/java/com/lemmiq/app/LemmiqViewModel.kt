@@ -1159,7 +1159,8 @@ class LemmiqViewModel(app:Application):AndroidViewModel(app){
     // ---------------- Message actions ----------------
     fun setReply(m:MessageDto?){replyTo=m}
     fun editMessage(mid:Int,text:String)=viewModelScope.launch{runCatching{api.editMessage(mid,text)}.onSuccess{updated->messages=messages.map{if(it.id==mid)updated else it}}.onFailure{error=it.message}}
-    fun deleteMessage(mid:Int,scope:String)=viewModelScope.launch{runCatching{api.deleteMessage(mid,scope);messages=api.messages(active?.id?:return@launch)}.onFailure{error=it.message}}
+    fun deleteMessage(mid:Int,scope:String)=viewModelScope.launch{runCatching{api.deleteMessage(mid,scope);messages=api.messages(active?.id?:return@launch);refreshChats()}.onFailure{error=it.message}}
+    fun deleteGroupMessage(gid:Int,mid:Int,scope:String)=viewModelScope.launch{runCatching{api.deleteGroupMessage(gid,mid,scope);groupMessages=api.groupMessages(gid);refreshGroups()}.onFailure{error=it.message}}
     fun reactMessage(mid:Int,emoji:String)=viewModelScope.launch{runCatching{api.reactMessage(mid,emoji)}.onSuccess{updated->messages=messages.map{if(it.id==mid)updated else it}}.onFailure{error=it.message}}
     fun forwardMessage(mid:Int,chatIds:List<Int>)=viewModelScope.launch{
         runCatching{api.forwardMessage(mid,chatIds);refreshChats()}.onFailure{error=it.message}

@@ -348,6 +348,17 @@ class MessageHidden(Base):
     message_id: Mapped[int] = mapped_column(ForeignKey("messages.id"), primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
 
+class GroupMessageMeta(Base):
+    __tablename__ = "group_message_meta"
+    message_id: Mapped[int] = mapped_column(ForeignKey("group_messages.id"), primary_key=True)
+    deleted_for_everyone: Mapped[bool] = mapped_column(Boolean, default=False)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+class GroupMessageHidden(Base):
+    __tablename__ = "group_message_hidden"
+    message_id: Mapped[int] = mapped_column(ForeignKey("group_messages.id"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+
 class ChatPreference(Base):
     __tablename__ = "chat_preferences"
     chat_id: Mapped[int] = mapped_column(ForeignKey("chats.id"), primary_key=True)

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from . import shield
 from .models import (User, Chat, Message, MessageAttachment, VoiceNote,
     LemmiqGroup, GroupMember, GroupSetting, GroupRead, GroupMessage, GroupMessageAttachment, GroupVoiceNote,
+    GroupMessageMeta, GroupMessageHidden,
     CallRecord, StatusPost, StatusView, SocialMemory,
     MessageMeta, MessageReaction, MessageHidden, ChatPreference, UserPrivacy, UserBlock, UserReport)
 from . import media_store, push_service, transcription
@@ -43,16 +44,24 @@ def gattach(db,mid):
 def gmjson(db,m):
     sender=db.get(User,m.sender_id)
     from .models import ForwardedMessage
+    meta=db.get(GroupMessageMeta,m.id)
+    deleted=bool(meta and meta.deleted_for_everyone)
     return {"id":m.id,"group_id":m.group_id,"sender_id":m.sender_id,
-            "forwarded":bool(db.get(ForwardedMessage,{"kind":"group","message_id":m.id})),
-            "sender":_user_json(sender) if sender else None,"text":m.text,
-            "created_at":m.created_at.isoformat(),"ai_generated":m.ai_generated,"attachment":gattach(db,m.id)}
+            "forwarded":bool(db.get(ForwardedMessage,{"kind":"group","message_id":m.id})) and not deleted,
+            "deleted_for_everyone":deleted,
+            "sender":_user_json(sender) if sender else None,
+            "text":"This message was deleted" if deleted else m.text,
+            "created_at":m.created_at.isoformat(),"ai_generated":m.ai_generated and not deleted,
+            "attachment":None if deleted else gattach(db,m.id)}
 
 def gjson(db,g,uid):
     members=db.scalars(select(GroupMember).where(GroupMember.group_id==g.id).order_by(GroupMember.joined_at.asc())).all()
     s=db.get(GroupSetting,{"group_id":g.id,"user_id":uid})
     if not s:s=GroupSetting(group_id=g.id,user_id=uid);db.add(s);db.commit();db.refresh(s)
-    last=db.scalar(select(GroupMessage).where(GroupMessage.group_id==g.id).order_by(GroupMessage.id.desc()).limit(1))
+    hidden_ids=set(db.scalars(select(GroupMessageHidden.message_id).where(GroupMessageHidden.user_id==uid)).all())
+    lq=select(GroupMessage).where(GroupMessage.group_id==g.id)
+    if hidden_ids:lq=lq.where(GroupMessage.id.notin_(hidden_ids))
+    last=db.scalar(lq.order_by(GroupMessage.id.desc()).limit(1))
     read=db.get(GroupRead,{"group_id":g.id,"user_id":uid});last_read=read.last_read_message_id if read else 0
     unread=int(db.scalar(select(func.count()).select_from(GroupMessage).where(GroupMessage.group_id==g.id,GroupMessage.id>last_read,GroupMessage.sender_id!=uid)) or 0)
     out=[]
@@ -63,7 +72,10 @@ def gjson(db,g,uid):
     prefs=db.get(GroupPrefs610,{"group_id":g.id,"user_id":uid})
     last_preview=None
     if last:
-        if last.text and last.text.strip():
+        lm=db.get(GroupMessageMeta,last.id)
+        if lm and lm.deleted_for_everyone:
+            last_preview="This message was deleted"
+        elif last.text and last.text.strip():
             last_preview=last.text
         else:
             la=db.get(GroupMessageAttachment,last.id)
@@ -250,10 +262,33 @@ def register_routes(current_user):
     def group_messages(gid:int,limit:int=800,before:int|None=None,u=Depends(current_user),db:Session=Depends(dep_db)):
         gmember(db,gid,u.id)
         safe_limit=max(20,min(int(limit or 800),800))
+        hidden_ids=set(db.scalars(select(GroupMessageHidden.message_id).where(GroupMessageHidden.user_id==u.id)).all())
         q=select(GroupMessage).where(GroupMessage.group_id==gid)
+        if hidden_ids:q=q.where(GroupMessage.id.notin_(hidden_ids))
         if before is not None and before>0:q=q.where(GroupMessage.id<before)
         rows=db.scalars(q.order_by(GroupMessage.id.desc()).limit(safe_limit)).all()
         return [gmjson(db,m) for m in reversed(rows)]
+
+    @router.delete("/v24/groups/{gid}/messages/{mid}")
+    async def delete_group_message(gid:int,mid:int,scope:str="me",u=Depends(current_user),db:Session=Depends(dep_db)):
+        g,gm=gmember(db,gid,u.id)
+        m=db.get(GroupMessage,mid)
+        if not m or m.group_id!=gid:raise HTTPException(404,"Group message not found")
+        scope=scope.lower()
+        if scope=="everyone":
+            if m.sender_id!=u.id and gm.role!="ADMIN":
+                raise HTTPException(403,"Only the sender or a group admin can delete for everyone")
+            meta=db.get(GroupMessageMeta,mid)
+            if not meta:meta=GroupMessageMeta(message_id=mid);db.add(meta)
+            meta.deleted_for_everyone=True
+            meta.deleted_at=datetime.now(timezone.utc)
+            db.commit()
+            data=gmjson(db,m)
+            await gpush(db,gid,{"type":"group_message_update","group_id":gid,"data":data})
+            return {"ok":True,"scope":"everyone","message":data}
+        hidden=db.get(GroupMessageHidden,{"message_id":mid,"user_id":u.id})
+        if not hidden:db.add(GroupMessageHidden(message_id=mid,user_id=u.id));db.commit()
+        return {"ok":True,"scope":"me"}
 
     @router.post("/v24/groups/{gid}/read")
     def group_read(gid:int,u=Depends(current_user),db:Session=Depends(dep_db)):
@@ -419,7 +454,11 @@ def register_routes(current_user):
     def group_media(mid:int,u=Depends(current_user),db:Session=Depends(dep_db)):
         a=db.get(GroupMessageAttachment,mid);m=db.get(GroupMessage,mid)
         if not a or not m or not a.object_key:raise HTTPException(404,"Attachment not found")
-        gmember(db,m.group_id,u.id);return StreamingResponse(media_store.stream(a.object_key),media_type=a.mime_type or "application/octet-stream")
+        gmember(db,m.group_id,u.id)
+        meta=db.get(GroupMessageMeta,mid)
+        if (meta and meta.deleted_for_everyone) or db.get(GroupMessageHidden,{"message_id":mid,"user_id":u.id}):
+            raise HTTPException(404,"Attachment not found")
+        return StreamingResponse(media_store.stream(a.object_key),media_type=a.mime_type or "application/octet-stream")
 
     @router.get("/v24/group-media/{mid}/thumb")
     def group_media_thumb(mid:int,u=Depends(current_user),db:Session=Depends(dep_db)):
@@ -428,6 +467,9 @@ def register_routes(current_user):
         if not a or not m or not a.object_key or not (a.kind=="PHOTO" or (a.mime_type or "").lower().startswith("image/")):
             raise HTTPException(404,"Photo unavailable")
         gmember(db,m.group_id,u.id)
+        meta=db.get(GroupMessageMeta,mid)
+        if (meta and meta.deleted_for_everyone) or db.get(GroupMessageHidden,{"message_id":mid,"user_id":u.id}):
+            raise HTTPException(404,"Photo unavailable")
         return Response(media_store.thumbnail(a.object_key),media_type="image/webp",
             headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"})
 

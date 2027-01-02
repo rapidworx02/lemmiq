@@ -356,6 +356,11 @@ async function connectSocket(){
           const host=$("groupMessageList"),near=host.scrollHeight-host.scrollTop-host.clientHeight<130;state.groupMessages.push(p.data);renderGroupMessages(near);
         }
         scheduleChatListRefresh();
+      }else if(p.type==="group_message_update"){
+        if(state.activeGroup&&p.group_id===state.activeGroup.id&&p.data?.id){
+          state.groupMessages=state.groupMessages.map(m=>m.id===p.data.id?p.data:m);renderGroupMessages(false);
+        }
+        scheduleChatListRefresh();
       }else if(["q_coordination_request","q_coordination_response","q_coordination_closed"].includes(p.type)){
         await loadQThread();
         if(!$("activeQThread")?.classList.contains("hidden"))renderQThread();
@@ -1230,6 +1235,31 @@ async function openMessageMenu(id){
   if($("maDeleteAll"))$("maDeleteAll").onclick=async()=>{if(confirm("Delete this message for everyone?")){await api(`/v24/messages/${id}?scope=everyone`,{method:"DELETE"});closeModal();await openChat(state.activeChat.id,false)}};
   $("maDeleteMe").onclick=async()=>{await api(`/v24/messages/${id}?scope=me`,{method:"DELETE"});closeModal();await openChat(state.activeChat.id,false)};
 }
+async function openGroupMessageMenu(id){
+  const g=state.activeGroup;if(!g)return;
+  const m=(state.groupMessages||[]).find(x=>Number(x.id)===Number(id));if(!m)return;
+  const mine=m.sender_id===state.user?.id,isAdmin=g.role==="ADMIN",canDeleteAll=(mine||isAdmin)&&!m.deleted_for_everyone;
+  openModal(`<h3>Group message actions</h3><div class="modal-actions">
+    ${!m.deleted_for_everyone&&m.text?`<button id="gmaCopy" class="ghost">📋 Copy message</button>`:""}
+    ${!m.deleted_for_everyone?`<button id="gmaForward" class="ghost">↗ Forward</button>`:""}
+    ${canDeleteAll?`<button id="gmaDeleteAll" class="danger">🗑 Delete for everyone</button>`:""}
+    <button id="gmaDeleteMe" class="danger">🗑 Delete for me</button></div>`);
+  if($("gmaCopy"))$("gmaCopy").onclick=async()=>{
+    try{await navigator.clipboard.writeText(m.text||"");closeModal();toast("Message copied to clipboard")}
+    catch(e){toast("Clipboard permission unavailable",true)}
+  };
+  if($("gmaForward"))$("gmaForward").onclick=()=>{closeModal();openForwardDialog(m,"group")};
+  if($("gmaDeleteAll"))$("gmaDeleteAll").onclick=async()=>{
+    if(!confirm("Delete this message for everyone in the group?"))return;
+    try{await api(`/v24/groups/${g.id}/messages/${id}?scope=everyone`,{method:"DELETE"});closeModal();await openGroup(g.id,false);toast("Deleted for everyone")}
+    catch(e){toast(e.message||"Unable to delete",true)}
+  };
+  $("gmaDeleteMe").onclick=async()=>{
+    try{await api(`/v24/groups/${g.id}/messages/${id}?scope=me`,{method:"DELETE"});closeModal();await openGroup(g.id,false);toast("Deleted for you")}
+    catch(e){toast(e.message||"Unable to delete",true)}
+  };
+}
+window.openGroupMessageMenu=openGroupMessageMenu;
 async function openForwardDialog(m,sourceKind="direct"){
   if(m.deleted_for_everyone||String(m.text||"").includes("[[QCREATORS_"))return toast("This message cannot be forwarded",true);
   openModal(`<h3>Forward message</h3><p>${escapeHtml(m.text||m.attachment?.name||"Attachment")}</p><p class="micro">Choose up to 20 conversations.</p><div id="forwardTargets"></div><p id="forwardError" role="status"></p><button id="forwardNow" class="primary full">Forward</button>`);

@@ -1165,7 +1165,9 @@ private fun Bubble(m:MessageDto,me:Int,vm:LemmiqViewModel,onTrust:()->Unit,onAct
         if(!m.deleted_for_everyone&&mediaId!=null)bitmap?.let{bmp->
             V21318PhotoViewer(preview=bmp,sender=if(mine)"You" else vm.active?.other_user?.display_name?:"Contact",
                 stamp="${v24FriendlyDay(m.created_at)} · ${v24Time(m.created_at)}",loadOriginal={vm.mediaBytes(mediaId)},
-                onDismiss={photoOpen=false},onVision=visionAction,onEdit=onEditPhoto,onActions=onActions,onForward=onForward)
+                onDismiss={photoOpen=false},onVision=visionAction,onEdit=onEditPhoto,onActions=onActions,onForward=onForward,
+                onDeleteEveryone=if(mine){{vm.deleteMessage(m.id,"everyone")}} else null,
+                onDeleteMe={vm.deleteMessage(m.id,"me")})
         }
     }
 }

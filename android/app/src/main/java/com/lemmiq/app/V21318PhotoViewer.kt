@@ -107,7 +107,7 @@ private fun V21318PhotoChip(label:String,action:()->Unit){
 @Composable
 fun V21318PhotoViewer(preview:Bitmap, sender:String, stamp:String, loadOriginal:suspend ()->ByteArray,
     onDismiss:()->Unit,onVision:(()->Unit)?=null,onEdit:(()->Unit)?=null,onActions:(()->Unit)?=null,
-    onForward:(()->Unit)?=null){
+    onForward:(()->Unit)?=null,onDeleteEveryone:(()->Unit)?=null,onDeleteMe:(()->Unit)?=null){
     val ctx=LocalContext.current
     val scope=rememberCoroutineScope()
     var photo by remember(preview){mutableStateOf(preview)}
@@ -122,6 +122,7 @@ fun V21318PhotoViewer(preview:Bitmap, sender:String, stamp:String, loadOriginal:
     var rotation by remember{mutableFloatStateOf(0f)}
     var controls by remember{mutableStateOf(true)}
     var retry by remember{mutableIntStateOf(0)}
+    var deleteConfirm by remember{mutableStateOf(false)}
     LaunchedEffect(retry){
         loading=true;failure=null
         try{
@@ -189,17 +190,34 @@ fun V21318PhotoViewer(preview:Bitmap, sender:String, stamp:String, loadOriginal:
                         if(onVision!=null)DropdownMenuItem(text={Text("Ask Q Vision")},onClick={menu=false;onDismiss();onVision()})
                         DropdownMenuItem(text={Text("Rotate preview")},onClick={rotation=(rotation+90f)%360f;menu=false})
                         if(onActions!=null)DropdownMenuItem(text={Text("Show in chat / message actions")},onClick={menu=false;onDismiss();onActions()})
+                        if(onDeleteEveryone!=null)DropdownMenuItem(text={Text("🗑 Delete for everyone",color=Color(0xFFDC2626))},onClick={menu=false;deleteConfirm=true})
+                        if(onDeleteMe!=null)DropdownMenuItem(text={Text("🗑 Delete for me",color=Color(0xFFDC2626))},onClick={menu=false;onDismiss();onDeleteMe()})
                     }
                 }
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha=.82f)).navigationBarsPadding().padding(8.dp)){
                     if(loading)Text("Loading original photo…",color=Color.LightGray,fontSize=11.sp)
                     failure?.let{Text(it,color=Color.LightGray,fontSize=11.sp);TextButton({retry++}){Text("Retry",color=Color.White)}}
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
-                        TextButton({requestSave()},enabled=original!=null&&!busy){Text("Save photo",color=if(original!=null)Color.White else Color.Gray)}
+                        TextButton({requestSave()},enabled=original!=null&&!busy){Text("Save",color=if(original!=null)Color.White else Color.Gray)}
                         if(onVision!=null)TextButton({onDismiss();onVision()}){Text("Q Vision",color=Color.White)}
-                        if(onEdit!=null)TextButton({onDismiss();onEdit()}){Text("Edit with Q",color=Color.White)}
+                        if(onEdit!=null)TextButton({onDismiss();onEdit()}){Text("Edit",color=Color.White)}
+                        if(onDeleteEveryone!=null||onDeleteMe!=null)TextButton({deleteConfirm=true}){Text("Delete",color=Color(0xFFFCA5A5))}
                     }
                 }
+            }
+            if(deleteConfirm){
+                AlertDialog(
+                    onDismissRequest={deleteConfirm=false},
+                    title={Text("Delete media?")},
+                    text={Text("Choose how to delete this media.")},
+                    confirmButton={
+                        Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+                            if(onDeleteEveryone!=null)TextButton({deleteConfirm=false;onDismiss();onDeleteEveryone()}){Text("Delete for everyone",color=Color(0xFFDC2626))}
+                            if(onDeleteMe!=null)TextButton({deleteConfirm=false;onDismiss();onDeleteMe()}){Text("Delete for me",color=Color(0xFFDC2626))}
+                        }
+                    },
+                    dismissButton={TextButton({deleteConfirm=false}){Text("Cancel")}}
+                )
             }
         }
     }

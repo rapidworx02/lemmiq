@@ -613,6 +613,7 @@ class Api(private val store:SessionStore){
         return gson.fromJson(req(b("$base/v24/messages/$mid").put(rb).build()),MessageDto::class.java)
     }
     suspend fun deleteMessage(mid:Int,scope:String){req(b("$base/v24/messages/$mid?scope=$scope").delete().build())}
+    suspend fun deleteGroupMessage(gid:Int,mid:Int,scope:String){req(b("$base/v24/groups/$gid/messages/$mid?scope=$scope").delete().build())}
     suspend fun reactMessage(mid:Int,emoji:String):MessageDto{
         val rb=gson.toJson(mapOf("emoji" to emoji)).toRequestBody(json)
         return gson.fromJson(req(b("$base/v24/messages/$mid/reaction").post(rb).build()),MessageDto::class.java)

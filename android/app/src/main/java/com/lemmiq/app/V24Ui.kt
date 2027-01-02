@@ -521,6 +521,7 @@ private fun V24GroupBubble(
                 }
                 if(m.forwarded)Text("↗ Forwarded",fontSize=10.sp,color=if(mine&&!isPhoto)Color.White else V24Muted)
                 when{
+                    m.deleted_for_everyone -> Text("This message was deleted",color=if(mine)Color.White.copy(alpha=.72f) else V24Muted,fontSize=13.sp)
                     a?.kind=="VOICE" -> V24VoiceContent(a,m.id,true,vm,mine)
                     isPhoto -> {
                         bitmap?.let{bmp->
@@ -560,15 +561,33 @@ private fun V24GroupBubble(
                     }
                 }
                 var showEmojis by remember(m.id){mutableStateOf(false)}
+                var showDeleteDialog by remember(m.id){mutableStateOf(false)}
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){
-                    TextButton(onClick=onReply602,contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp)){Text("↩",fontSize=12.sp,color=if(mine&&!isPhoto)Color.White else V24Purple)}
-                    TextButton(onClick={showEmojis=!showEmojis},contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp)){Text("☺",fontSize=12.sp,color=if(mine&&!isPhoto)Color.White else V24Purple)}
-                    if(isAdmin)TextButton(onClick=onPin602,contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp)){Text("📌",fontSize=11.sp,color=if(mine&&!isPhoto)Color.White else V24Purple)}
-                    if(!isPhoto&&m.text.isNotBlank())TextButton(onClick={
-                        val cb=ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                        cb.setPrimaryClip(android.content.ClipData.newPlainText("LEMMIQ group message",m.text))
-                        android.widget.Toast.makeText(ctx,"Message copied",android.widget.Toast.LENGTH_SHORT).show()
-                    },contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp)){Text("Copy",fontSize=10.sp,color=if(mine)Color.White else V24Purple)}
+                    if(!m.deleted_for_everyone){
+                        TextButton(onClick=onReply602,contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp)){Text("↩",fontSize=12.sp,color=if(mine&&!isPhoto)Color.White else V24Purple)}
+                        TextButton(onClick={showEmojis=!showEmojis},contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp)){Text("☺",fontSize=12.sp,color=if(mine&&!isPhoto)Color.White else V24Purple)}
+                        if(isAdmin)TextButton(onClick=onPin602,contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp)){Text("📌",fontSize=11.sp,color=if(mine&&!isPhoto)Color.White else V24Purple)}
+                        if(!isPhoto&&m.text.isNotBlank())TextButton(onClick={
+                            val cb=ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            cb.setPrimaryClip(android.content.ClipData.newPlainText("LEMMIQ group message",m.text))
+                            android.widget.Toast.makeText(ctx,"Message copied",android.widget.Toast.LENGTH_SHORT).show()
+                        },contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp)){Text("Copy",fontSize=10.sp,color=if(mine)Color.White else V24Purple)}
+                    }
+                    TextButton(onClick={showDeleteDialog=true},contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp)){Text("🗑",fontSize=12.sp,color=if(mine&&!isPhoto)Color.White else Color(0xFFDC2626))}
+                }
+                if(showDeleteDialog){
+                    AlertDialog(
+                        onDismissRequest={showDeleteDialog=false},
+                        title={Text("Delete message?")},
+                        text={Text("Choose how to remove this group message or media.")},
+                        confirmButton={
+                            Column{
+                                if((mine||isAdmin)&&!m.deleted_for_everyone)TextButton({showDeleteDialog=false;vm.activeGroup?.let{vm.deleteGroupMessage(it.id,m.id,"everyone")}}){Text("Delete for everyone",color=Color(0xFFDC2626))}
+                                TextButton({showDeleteDialog=false;vm.activeGroup?.let{vm.deleteGroupMessage(it.id,m.id,"me")}}){Text("Delete for me",color=Color(0xFFDC2626))}
+                            }
+                        },
+                        dismissButton={TextButton({showDeleteDialog=false}){Text("Cancel")}}
+                    )
                 }
                 if(showEmojis){
                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp),modifier=Modifier.padding(bottom=4.dp)){
@@ -586,8 +605,10 @@ private fun V24GroupBubble(
         groupId=vm.activeGroup?.id, onClose={editPhotoV2122=false},
         onSent={vm.activeGroup?.let{vm.openGroup(it)}; Unit})
     if(forwarding)V21318ForwardDialog(vm,m.id,"group",m.text.ifBlank{m.attachment?.name?:"Attachment"}){forwarding=false}
-    if(photoOpen){
-        bitmap?.let{bmp->V21318PhotoViewer(preview=bmp,sender=if(mine)"You" else m.sender?.display_name?:"Group member",stamp=v24Time(m.created_at),loadOriginal={vm.groupMediaBytes(m.id)},onDismiss={photoOpen=false},onVision=visionAction,onEdit={editPhotoV2122=true},onForward={forwarding=true})}
+    if(photoOpen&&!m.deleted_for_everyone){
+        bitmap?.let{bmp->V21318PhotoViewer(preview=bmp,sender=if(mine)"You" else m.sender?.display_name?:"Group member",stamp=v24Time(m.created_at),loadOriginal={vm.groupMediaBytes(m.id)},onDismiss={photoOpen=false},onVision=visionAction,onEdit={editPhotoV2122=true},onForward={forwarding=true},
+            onDeleteEveryone=if(mine||isAdmin){{vm.activeGroup?.let{vm.deleteGroupMessage(it.id,m.id,"everyone")}}} else null,
+            onDeleteMe={vm.activeGroup?.let{vm.deleteGroupMessage(it.id,m.id,"me")}})}
     }
 }
 

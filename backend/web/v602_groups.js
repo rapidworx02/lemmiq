@@ -160,11 +160,12 @@
         node.appendChild(rxDiv);
       }
 
-      // 4. Compact action buttons (Reply, React, Pin for Admin)
+      // 4. Compact action buttons (Reply, React, Pin for Admin, Delete)
       if (!node.querySelector('.v602-msg-actions')){
+        const msgObj = msgById.get(String(mid));
         const act = document.createElement('div');
         act.className = 'v602-msg-actions';
-        act.innerHTML = `<button type="button" data-v602-reply="${mid}" title="Reply">↩</button><button type="button" data-v602-react-open="${mid}" title="React">☺</button>${isAdmin ? `<button type="button" data-v602-pin="${mid}" title="Pin message">📌</button>` : ''}`;
+        act.innerHTML = `${!msgObj?.deleted_for_everyone ? `<button type="button" data-v602-reply="${mid}" title="Reply">↩</button><button type="button" data-v602-react-open="${mid}" title="React">☺</button>${isAdmin ? `<button type="button" data-v602-pin="${mid}" title="Pin message">📌</button>` : ''}` : ''}<button type="button" data-v602-delete="${mid}" title="Delete">🗑</button>`;
         node.appendChild(act);
       }
     });
@@ -208,6 +209,12 @@
           renderPinnedBanner();
           toast('Message pinned to top');
         }catch(err){ toast(err.message, true); }
+      };
+    });
+    host.querySelectorAll('[data-v602-delete]').forEach(btn => {
+      btn.onclick = () => {
+        const mid = Number(btn.dataset.v602Delete);
+        if (typeof window.openGroupMessageMenu === 'function') window.openGroupMessageMenu(mid);
       };
     });
     host.querySelectorAll('[data-v602-react-open]').forEach(btn => {
