@@ -182,7 +182,7 @@ fun V2138PredictScreen(){
 
 /** Safe plain-text http(s) links inside user messages. */
 @Composable
-fun V2138LinkedText(text:String,color:Color){
+fun V2138LinkedText(text:String,color:Color,modifier:Modifier=Modifier,onTapNonLink:(()->Unit)?=null){
     val uri=LocalUriHandler.current
     val regex=remember{Regex("""(?:https?://|www\.)[^\s<>\"']+""",RegexOption.IGNORE_CASE)}
     val display=remember(text){
@@ -195,7 +195,7 @@ fun V2138LinkedText(text:String,color:Color){
                     val target=if(cleaned.startsWith("www.",true))"https://$cleaned" else cleaned
                     if(target.startsWith("https://",true)||target.startsWith("http://",true)){
                         pushStringAnnotation("URL",target)
-                        pushStyle(SpanStyle(color=Color(0xFF169CD6),textDecoration=TextDecoration.Underline))
+                        pushStyle(SpanStyle(color=Color(0xFF5B3DF5),textDecoration=TextDecoration.Underline))
                         append(cleaned)
                         pop();pop()
                         append(m.value.substring(cleaned.length))
@@ -206,9 +206,12 @@ fun V2138LinkedText(text:String,color:Color){
             append(text.substring(from))
         }
     }
-    ClickableText(text=display,style=TextStyle(color=color,fontSize=14.sp),onClick={offset->
-        display.getStringAnnotations("URL",offset,offset).firstOrNull()?.let{link->
+    ClickableText(text=display,modifier=modifier,style=TextStyle(color=color,fontSize=14.5.sp,lineHeight=19.5.sp),onClick={offset->
+        val link=display.getStringAnnotations("URL",offset,offset).firstOrNull()
+        if(link!=null){
             runCatching{uri.openUri(link.item)}
+        }else{
+            onTapNonLink?.invoke()
         }
     })
 }

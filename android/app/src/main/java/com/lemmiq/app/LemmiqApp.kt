@@ -119,13 +119,11 @@ fun LemmiqApp(vm:LemmiqViewModel= viewModel()){
         else->Home(vm)
     }
     if(vm.authenticated)V27VisionDialog(vm)
-    if(vm.authenticated && (vm.active!=null || vm.activeGroup!=null))V29ConversationQOrb(vm)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun V29ConversationQOrb(vm:LemmiqViewModel){
-    var open by remember{mutableStateOf(false)}
+private fun V29ConversationQSheet(vm:LemmiqViewModel,onDismiss:()->Unit){
     var prompt by remember{mutableStateOf("")}
     val talkToQ=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){result->
         if(result.resultCode==android.app.Activity.RESULT_OK){
@@ -141,28 +139,17 @@ private fun V29ConversationQOrb(vm:LemmiqViewModel){
         }
         try { talkToQ.launch(intent) } catch (_: Exception) { vm.error = "Speech recognition is unavailable on this device" }
     }
-    Box(Modifier.fillMaxSize(),contentAlignment=Alignment.BottomEnd){
-        SmallFloatingActionButton(
-            onClick={open=true},
-            containerColor=Purple.copy(alpha=.66f),
-            contentColor=Color.White,
-            shape=CircleShape,
-            modifier=Modifier.padding(end=18.dp,bottom=146.dp)
-        ){Text("Q",fontSize=19.sp,fontWeight=FontWeight.Black)}
-    }
-    if(open){
-        ModalBottomSheet(onDismissRequest={open=false}){
-            Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-                Text("Q · Personal Assistant",fontSize=22.sp,fontWeight=FontWeight.Black)
-                Text(if(vm.active!=null)"Ask Q about this conversation or anything in LEMMIQ." else "Ask Q while you are in this group.",fontSize=11.sp,color=Muted)
-                OutlinedTextField(prompt,{prompt=it},modifier=Modifier.fillMaxWidth(),placeholder={Text("Ask Q…")},minLines=2)
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    OutlinedButton(onClick=startTalk,modifier=Modifier.weight(1f)){Text("🎙 Talk to Q",fontSize=11.sp)}
-                    Button(onClick={if(prompt.isNotBlank()){vm.askAgent(prompt.trim());prompt=""}},enabled=prompt.isNotBlank()&&!vm.agentBusy,modifier=Modifier.weight(1f)){Text(if(vm.agentBusy)"Thinking…" else "Ask Q",fontSize=11.sp)}
-                }
-                vm.agentAnswer?.answer?.takeIf{it.isNotBlank()}?.let{Surface(color=Soft,shape=RoundedCornerShape(16.dp)){Text(it,Modifier.padding(14.dp),fontSize=12.sp,color=Ink)}}
-                Spacer(Modifier.height(18.dp))
+    ModalBottomSheet(onDismissRequest=onDismiss){
+        Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            Text("Q · Personal Assistant",fontSize=22.sp,fontWeight=FontWeight.Black)
+            Text(if(vm.active!=null)"Ask Q about this conversation or anything in LEMMIQ." else "Ask Q while you are in this group.",fontSize=11.sp,color=Muted)
+            OutlinedTextField(prompt,{prompt=it},modifier=Modifier.fillMaxWidth(),placeholder={Text("Ask Q…")},minLines=2)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                OutlinedButton(onClick=startTalk,modifier=Modifier.weight(1f)){Text("🎙 Talk to Q",fontSize=11.sp)}
+                Button(onClick={if(prompt.isNotBlank()){vm.askAgent(prompt.trim());prompt=""}},enabled=prompt.isNotBlank()&&!vm.agentBusy,modifier=Modifier.weight(1f)){Text(if(vm.agentBusy)"Thinking…" else "Ask Q",fontSize=11.sp)}
             }
+            vm.agentAnswer?.answer?.takeIf{it.isNotBlank()}?.let{Surface(color=Soft,shape=RoundedCornerShape(16.dp)){Text(it,Modifier.padding(14.dp),fontSize=12.sp,color=Ink)}}
+            Spacer(Modifier.height(18.dp))
         }
     }
 }
@@ -682,8 +669,9 @@ private fun Chat(vm:LemmiqViewModel){
     LaunchedEffect(c.id,oldestVisible306,timeline.size){
         if(timeline.isNotEmpty()&&oldestVisible306>=timeline.size-3&&vm.canLoadOlderDirectMessages)vm.loadOlderDirectMessages()
     }
+    var showQAssistant by remember{mutableStateOf(false)}
     Scaffold(
-        containerColor=Bg,
+        containerColor=Color(0xFFF3F2F8),
         topBar={
             Surface(
                 modifier=Modifier.fillMaxWidth().statusBarsPadding(),
@@ -714,7 +702,7 @@ private fun Chat(vm:LemmiqViewModel){
                     }.padding(7.dp))
                     // Search moved into conversation menu in V3.0.
                     Text("⋮",fontSize=22.sp,modifier=Modifier.clickable{showMore=true}.padding(7.dp))
-                    Text("Q",color=Purple,fontWeight=FontWeight.Black,fontSize=20.sp,modifier=Modifier.clickable{showMore=true}.padding(6.dp))
+                    Text("Q",color=Purple,fontWeight=FontWeight.Black,fontSize=20.sp,modifier=Modifier.clickable{showQAssistant=true}.padding(6.dp))
                 }
             }
         },
@@ -852,8 +840,8 @@ private fun Chat(vm:LemmiqViewModel){
                 modifier=Modifier.fillMaxSize(),
                 state=messageListState,
                 reverseLayout=true,
-                contentPadding=PaddingValues(14.dp),
-                verticalArrangement=Arrangement.spacedBy(7.dp)
+                contentPadding=PaddingValues(horizontal=12.dp,vertical=10.dp),
+                verticalArrangement=Arrangement.spacedBy(3.dp)
             ){
                 itemsIndexed(timeline.asReversed(),key={_,item->
                     when(val x=item.second){is MessageDto->"m_${x.id}";is CallDto->"c_${x.id}";else->item.hashCode().toString()}
@@ -867,10 +855,36 @@ private fun Chat(vm:LemmiqViewModel){
                         is MessageDto->Bubble(x,vm.store.userId,vm,{vm.trustCheck(x.text)},{actionMessage=x},{editPhotoIdV2122=x.id},{forwardMessage=x})
                         is CallDto->{
                             val isVideo=x.call_type.equals("VIDEO",true)
+                            val isMineCall=x.caller_id==vm.store.userId
+                            val isMissed=x.status=="MISSED"
                             val base=if(isVideo)"Video call" else "Voice call"
                             val label=when(x.status){"MISSED"->"Missed ${base.lowercase()}";"DECLINED"->"$base · declined";"RINGING"->"$base · no answer";else->base}
-                            Card(Modifier.fillMaxWidth(.72f),colors=CardDefaults.cardColors(containerColor=Color.White)){
-                                Column(Modifier.padding(10.dp)){Text("${if(isVideo)"🎥" else "📞"} $label",fontWeight=FontWeight.Bold);Text((if(x.duration_seconds>0)"${x.duration_seconds/60}m ${x.duration_seconds%60}s · " else "")+v24Time(x.started_at),fontSize=10.sp,color=Muted)}
+                            val sub=when{
+                                x.duration_seconds>=60 -> "${x.duration_seconds/60} mins"
+                                x.duration_seconds>0 -> "${x.duration_seconds} secs"
+                                isMissed -> "Tap to call back"
+                                else -> ""
+                            }
+                            Column(Modifier.fillMaxWidth().padding(vertical=2.dp),horizontalAlignment=if(isMineCall)Alignment.End else Alignment.Start){
+                                Surface(
+                                    color=if(isMineCall)Color(0xFFEAE5FF) else Color.White,
+                                    shape=RoundedCornerShape(16.dp,16.dp,if(isMineCall)4.dp else 16.dp,if(isMineCall)16.dp else 4.dp),
+                                    border=androidx.compose.foundation.BorderStroke(0.75.dp,if(isMineCall)Color(0x286C4CFF) else Color(0xFFE7E5F0)),
+                                    shadowElevation=if(isMineCall)0.dp else 0.5.dp
+                                ){
+                                    Row(Modifier.widthIn(max=256.dp).padding(horizontal=11.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                                        Surface(color=if(isMissed)Color(0xFFFFECEF) else if(isMineCall)Color.White.copy(alpha=.82f) else Color(0xFFF3F1FC),shape=CircleShape,modifier=Modifier.size(34.dp)){
+                                            Box(contentAlignment=Alignment.Center){Text(if(isVideo)"🎥" else "📞",fontSize=15.sp,color=if(isMissed)Color(0xFFDC2626) else Ink)}
+                                        }
+                                        Column{
+                                            Text(label,fontWeight=FontWeight.SemiBold,fontSize=13.5.sp,color=Ink)
+                                            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                                if(sub.isNotBlank())Text(sub,fontSize=11.5.sp,color=if(isMissed)Color(0xFFDC2626) else Muted)
+                                                Text(v24Time(x.started_at),fontSize=10.5.sp,color=if(isMineCall)Color(0xFF5F5689) else Muted)
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -914,6 +928,9 @@ private fun Chat(vm:LemmiqViewModel){
                 }){Text("📋 Copy message")}
                 TextButton({vm.setReply(m);actionMessage=null}){Text("↩ Reply")}
                 TextButton({forwardMessage=m;actionMessage=null}){Text("↗ Forward")}
+                if(m.sender_id!=vm.store.userId && m.attachment==null && !m.deleted_for_everyone && m.text.isNotBlank()){
+                    TextButton({vm.trustCheck(m.text);actionMessage=null}){Text("🛡 Fact / Scam Check",color=Purple)}
+                }
                 Row{listOf("👍","❤️","😂","😮","😢","🙏").forEach{e->Text(e,fontSize=24.sp,modifier=Modifier.clickable{vm.reactMessage(m.id,e);actionMessage=null}.padding(5.dp))}}
                 if(m.sender_id==vm.store.userId&&!m.deleted_for_everyone){
                     OutlinedTextField(editText,{editText=it},Modifier.fillMaxWidth(),label={Text("Edit message")})
@@ -986,6 +1003,7 @@ private fun Chat(vm:LemmiqViewModel){
     if(showCreatorPpvV2131) V2131SendPpvSheet(vm, chatId=c.id,
         onClose={showCreatorPpvV2131=false},onSent={vm.open(c)})
     vm.chatSummary?.let{s->ChatSummaryDialog(s){vm.clearChatSummary()}}
+    if(showQAssistant)V29ConversationQSheet(vm){showQAssistant=false}
 }
 
 @Composable
@@ -1025,29 +1043,39 @@ private fun Bubble(m:MessageDto,me:Int,vm:LemmiqViewModel,onTrust:()->Unit,onAct
         try{vm.scanVisionBytes(vm.mediaBytes(mediaId),"Analyse this chat photo and give me the useful details.",m.id)}
         catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){mediaError="Unable to load this photo"}
     }}}
-    Column(Modifier.fillMaxWidth(),horizontalAlignment=if(mine)Alignment.End else Alignment.Start){
+    val bubbleBg=if(isPhoto&&mine)Color(0xFFF1EEFF) else if(mine)Color(0xFFEAE5FF) else Color.White
+    val bubbleBorder=if(mine)Color(0x286C4CFF) else Color(0xFFE7E5F0)
+    val bubbleText=if(m.deleted_for_everyone)Muted else Color(0xFF141226)
+    val bubbleMeta=if(mine&&!isPhoto)Color(0xFF5F5689) else Muted
+    val tickColor=if(m.read_at!=null)Purple else Color(0xFF7B73A1)
+    val bubbleShape=if(isPhoto)RoundedCornerShape(16.dp) else RoundedCornerShape(
+        topStart=18.dp,topEnd=18.dp,
+        bottomStart=if(mine)18.dp else 4.dp,
+        bottomEnd=if(mine)4.dp else 18.dp
+    )
+    val inlineMeta=!isPhoto && a==null && creatorOfferV2131==null && m.reply_to==null &&
+        !m.forwarded && !m.ai_generated && m.reactions.isEmpty() && mediaError==null &&
+        !m.text.contains('\n') && m.text.length<=24
+
+    Column(Modifier.fillMaxWidth().padding(vertical=1.dp),horizontalAlignment=if(mine)Alignment.End else Alignment.Start){
         Surface(
-            color=if(isPhoto&&mine)Soft else if(mine)Purple else Color.White,
-            shape=RoundedCornerShape(18.dp),
-            shadowElevation=if(mine)0.dp else 1.dp
+            color=bubbleBg,
+            shape=bubbleShape,
+            border=androidx.compose.foundation.BorderStroke(0.75.dp,bubbleBorder),
+            shadowElevation=if(mine)0.dp else 0.5.dp,
+            modifier=if(isPhoto)Modifier else Modifier.clickable(onClick=onActions)
         ){
             Column(
                 Modifier
-                    .widthIn(max=330.dp)
-                    .padding(if(isPhoto)4.dp else 12.dp)
+                    .widthIn(min=if(isPhoto)180.dp else 56.dp,max=if(isPhoto)276.dp else 284.dp)
+                    .padding(horizontal=if(isPhoto)4.dp else 11.dp,vertical=if(isPhoto)4.dp else 7.dp)
             ){
-                if(m.forwarded&&!m.deleted_for_everyone)Text("↗ Forwarded",fontSize=10.sp,color=if(mine&&!isPhoto)Color.White else Muted,modifier=Modifier.padding(4.dp))
-                if(!isPhoto){
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                        if(m.ai_generated)Text("✨ AI AUTO",color=if(mine)Color(0xFFE0D9FF) else Purple,fontSize=9.sp,fontWeight=FontWeight.Bold)
-                        Spacer(Modifier.weight(1f))
-                        Text("⋯",color=if(mine)Color.White else Muted,modifier=Modifier.clickable(onClick=onActions).padding(horizontal=4.dp))
-                    }
-                }
+                if(m.forwarded&&!m.deleted_for_everyone)Text("↗ Forwarded",fontSize=10.sp,color=bubbleMeta,modifier=Modifier.padding(bottom=2.dp))
+                if(m.ai_generated&&!isPhoto)Text("✨ AI AUTO",color=Purple,fontSize=9.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(bottom=2.dp))
 
                 m.reply_to?.let{q->
-                    Surface(color=if(mine)Color.White.copy(alpha=.12f) else Soft,shape=RoundedCornerShape(8.dp),modifier=Modifier.padding(if(isPhoto)4.dp else 0.dp)){
-                        Text(q.text,Modifier.padding(7.dp),fontSize=10.sp,color=if(mine)Color.White else Ink,maxLines=2,overflow=TextOverflow.Ellipsis)
+                    Surface(color=if(mine)Color.White.copy(alpha=.62f) else Color(0xFFF3F1FC),shape=RoundedCornerShape(9.dp),modifier=Modifier.padding(bottom=4.dp)){
+                        Text(q.text,Modifier.padding(horizontal=8.dp,vertical=5.dp),fontSize=11.sp,color=Ink,maxLines=2,overflow=TextOverflow.Ellipsis)
                     }
                 }
 
@@ -1065,9 +1093,9 @@ private fun Bubble(m:MessageDto,me:Int,vm:LemmiqViewModel,onTrust:()->Unit,onAct
                                         contentDescription="Shared photo",
                                         modifier=Modifier
                                             .fillMaxWidth()
-                                            .heightIn(max=420.dp)
+                                            .heightIn(max=380.dp)
                                             .aspectRatio((bmp.width.toFloat()/bmp.height.coerceAtLeast(1)).coerceIn(.79f,2.2f))
-                                            .clip(RoundedCornerShape(15.dp))
+                                            .clip(RoundedCornerShape(13.dp))
                                             .clickable{photoOpen=true},
                                         contentScale=ContentScale.Fit
                                     )
@@ -1076,7 +1104,7 @@ private fun Bubble(m:MessageDto,me:Int,vm:LemmiqViewModel,onTrust:()->Unit,onAct
                                         shape=CircleShape,
                                         modifier=Modifier.align(Alignment.TopEnd).padding(6.dp).clickable(onClick=onActions)
                                     ){
-                                        Text("⋯",color=Color.White,fontSize=18.sp,modifier=Modifier.padding(horizontal=9.dp,vertical=2.dp))
+                                        Text("⋯",color=Color.White,fontSize=16.sp,modifier=Modifier.padding(horizontal=8.dp,vertical=2.dp))
                                     }
                                     if(mediaId!=null)Box(Modifier.align(Alignment.BottomCenter).padding(5.dp)){
                                         V21318PhotoActions(if(!vm.visionBusy)visionAction else null,onEditPhoto)
@@ -1092,24 +1120,19 @@ private fun Bubble(m:MessageDto,me:Int,vm:LemmiqViewModel,onTrust:()->Unit,onAct
                                     }
                                 }
                             } ?: Surface(
-                                color=if(mine)Color.White.copy(alpha=.10f) else Soft,
-                                shape=RoundedCornerShape(14.dp),
-                                modifier=Modifier.fillMaxWidth().height(190.dp)
+                                color=Soft,
+                                shape=RoundedCornerShape(13.dp),
+                                modifier=Modifier.fillMaxWidth().height(180.dp)
                             ){
                                 Box(contentAlignment=Alignment.Center){
-                                    if(mediaError==null)CircularProgressIndicator(modifier=Modifier.size(30.dp),strokeWidth=3.dp)
+                                    if(mediaError==null)CircularProgressIndicator(modifier=Modifier.size(28.dp),strokeWidth=3.dp)
                                     else Text("Unable to load this photo",color=Muted,fontSize=11.sp)
                                 }
                             }
-
-                            // V6.3.1: Hide uploaded image captions inside chat bubbles for clean photo presentation.
-
-                            // V21318: AI actions live on the photo overlay.
-
                         }
 
                         a.kind=="VIDEO" -> {
-                            Surface(color=if(mine)Color.White.copy(alpha=.10f) else Soft,shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth().height(170.dp).clickable{
+                            Surface(color=Soft,shape=RoundedCornerShape(13.dp),modifier=Modifier.fillMaxWidth().height(164.dp).clickable{
                                 if(a.media_id!=null)scope.launch{
                                     try{
                                         val bytes=vm.mediaBytes(a.media_id);val dir=File(ctx.cacheDir,"share").apply{mkdirs()};val file=File(dir,"${m.id}_video.mp4")
@@ -1118,18 +1141,18 @@ private fun Bubble(m:MessageDto,me:Int,vm:LemmiqViewModel,onTrust:()->Unit,onAct
                                         ctx.startActivity(Intent.createChooser(intent,"Play video"))
                                     }catch(_:Exception){mediaError="Unable to open this video"}
                                 }
-                            }){Box(contentAlignment=Alignment.Center){Text("▶",fontSize=42.sp,color=if(mine)Color.White else Purple)}}
-                            if(m.text.isNotBlank())Text(m.text,Modifier.padding(top=8.dp),color=if(mine)Color.White else Ink)
+                            }){Box(contentAlignment=Alignment.Center){Text("▶",fontSize=40.sp,color=Purple)}}
+                            if(m.text.isNotBlank())Text(m.text,Modifier.padding(top=6.dp),color=bubbleText,fontSize=14.sp)
                         }
 
                         a.kind=="CONTACT" -> {
-                            Text("👤 ${a.contact_name.orEmpty()}",fontWeight=FontWeight.Bold,color=if(mine)Color.White else Ink)
-                            Text(a.contact_phone.orEmpty(),color=if(mine)Color.White else Ink)
+                            Text("👤 ${a.contact_name.orEmpty()}",fontWeight=FontWeight.Bold,color=bubbleText,fontSize=14.sp)
+                            Text(a.contact_phone.orEmpty(),color=bubbleMeta,fontSize=12.5.sp)
                         }
 
                         a.media_id!=null -> {
-                            Text("📄 ${a.name.orEmpty()}",color=if(mine)Color.White else Ink,fontSize=13.sp,fontWeight=FontWeight.Medium)
-                            Text("${if(a.mime_type=="application/pdf")"PDF" else a.kind} · ${((a.size_bytes?:0L)+1023L)/1024L} KB",color=if(mine)Color(0xFFE0D9FF) else Muted,fontSize=10.sp)
+                            Text("📄 ${a.name.orEmpty()}",color=bubbleText,fontSize=13.sp,fontWeight=FontWeight.Medium)
+                            Text("${if(a.mime_type=="application/pdf")"PDF" else a.kind} · ${((a.size_bytes?:0L)+1023L)/1024L} KB",color=bubbleMeta,fontSize=10.5.sp)
                             TextButton(onClick={scope.launch{
                                 mediaError=null
                                 try{
@@ -1141,21 +1164,32 @@ private fun Bubble(m:MessageDto,me:Int,vm:LemmiqViewModel,onTrust:()->Unit,onAct
                                     val intent=Intent(Intent.ACTION_VIEW).apply{setDataAndType(uri,a.mime_type?:"application/octet-stream");addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)}
                                     ctx.startActivity(Intent.createChooser(intent,"Open attachment"))
                                 }catch(_:Exception){mediaError="Unable to open this file"}
-                            }}){Text("Open / share",color=if(mine)Color.White else Purple)}
+                            }},contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp)){Text("Open / share",color=Purple,fontSize=12.sp)}
                         }
                     }
-                }else if(m.ai_generated)Text(bold309(m.text),color=if(mine)Color.White else Ink) else V2138LinkedText(m.text,if(mine)Color.White else Ink)
+                }else if(inlineMeta){
+                    Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        V2138LinkedText(m.text,bubbleText,onTapNonLink=onActions)
+                        Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.padding(bottom=1.dp)){
+                            Text(v24Time(m.created_at)+(if(m.edited_at!=null)" · edited" else ""),color=bubbleMeta,fontSize=10.sp)
+                            if(mine)Text(if(m.read_at!=null)" ✓✓" else " ✓",color=tickColor,fontSize=10.5.sp,fontWeight=FontWeight.SemiBold)
+                        }
+                    }
+                }else if(m.ai_generated){
+                    Text(bold309(m.text),color=bubbleText,fontSize=14.5.sp,lineHeight=19.5.sp)
+                }else{
+                    V2138LinkedText(m.text,bubbleText,onTapNonLink=onActions)
+                }
 
-                if(m.reactions.isNotEmpty())Row(horizontalArrangement=Arrangement.spacedBy(4.dp),modifier=Modifier.padding(horizontal=if(isPhoto)7.dp else 0.dp)){
-                    m.reactions.forEach{r->Surface(color=if(mine)Color.White.copy(alpha=.12f) else Soft,shape=RoundedCornerShape(99.dp)){Text("${r.emoji} ${r.count}",Modifier.padding(horizontal=6.dp,vertical=2.dp),fontSize=10.sp)}}
+                if(m.reactions.isNotEmpty())Row(horizontalArrangement=Arrangement.spacedBy(4.dp),modifier=Modifier.padding(top=4.dp,start=if(isPhoto)6.dp else 0.dp,end=if(isPhoto)6.dp else 0.dp)){
+                    m.reactions.forEach{r->Surface(color=if(mine)Color.White.copy(alpha=.72f) else Soft,shape=RoundedCornerShape(99.dp)){Text("${r.emoji} ${r.count}",Modifier.padding(horizontal=6.dp,vertical=2.dp),fontSize=10.5.sp,color=Ink)}}
                 }
-                if(mediaError!=null && !isPhoto)Text(mediaError.orEmpty(),fontSize=10.sp,color=if(mine)Color.White else Color.Red)
-                Row(Modifier.align(Alignment.End).padding(horizontal=if(isPhoto)7.dp else 0.dp,vertical=if(isPhoto)3.dp else 0.dp),verticalAlignment=Alignment.CenterVertically){
-                    Text(v24Time(m.created_at)+(if(m.edited_at!=null)" · edited" else ""),color=if(mine&&!isPhoto)Color(0xFFDCD6FF) else Muted,fontSize=9.sp)
-                    if(mine)Text(if(m.read_at!=null)"  ✓✓" else "  ✓",color=if(isPhoto)Purple else Color(0xFFDCD6FF),fontSize=10.sp)
-                }
-                if(!mine && a==null && !m.deleted_for_everyone)TextButton(onClick=onTrust,modifier=Modifier.align(Alignment.Start).heightIn(min=44.dp),contentPadding=PaddingValues(horizontal=0.dp,vertical=2.dp)){
-                    Text("🛡 Fact / Scam Check",color=Purple,fontSize=12.sp,fontWeight=FontWeight.Bold)
+                if(mediaError!=null && !isPhoto)Text(mediaError.orEmpty(),fontSize=10.sp,color=Color(0xFFDC2626))
+                if(!inlineMeta){
+                    Row(Modifier.align(Alignment.End).padding(top=2.dp,start=if(isPhoto)6.dp else 0.dp,end=if(isPhoto)6.dp else 0.dp,bottom=if(isPhoto)2.dp else 0.dp),verticalAlignment=Alignment.CenterVertically){
+                        Text(v24Time(m.created_at)+(if(m.edited_at!=null)" · edited" else ""),color=bubbleMeta,fontSize=10.sp)
+                        if(mine)Text(if(m.read_at!=null)" ✓✓" else " ✓",color=tickColor,fontSize=10.5.sp,fontWeight=FontWeight.SemiBold)
+                    }
                 }
             }
         }

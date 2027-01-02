@@ -44,7 +44,7 @@ import java.util.Locale
 
 private val V24Purple=Color(0xFF6C4DFF)
 private val V24Soft=Color(0xFFF0ECFF)
-private val V24Bg=Color(0xFFF7F7FB)
+private val V24Bg=Color(0xFFF3F2F8)
 private val V24Muted=Color(0xFF7E8095)
 private val V24Ink=Color(0xFF17182A)
 
@@ -428,7 +428,7 @@ fun V24GroupChat(vm:LemmiqViewModel){
             }
             if(vm.groupBusy)LinearProgressIndicator(Modifier.fillMaxWidth())
             if(list306.firstVisibleItemIndex>2)TextButton({scope306.launch{list306.scrollToItem(0)}}){Text("↓ Latest messages")}
-            LazyColumn(Modifier.fillMaxSize(),state=list306,reverseLayout=true,contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            LazyColumn(Modifier.fillMaxSize(),state=list306,reverseLayout=true,contentPadding=PaddingValues(horizontal=12.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
                 itemsIndexed(vm.groupMessages.asReversed(),key={_,m->m.id}){reverseIndex,m->
                     val index=vm.groupMessages.lastIndex-reverseIndex
                     val day=v24FriendlyDay(m.created_at)
@@ -507,98 +507,130 @@ private fun V24GroupBubble(
         }
     }
 
-    Column(Modifier.fillMaxWidth(),horizontalAlignment=if(mine)Alignment.End else Alignment.Start){
-        Surface(color=if(isPhoto&&mine)V24Soft else if(mine)V24Purple else Color.White,shape=RoundedCornerShape(18.dp),shadowElevation=if(mine)0.dp else 1.dp){
-            Column(Modifier.widthIn(max=330.dp).padding(if(isPhoto)4.dp else 11.dp)){
-                if(!mine)Text(m.sender?.display_name?:"Member",fontSize=9.sp,color=V24Purple,fontWeight=FontWeight.Bold,modifier=Modifier.padding(horizontal=if(isPhoto)6.dp else 0.dp,vertical=if(isPhoto)4.dp else 0.dp))
+    var showActions by remember(m.id){mutableStateOf(false)}
+    val bubbleBg=if(isPhoto&&mine)Color(0xFFF1EEFF) else if(mine)Color(0xFFEAE5FF) else Color.White
+    val bubbleBorder=if(mine)Color(0x286C4CFF) else Color(0xFFE7E5F0)
+    val bubbleText=if(m.deleted_for_everyone)V24Muted else Color(0xFF141226)
+    val bubbleMeta=if(mine&&!isPhoto)Color(0xFF5F5689) else V24Muted
+    val bubbleShape=if(isPhoto)RoundedCornerShape(16.dp) else RoundedCornerShape(
+        topStart=18.dp,topEnd=18.dp,
+        bottomStart=if(mine)18.dp else 4.dp,
+        bottomEnd=if(mine)4.dp else 18.dp
+    )
+    val inlineMeta=!isPhoto && a==null && poll602==null && reply602==null &&
+        !m.forwarded && reactions602.isEmpty() && !m.deleted_for_everyone &&
+        !m.text.contains('\n') && m.text.length<=24
+
+    Column(Modifier.fillMaxWidth().padding(vertical=1.dp),horizontalAlignment=if(mine)Alignment.End else Alignment.Start){
+        Surface(
+            color=bubbleBg,
+            shape=bubbleShape,
+            border=androidx.compose.foundation.BorderStroke(0.75.dp,bubbleBorder),
+            shadowElevation=if(mine)0.dp else 0.5.dp,
+            modifier=if(isPhoto)Modifier else Modifier.clickable{showActions=true}
+        ){
+            Column(
+                Modifier
+                    .widthIn(min=if(isPhoto)180.dp else 56.dp,max=if(isPhoto)276.dp else 284.dp)
+                    .padding(horizontal=if(isPhoto)4.dp else 11.dp,vertical=if(isPhoto)4.dp else 7.dp)
+            ){
+                if(!mine)Text(m.sender?.display_name?:"Member",fontSize=11.sp,color=V24Purple,fontWeight=FontWeight.Bold,modifier=Modifier.padding(start=if(isPhoto)6.dp else 0.dp,end=if(isPhoto)6.dp else 0.dp,top=if(isPhoto)3.dp else 0.dp,bottom=2.dp))
                 reply602?.let{rep->
-                    Surface(color=if(mine)Color.White.copy(alpha=.16f) else V24Soft,shape=RoundedCornerShape(8.dp),modifier=Modifier.fillMaxWidth().padding(bottom=5.dp)){
+                    Surface(color=if(mine)Color.White.copy(alpha=.62f) else Color(0xFFF3F1FC),shape=RoundedCornerShape(9.dp),modifier=Modifier.padding(bottom=4.dp)){
                         Column(Modifier.padding(horizontal=8.dp,vertical=4.dp)){
-                            Text(rep.sender_name,fontSize=9.sp,fontWeight=FontWeight.Bold,color=if(mine)Color.White else V24Purple)
-                            Text(rep.text,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=if(mine)Color.White.copy(alpha=.85f) else V24Muted)
+                            Text(rep.sender_name,fontSize=10.sp,fontWeight=FontWeight.Bold,color=V24Purple)
+                            Text(rep.text,fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=V24Muted)
                         }
                     }
                 }
-                if(m.forwarded)Text("↗ Forwarded",fontSize=10.sp,color=if(mine&&!isPhoto)Color.White else V24Muted)
+                if(m.forwarded&&!m.deleted_for_everyone)Text("↗ Forwarded",fontSize=10.sp,color=bubbleMeta,modifier=Modifier.padding(bottom=2.dp))
                 when{
-                    m.deleted_for_everyone -> Text("This message was deleted",color=if(mine)Color.White.copy(alpha=.72f) else V24Muted,fontSize=13.sp)
+                    m.deleted_for_everyone -> Text("This message was deleted",color=V24Muted,fontSize=13.5.sp)
                     a?.kind=="VOICE" -> V24VoiceContent(a,m.id,true,vm,mine)
                     isPhoto -> {
                         bitmap?.let{bmp->
                             Box(Modifier.fillMaxWidth()){
-                            Image(
-                                bmp.asImageBitmap(),
-                                contentDescription="Group photo",
-                                modifier=Modifier.fillMaxWidth().heightIn(min=150.dp,max=360.dp).clip(RoundedCornerShape(15.dp)).clickable{photoOpen=true},
-                                contentScale=ContentScale.Fit
-                            )
-                            Box(Modifier.align(Alignment.BottomCenter).padding(5.dp)){V21318PhotoActions(visionAction,{editPhotoV2122=true},{forwarding=true})}
+                                Image(
+                                    bmp.asImageBitmap(),
+                                    contentDescription="Group photo",
+                                    modifier=Modifier.fillMaxWidth().heightIn(min=150.dp,max=360.dp).clip(RoundedCornerShape(13.dp)).clickable{photoOpen=true},
+                                    contentScale=ContentScale.Fit
+                                )
+                                Surface(
+                                    color=Color.Black.copy(alpha=.36f),
+                                    shape=CircleShape,
+                                    modifier=Modifier.align(Alignment.TopEnd).padding(6.dp).clickable{showActions=true}
+                                ){
+                                    Text("⋯",color=Color.White,fontSize=16.sp,modifier=Modifier.padding(horizontal=8.dp,vertical=2.dp))
+                                }
+                                Box(Modifier.align(Alignment.BottomCenter).padding(5.dp)){V21318PhotoActions(visionAction,{editPhotoV2122=true},{forwarding=true})}
                             }
                         } ?: Surface(
-                            color=if(mine)Color.White.copy(alpha=.10f) else V24Soft,
-                            shape=RoundedCornerShape(14.dp),
-                            modifier=Modifier.fillMaxWidth().height(190.dp)
+                            color=V24Soft,
+                            shape=RoundedCornerShape(13.dp),
+                            modifier=Modifier.fillMaxWidth().height(180.dp)
                         ){
                             Box(contentAlignment=Alignment.Center){
-                                if(mediaError==null)CircularProgressIndicator(modifier=Modifier.size(30.dp),strokeWidth=3.dp)
-                                else Text("Unable to load this photo",fontSize=11.sp,color=if(mine)Color.White else V24Muted)
+                                if(mediaError==null)CircularProgressIndicator(modifier=Modifier.size(28.dp),strokeWidth=3.dp)
+                                else Text("Unable to load this photo",fontSize=11.sp,color=V24Muted)
                             }
                         }
-                        // V6.3.1: Hide uploaded group image captions inside chat bubbles.
                     }
-                    else -> V2138LinkedText(m.text,if(mine)Color.White else V24Ink)
+                    inlineMeta -> {
+                        Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            V2138LinkedText(m.text,bubbleText,onTapNonLink={showActions=true})
+                            Text(v24Time(m.created_at),fontSize=10.sp,color=bubbleMeta,modifier=Modifier.padding(bottom=1.dp))
+                        }
+                    }
+                    else -> V2138LinkedText(m.text,bubbleText,onTapNonLink={showActions=true})
                 }
                 poll602?.let{p->V602PollCard(p,{idx->onVotePoll602(p.id,idx)},{onClosePoll602(p.id)})}
                 if(reactions602.isNotEmpty()){
-                    Row(Modifier.padding(top=5.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                    Row(Modifier.padding(top=4.dp,start=if(isPhoto)6.dp else 0.dp,end=if(isPhoto)6.dp else 0.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){
                         reactions602.forEach{rx->
                             Surface(
                                 shape=RoundedCornerShape(999.dp),
-                                color=if(rx.mine)Color(0xFFEEE9FF) else Color(0x22000000),
+                                color=if(rx.mine)Color(0xFFE3DCFF) else if(mine)Color.White.copy(alpha=.72f) else V24Soft,
                                 modifier=Modifier.clickable{onReact602(rx.emoji)}
-                            ){Text("${rx.emoji} ${rx.count}",fontSize=11.sp,color=if(rx.mine)V24Purple else if(mine)Color.White else V24Ink,modifier=Modifier.padding(horizontal=7.dp,vertical=2.dp))}
+                            ){Text("${rx.emoji} ${rx.count}",fontSize=10.5.sp,color=if(rx.mine)V24Purple else V24Ink,modifier=Modifier.padding(horizontal=7.dp,vertical=2.dp))}
                         }
                     }
                 }
-                var showEmojis by remember(m.id){mutableStateOf(false)}
-                var showDeleteDialog by remember(m.id){mutableStateOf(false)}
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){
+                if(!inlineMeta){
+                    Text(v24Time(m.created_at),fontSize=10.sp,color=bubbleMeta,modifier=Modifier.align(Alignment.End).padding(top=2.dp,start=if(isPhoto)6.dp else 0.dp,end=if(isPhoto)6.dp else 0.dp,bottom=if(isPhoto)2.dp else 0.dp))
+                }
+            }
+        }
+    }
+
+    if(showActions){
+        AlertDialog(
+            onDismissRequest={showActions=false},
+            title={Text("Group message actions")},
+            text={
+                Column{
                     if(!m.deleted_for_everyone){
-                        TextButton(onClick=onReply602,contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp)){Text("↩",fontSize=12.sp,color=if(mine&&!isPhoto)Color.White else V24Purple)}
-                        TextButton(onClick={showEmojis=!showEmojis},contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp)){Text("☺",fontSize=12.sp,color=if(mine&&!isPhoto)Color.White else V24Purple)}
-                        if(isAdmin)TextButton(onClick=onPin602,contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp)){Text("📌",fontSize=11.sp,color=if(mine&&!isPhoto)Color.White else V24Purple)}
-                        if(!isPhoto&&m.text.isNotBlank())TextButton(onClick={
+                        Row(horizontalArrangement=Arrangement.spacedBy(4.dp),modifier=Modifier.padding(bottom=6.dp)){
+                            listOf("👍","❤️","😂","🔥","👏","😮").forEach{em->
+                                Text(em,fontSize=24.sp,modifier=Modifier.clickable{showActions=false;onReact602(em)}.padding(4.dp))
+                            }
+                        }
+                        TextButton({showActions=false;onReply602()}){Text("↩ Reply")}
+                        if(!isPhoto&&m.text.isNotBlank())TextButton({
                             val cb=ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                             cb.setPrimaryClip(android.content.ClipData.newPlainText("LEMMIQ group message",m.text))
                             android.widget.Toast.makeText(ctx,"Message copied",android.widget.Toast.LENGTH_SHORT).show()
-                        },contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp)){Text("Copy",fontSize=10.sp,color=if(mine)Color.White else V24Purple)}
+                            showActions=false
+                        }){Text("📋 Copy message")}
+                        TextButton({showActions=false;forwarding=true}){Text("↗ Forward")}
+                        if(isAdmin)TextButton({showActions=false;onPin602()}){Text("📌 Pin to top")}
                     }
-                    TextButton(onClick={showDeleteDialog=true},contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp)){Text("🗑",fontSize=12.sp,color=if(mine&&!isPhoto)Color.White else Color(0xFFDC2626))}
+                    if((mine||isAdmin)&&!m.deleted_for_everyone)TextButton({showActions=false;vm.activeGroup?.let{vm.deleteGroupMessage(it.id,m.id,"everyone")}}){Text("🗑 Delete for everyone",color=Color(0xFFDC2626))}
+                    TextButton({showActions=false;vm.activeGroup?.let{vm.deleteGroupMessage(it.id,m.id,"me")}}){Text("🗑 Delete for me",color=Color(0xFFDC2626))}
                 }
-                if(showDeleteDialog){
-                    AlertDialog(
-                        onDismissRequest={showDeleteDialog=false},
-                        title={Text("Delete message?")},
-                        text={Text("Choose how to remove this group message or media.")},
-                        confirmButton={
-                            Column{
-                                if((mine||isAdmin)&&!m.deleted_for_everyone)TextButton({showDeleteDialog=false;vm.activeGroup?.let{vm.deleteGroupMessage(it.id,m.id,"everyone")}}){Text("Delete for everyone",color=Color(0xFFDC2626))}
-                                TextButton({showDeleteDialog=false;vm.activeGroup?.let{vm.deleteGroupMessage(it.id,m.id,"me")}}){Text("Delete for me",color=Color(0xFFDC2626))}
-                            }
-                        },
-                        dismissButton={TextButton({showDeleteDialog=false}){Text("Cancel")}}
-                    )
-                }
-                if(showEmojis){
-                    Row(horizontalArrangement=Arrangement.spacedBy(6.dp),modifier=Modifier.padding(bottom=4.dp)){
-                        listOf("👍","❤️","😂","🔥","👏","😮").forEach{em->
-                            Text(em,fontSize=16.sp,modifier=Modifier.clickable{showEmojis=false;onReact602(em)}.padding(2.dp))
-                        }
-                    }
-                }
-                Text(v24Time(m.created_at),fontSize=9.sp,color=if(mine&&!isPhoto)Color.White.copy(alpha=.75f) else V24Muted,modifier=Modifier.align(Alignment.End).padding(horizontal=if(isPhoto)7.dp else 0.dp,vertical=if(isPhoto)3.dp else 0.dp))
-            }
-        }
+            },
+            confirmButton={TextButton({showActions=false}){Text("Close")}}
+        )
     }
 
     if(editPhotoV2122) V2122ImageEditDialog(sourceKind="group", sourceMessageId=m.id,
@@ -1035,18 +1067,22 @@ fun V24VoiceContent(a:AttachmentDto,messageId:Int,isGroup:Boolean,vm:LemmiqViewM
                     }
                 }catch(e:Exception){vm.error=e.message}
             }
-        }){Text(if(playing)"⏸" else "▶",color=if(mine)Color.White else V24Purple)}
-        Text("${((a.duration_ms?:0)/1000)}s",fontSize=10.sp,color=if(mine)Color.White else V24Ink)
-        TextButton({speed=when(speed){1f->1.5f;1.5f->2f;else->1f};player?.speed(speed)}){Text("${speed}×",fontSize=10.sp,color=if(mine)Color.White else V24Purple)}
-        if(!isGroup)TextButton({vm.voiceAi(messageId){ai=it}}){Text("Q",color=if(mine)Color.White else V24Purple)}
+        }){Text(if(playing)"⏸" else "▶",color=V24Purple)}
+        Text("${((a.duration_ms?:0)/1000)}s",fontSize=11.sp,color=V24Ink)
+        TextButton({speed=when(speed){1f->1.5f;1.5f->2f;else->1f};player?.speed(speed)}){Text("${speed}×",fontSize=10.5.sp,color=V24Purple)}
+        if(!isGroup)TextButton({vm.voiceAi(messageId){ai=it}}){Text("Q",color=V24Purple,fontWeight=FontWeight.Bold)}
     }
-    if(!a.transcript.isNullOrBlank())Text("Transcript: ${a.transcript}",fontSize=9.sp,color=if(mine)Color.White.copy(alpha=.8f) else V24Muted,maxLines=3)
-    ai?.let{Text("Q: ${it.summary}\nSuggested: ${it.suggested_reply}",fontSize=9.sp,color=if(mine)Color.White else V24Purple)}
+    if(!a.transcript.isNullOrBlank())Text("Transcript: ${a.transcript}",fontSize=10.sp,color=V24Muted,maxLines=3)
+    ai?.let{Text("Q: ${it.summary}\nSuggested: ${it.suggested_reply}",fontSize=10.sp,color=V24Purple)}
 }
 
 @Composable
 fun V24DateSeparator(label:String){
-    Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.Center){Surface(color=V24Soft,shape=RoundedCornerShape(99.dp)){Text(label,Modifier.padding(horizontal=11.dp,vertical=5.dp),fontSize=10.sp,color=V24Muted)}}
+    Row(Modifier.fillMaxWidth().padding(vertical=7.dp),horizontalArrangement=Arrangement.Center){
+        Surface(color=Color.White.copy(alpha=.92f),shape=RoundedCornerShape(99.dp),border=androidx.compose.foundation.BorderStroke(0.75.dp,Color(0xFFE7E5F0)),shadowElevation=0.5.dp){
+            Text(label,Modifier.padding(horizontal=11.dp,vertical=4.dp),fontSize=10.5.sp,fontWeight=FontWeight.Medium,color=V24Muted)
+        }
+    }
 }
 
 fun v24Time(iso:String):String=runCatching{

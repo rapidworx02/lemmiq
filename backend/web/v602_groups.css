@@ -190,11 +190,7 @@ html[data-lemmiq-theme="dark"] .v602-pill-off{color:#cbd5e1}
   #activeGroup .chat-head-actions #groupSuggestTop,
   #activeGroup .chat-head-actions #groupCatchupBtn{display:none!important}
 }
-#activeGroup .msg.mine,#activeChat .msg.mine{color:#ffffff!important}
-#activeGroup .msg.mine .micro,#activeGroup .msg.mine .meta,
-#activeChat .msg.mine .micro,#activeChat .msg.mine .meta{
-  color:rgba(255,255,255,.86)!important;opacity:1!important;
-}
+/* V6.5.3: bubble text/meta colors are controlled by v650_minimal_ui.css for Light & Dark modes. */
 .v602-sys-pill{
   align-self:center;display:inline-flex;align-items:center;gap:6px;
   padding:5px 12px;margin:4px auto;border-radius:999px;font-size:12px;font-weight:600;

@@ -706,12 +706,11 @@ function renderMessages(scrollToBottom=true){
     const quote=m.reply_to?`<div class="reply-quote">${escapeHtml(m.reply_to.text||"")}</div>`:"";
     const reactions=(m.reactions||[]).map(r=>`<button class="reaction-pill" onclick="reactMessage(${m.id},'${escapeHtml(r.emoji)}')">${escapeHtml(r.emoji)} ${r.count}</button>`).join("");
     html+=`<div class="msg ${mine?"mine":"theirs"}${photo?" v318-photo-msg":""}" data-mid="${m.id}">
-      <button class="mini msg-action-trigger message-menu" aria-label="Message actions" onclick="openMessageMenu(${m.id})">⋯</button>
+      <button class="mini msg-action-trigger message-menu" aria-label="Message actions" onclick="event.stopPropagation();openMessageMenu(${m.id})">⋯</button>
       ${m.forwarded?`<div class="v318-forwarded">↗ Forwarded</div>`:""}${m.ai_generated&&!photo?`<div class="micro">✨ AI generated</div>`:""}${quote}${photo?attach:""}
-      ${(!photo)?`<div>${(m.ai_generated?formatChatText300(m.text):((window.v2131RenderChatOffer?.(m.text,mine))||formatChatText300(m.text)))}${m.edited_at?`<span class="edited-tag"> edited</span>`:""}</div>`:""}
-      ${photo?"":attach}${reactions?`<div class="reaction-strip">${reactions}</div>`:""}
-      ${!mine&&!m.deleted_for_everyone&&!photo?`<div class="msg-actions"><button class="mini" onclick="checkMessage(${m.id})">🛡 Fact / Scam Check</button></div>`:""}
-      <div class="meta"><span>${timeOnly(m.created_at)}</span>${mine?`<span>${m.read_at?"✓✓":"✓"}</span>`:""}</div>
+      ${photo?"":attach}${(!photo)?`<span class="v653-body-flow"${m.deleted_for_everyone?' style="font-style:italic;opacity:.72"':""}>${(m.ai_generated?formatChatText300(m.text):((window.v2131RenderChatOffer?.(m.text,mine))||formatChatText300(m.text)))}${m.edited_at?`<span class="edited-tag"> edited</span>`:""}</span>`:""}
+      <div class="meta"><span>${timeOnly(m.created_at)}</span>${mine?`<span class="v653-ticks${m.read_at?" read":""}">${m.read_at?"✓✓":"✓"}</span>`:""}</div>
+      ${reactions?`<div class="reaction-strip">${reactions}</div>`:""}
     </div>`;
   }
   if(state.chatHasMore)html=`<div class="load-older-wrap"><button class="ghost load-older-btn" onclick="loadOlderMessages()">↑ Load older messages</button></div>`+html;
@@ -1239,11 +1238,18 @@ async function openGroupMessageMenu(id){
   const g=state.activeGroup;if(!g)return;
   const m=(state.groupMessages||[]).find(x=>Number(x.id)===Number(id));if(!m)return;
   const mine=m.sender_id===state.user?.id,isAdmin=g.role==="ADMIN",canDeleteAll=(mine||isAdmin)&&!m.deleted_for_everyone;
-  openModal(`<h3>Group message actions</h3><div class="modal-actions">
+  openModal(`<h3>Group message actions</h3>
+    ${!m.deleted_for_everyone?`<div class="reaction-picker" style="margin-bottom:10px">${["👍","❤️","😂","🔥","👏","😮"].map(x=>`<button class="ghost" data-greact="${x}">${x}</button>`).join("")}</div>`:""}
+    <div class="modal-actions">
+    ${!m.deleted_for_everyone?`<button id="gmaReply" class="ghost">↩ Reply</button>`:""}
     ${!m.deleted_for_everyone&&m.text?`<button id="gmaCopy" class="ghost">📋 Copy message</button>`:""}
     ${!m.deleted_for_everyone?`<button id="gmaForward" class="ghost">↗ Forward</button>`:""}
+    ${!m.deleted_for_everyone&&isAdmin?`<button id="gmaPin" class="ghost">📌 Pin to top</button>`:""}
     ${canDeleteAll?`<button id="gmaDeleteAll" class="danger">🗑 Delete for everyone</button>`:""}
     <button id="gmaDeleteMe" class="danger">🗑 Delete for me</button></div>`);
+  qsa("[data-greact]").forEach(b=>b.onclick=async()=>{closeModal();if(window.v602GroupAction?.react)await window.v602GroupAction.react(m.id,b.dataset.greact)});
+  if($("gmaReply"))$("gmaReply").onclick=()=>{closeModal();window.v602GroupAction?.reply?.(m.id)};
+  if($("gmaPin"))$("gmaPin").onclick=async()=>{closeModal();if(window.v602GroupAction?.pin)await window.v602GroupAction.pin(m.id)};
   if($("gmaCopy"))$("gmaCopy").onclick=async()=>{
     try{await navigator.clipboard.writeText(m.text||"");closeModal();toast("Message copied to clipboard")}
     catch(e){toast("Clipboard permission unavailable",true)}
@@ -1358,7 +1364,7 @@ function renderGroupMessages(scrollToBottom=true){
     if(a?.kind==="VOICE")attach=`<div class="voice-note"><button class="mini" onclick="loadVoice(${m.id},true,this)">▶ ${Math.round((a.duration_ms||0)/1000)}s</button></div>${a.transcript?`<div class="micro">Transcript: ${escapeHtml(a.transcript)}</div>`:""}`;
     else if(a?.media_id&&isImageAttachment(a))attach=state.activeGroup?.media_visible===false?fileCard300(m.id,a,"group"):mediaPreviewHtml(m.id,a,true);
     else if(a?.media_id)attach=fileCard300(m.id,a,"group");
-    html+=`<div class="msg ${mine?"mine":"theirs"}${photo?" v318-photo-msg":""}" data-mid="${m.id}"><div class="micro">${escapeHtml(m.sender?.display_name||"Member")}</div>${m.forwarded?`<div class="v318-forwarded">↗ Forwarded</div>`:""}${photo?attach:""}${(!photo)?`<div>${escapeHtml(m.text)}</div>`:""}${photo?"":attach}<div class="meta"><span>${timeOnly(m.created_at)}</span></div></div>`;
+    html+=`<div class="msg ${mine?"mine":"theirs"}${photo?" v318-photo-msg":""}" data-mid="${m.id}">${mine?"":`<div class="micro v653-sender">${escapeHtml(m.sender?.display_name||"Member")}</div>`}${m.forwarded?`<div class="v318-forwarded">↗ Forwarded</div>`:""}${photo?attach:""}${photo?"":attach}${(!photo)?`<span class="v653-body-flow">${escapeHtml(m.text)}</span>`:""}<div class="meta"><span>${timeOnly(m.created_at)}</span></div></div>`;
   }
   if(state.groupHasMore)html=`<div class="load-older-wrap"><button class="ghost load-older-btn" onclick="loadOlderGroupMessages()">↑ Load older messages</button></div>`+html;
   $("groupMessageList").innerHTML=html;hydrateMediaPreviews("groupMessageList");v306Restore(host306,snap306,scrollToBottom);

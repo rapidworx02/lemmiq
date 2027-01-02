@@ -983,3 +983,259 @@ html[data-lemmiq-theme="dark"] #view-chats .chat-filters > button.active {
     opacity: 0.92;
   }
 }
+
+/* =========================================================
+   LEMMIQ V6.5.3 — MODERN SLEEK CHAT & GROUP MESSAGE BUBBLES
+   WhatsApp-tight hug-content sizing, inline timestamps,
+   airy Palette 1 (Obsidian + Soft Electric Lavender), zero clutter
+   ========================================================= */
+#activeChat .messages,
+#activeGroup .messages {
+  background-color: #f3f2f8 !important;
+  background-image: radial-gradient(rgba(108, 76, 255, 0.055) 1px, transparent 1px) !important;
+  background-size: 18px 18px !important;
+  padding: 12px 12px 14px !important;
+  gap: 4px !important;
+}
+html[data-lemmiq-theme="dark"] #activeChat .messages,
+html[data-lemmiq-theme="dark"] #activeGroup .messages {
+  background-color: #0c0d12 !important;
+  background-image: radial-gradient(rgba(167, 139, 250, 0.06) 1px, transparent 1px) !important;
+}
+
+#activeChat .messages .msg:not(.call-event):not(.v318-photo-msg),
+#activeGroup .messages .msg:not(.call-event):not(.v318-photo-msg) {
+  width: fit-content !important;
+  min-width: 56px !important;
+  max-width: min(460px, 78%) !important;
+  padding: 7px 11px !important;
+  font-size: 14.5px !important;
+  line-height: 1.38 !important;
+  cursor: pointer;
+}
+#activeChat .messages .msg::after,
+#activeGroup .messages .msg::after {
+  content: "";
+  display: table;
+  clear: both;
+}
+@media (max-width: 900px) {
+  #activeChat .messages .msg:not(.call-event):not(.v318-photo-msg),
+  #activeGroup .messages .msg:not(.call-event):not(.v318-photo-msg) {
+    max-width: 82% !important;
+  }
+}
+
+/* Outgoing: airy soft electric-lavender in Light, deep royal violet in Dark */
+#activeChat .messages .msg.mine:not(.v318-photo-msg),
+#activeGroup .messages .msg.mine:not(.v318-photo-msg) {
+  background: #eae5ff !important;
+  color: #141226 !important;
+  border: 1px solid rgba(108, 76, 255, 0.16) !important;
+  border-radius: 18px 18px 4px 18px !important;
+  box-shadow: 0 1px 2px rgba(20, 18, 38, 0.05) !important;
+}
+html[data-lemmiq-theme="dark"] #activeChat .messages .msg.mine:not(.v318-photo-msg),
+html[data-lemmiq-theme="dark"] #activeGroup .messages .msg.mine:not(.v318-photo-msg) {
+  background: #33256b !important;
+  color: #f8f7ff !important;
+  border: 1px solid rgba(167, 139, 250, 0.22) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28) !important;
+}
+
+/* Incoming: crisp white surface in Light, sleek obsidian slate in Dark */
+#activeChat .messages .msg.theirs:not(.v318-photo-msg),
+#activeGroup .messages .msg.theirs:not(.v318-photo-msg) {
+  background: #ffffff !important;
+  color: #141226 !important;
+  border: 1px solid #e7e5f0 !important;
+  border-radius: 18px 18px 18px 4px !important;
+  box-shadow: 0 1px 2px rgba(20, 18, 38, 0.04) !important;
+}
+html[data-lemmiq-theme="dark"] #activeChat .messages .msg.theirs:not(.v318-photo-msg),
+html[data-lemmiq-theme="dark"] #activeGroup .messages .msg.theirs:not(.v318-photo-msg) {
+  background: #191b26 !important;
+  color: #f3f4f6 !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+}
+
+/* Inline flowing text + WhatsApp-style corner timestamp */
+.v653-body-flow {
+  display: inline;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+.v653-body-flow + .meta {
+  float: right !important;
+  margin: 4px 0 -2px 10px !important;
+  font-size: 10px !important;
+  line-height: 1.2 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  white-space: nowrap !important;
+}
+.messages .msg .meta {
+  font-size: 10px !important;
+  margin-top: 3px !important;
+  color: #7b798e !important;
+  gap: 3px !important;
+}
+.messages .msg.mine .meta,
+.messages .msg.mine .micro {
+  color: #5f5689 !important;
+  opacity: 1 !important;
+}
+html[data-lemmiq-theme="dark"] .messages .msg.mine .meta,
+html[data-lemmiq-theme="dark"] .messages .msg.mine .micro {
+  color: #bdb2ee !important;
+}
+html[data-lemmiq-theme="dark"] .messages .msg.theirs .meta,
+html[data-lemmiq-theme="dark"] .messages .msg.theirs .micro {
+  color: #9395ad !important;
+}
+.v653-ticks {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #7b73a1;
+}
+.v653-ticks.read {
+  color: #6c4cff !important;
+}
+html[data-lemmiq-theme="dark"] .v653-ticks {
+  color: #a89fd4;
+}
+html[data-lemmiq-theme="dark"] .v653-ticks.read {
+  color: #a78bfa !important;
+}
+
+/* Group sender label inside incoming bubble */
+#activeGroup .msg.theirs > .v653-sender {
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  color: #6c4cff !important;
+  margin-bottom: 2px !important;
+  line-height: 1.2 !important;
+}
+html[data-lemmiq-theme="dark"] #activeGroup .msg.theirs > .v653-sender {
+  color: #a78bfa !important;
+}
+
+/* Hide noisy permanent chrome inside bubbles; tap bubble for actions, hover pill on desktop */
+#activeChat .msg > .message-menu,
+#activeGroup .msg > .message-menu {
+  opacity: 0 !important;
+  pointer-events: none;
+  position: absolute !important;
+  top: -10px !important;
+  right: 6px !important;
+  background: var(--v640-surface, #fff) !important;
+  color: var(--v640-ink, #141226) !important;
+  border: 1px solid var(--v640-border, #e7e5f0) !important;
+  border-radius: 999px !important;
+  padding: 1px 7px !important;
+  font-size: 12px !important;
+  box-shadow: 0 2px 8px rgba(13, 13, 15, 0.12) !important;
+  transition: opacity 0.14s ease;
+  z-index: 2;
+}
+@media (hover: hover) {
+  #activeChat .msg:hover > .message-menu,
+  #activeGroup .msg:hover > .message-menu {
+    opacity: 1 !important;
+    pointer-events: auto;
+  }
+}
+#activeGroup .v602-msg-actions {
+  display: none !important;
+}
+
+/* Readable replies, reactions & mini buttons on soft-lavender outgoing bubbles */
+#activeChat .msg.mine .reply-quote,
+#activeGroup .msg.mine .v602-reply-quote {
+  background: rgba(255, 255, 255, 0.62) !important;
+  border-left: 3px solid #6c4cff !important;
+  color: #141226 !important;
+}
+html[data-lemmiq-theme="dark"] #activeChat .msg.mine .reply-quote,
+html[data-lemmiq-theme="dark"] #activeGroup .msg.mine .v602-reply-quote {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border-left-color: #a78bfa !important;
+  color: #f8f7ff !important;
+}
+#activeChat .msg.mine .mini,
+#activeGroup .msg.mine .mini {
+  background: rgba(108, 76, 255, 0.12) !important;
+  color: #1e1b4b !important;
+  border-color: rgba(108, 76, 255, 0.22) !important;
+}
+html[data-lemmiq-theme="dark"] #activeChat .msg.mine .mini,
+html[data-lemmiq-theme="dark"] #activeGroup .msg.mine .mini {
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+}
+#activeGroup .msg.mine .v602-rx-pill,
+#activeChat .msg.mine .reaction-pill {
+  background: rgba(255, 255, 255, 0.72) !important;
+  border-color: rgba(108, 76, 255, 0.22) !important;
+  color: #141226 !important;
+}
+html[data-lemmiq-theme="dark"] #activeGroup .msg.mine .v602-rx-pill,
+html[data-lemmiq-theme="dark"] #activeChat .msg.mine .reaction-pill {
+  background: rgba(255, 255, 255, 0.18) !important;
+  color: #ffffff !important;
+}
+#activeChat .msg.mine a,
+#activeGroup .msg.mine a {
+  color: #5b3df5 !important;
+}
+html[data-lemmiq-theme="dark"] #activeChat .msg.mine a,
+html[data-lemmiq-theme="dark"] #activeGroup .msg.mine a {
+  color: #c4b5fd !important;
+}
+
+/* Sleek Date Separator Pills & Compact Call Event Cards */
+#activeChat .date-separator,
+#activeGroup .date-separator {
+  margin: 8px 0 !important;
+}
+#activeChat .date-separator span,
+#activeGroup .date-separator span {
+  background: rgba(255, 255, 255, 0.92) !important;
+  color: #6b6880 !important;
+  border: 1px solid #e7e5f0 !important;
+  padding: 4px 11px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 2px rgba(20, 18, 38, 0.04);
+}
+html[data-lemmiq-theme="dark"] #activeChat .date-separator span,
+html[data-lemmiq-theme="dark"] #activeGroup .date-separator span {
+  background: rgba(25, 27, 38, 0.92) !important;
+  color: #a1a4ba !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+#activeChat .msg.call-event {
+  align-self: center !important;
+  width: fit-content !important;
+  max-width: 260px !important;
+  padding: 8px 13px !important;
+  border-radius: 16px !important;
+  background: #ffffff !important;
+  color: #141226 !important;
+  border: 1px solid #e7e5f0 !important;
+  box-shadow: 0 1px 3px rgba(20, 18, 38, 0.05) !important;
+  text-align: left !important;
+  cursor: default !important;
+}
+html[data-lemmiq-theme="dark"] #activeChat .msg.call-event {
+  background: #191b26 !important;
+  color: #f3f4f6 !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+#activeChat .msg.v318-photo-msg,
+#activeGroup .msg.v318-photo-msg {
+  width: min(72vw, 290px) !important;
+  max-width: 80% !important;
+}

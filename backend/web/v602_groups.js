@@ -705,6 +705,24 @@
       if (state.activeGroup?.id === gid) refreshGroupMeta(gid);
     };
 
+    window.v602GroupAction = {
+      reply(mid){
+        const msg = (state.groupMessages || []).find(x => Number(x.id) === Number(mid));
+        if (msg) setReply(msg);
+      },
+      async react(mid, emoji){
+        await toggleReaction(Number(mid), emoji);
+      },
+      async pin(mid){
+        if (!state.activeGroup) return;
+        try{
+          groupMeta = await api(`/v602/groups/${state.activeGroup.id}/pin`, { method:'POST', body:JSON.stringify({ message_id: Number(mid) }) });
+          renderPinnedBanner();
+          toast('Message pinned to top');
+        }catch(err){ toast(err.message, true); }
+      }
+    };
+
     window.v602CheckPendingInvite = checkPendingInvite;
     window.addEventListener('hashchange', checkPendingInvite);
     checkPendingInvite();
