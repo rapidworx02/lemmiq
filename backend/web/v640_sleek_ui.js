@@ -6,6 +6,7 @@
     '.segmented',
     '#appView .home317-tabs',
     '#view-chats .chat-filters',
+    '#v21310PredictRoot .pq-tabs',
     '#v21310PredictRoot .pq-mode-bar',
     '#v21310PredictRoot .pq311-tabs',
     '.v630-business-tabs',
@@ -28,8 +29,19 @@
     );
   }
 
+  const observedTracks = new WeakSet();
+  const trackResizeObserver = typeof ResizeObserver !== 'undefined'
+    ? new ResizeObserver(entries => {
+        for (const entry of entries) positionSlider(entry.target);
+      })
+    : null;
+
   function positionSlider(track) {
     if (!track || track.offsetParent === null) return;
+    if (trackResizeObserver && !observedTracks.has(track)) {
+      observedTracks.add(track);
+      trackResizeObserver.observe(track);
+    }
     let slider = track.querySelector(':scope > .v640-slider');
     if (!slider) {
       slider = document.createElement('span');
@@ -44,15 +56,23 @@
     }
     const tr = track.getBoundingClientRect();
     const ar = active.getBoundingClientRect();
-    if (!tr.width || !ar.width) return;
-    const x = ar.left - tr.left + track.scrollLeft;
-    const y = ar.top - tr.top + track.scrollTop;
-    slider.style.width = `${Math.round(ar.width)}px`;
+    if (!tr.width || !ar.width || tr.width < 40) return;
+    const clampedW = Math.max(0, Math.min(ar.width, tr.width - 8));
+    const x = Math.max(4, Math.min(ar.left - tr.left + track.scrollLeft, tr.width - clampedW - 4));
+    const y = Math.max(4, ar.top - tr.top + track.scrollTop);
+    slider.style.width = `${Math.round(clampedW)}px`;
     slider.style.height = `${Math.round(ar.height)}px`;
     slider.style.top = `${Math.round(y)}px`;
     slider.style.transform = `translate3d(${Math.round(x)}px, 0, 0)`;
     track.classList.add('v640-seg-ready');
     slider.classList.add('ready');
+  }
+
+  function enhanceTrustIcon() {
+    const ic = document.querySelector('#view-more [data-more-view="trust"] > span:first-child');
+    if (!ic || ic.dataset.v640Svg) return;
+    ic.dataset.v640Svg = '1';
+    ic.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>';
   }
 
   let rafPending = false;
@@ -65,6 +85,7 @@
         document.querySelectorAll(sel).forEach(positionSlider);
       }
       enhancePackageRail();
+      enhanceTrustIcon();
     });
   }
 
@@ -166,7 +187,8 @@
         }
       }
       scheduleSync();
-      setTimeout(scheduleSync, 70);
+      setTimeout(scheduleSync, 90);
+      setTimeout(scheduleSync, 280);
     });
 
     window.addEventListener('resize', scheduleSync, { passive: true });

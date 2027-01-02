@@ -464,6 +464,7 @@ textarea::placeholder {
 .segmented,
 #appView .home317-tabs,
 #view-chats .chat-filters,
+#v21310PredictRoot .pq-tabs,
 #v21310PredictRoot .pq-mode-bar,
 #v21310PredictRoot .pq311-tabs,
 .v630-business-tabs,
@@ -475,6 +476,16 @@ textarea::placeholder {
   padding: 4px !important;
   gap: 4px !important;
   isolation: isolate;
+}
+#v21310PredictRoot .pq-tabs,
+#v21310PredictRoot .pq-mode-bar,
+#v21310PredictRoot .pq311-tabs {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  width: 100% !important;
+}
+#v21310PredictRoot .pq311-history .pq311-tabs {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
 }
 
 /* The animated sliding pill managed by v640_sleek_ui.js */
@@ -505,12 +516,15 @@ html[data-lemmiq-theme="dark"] .v640-slider {
 .segmented > button,
 #appView .home317-tabs > button,
 #view-chats .chat-filters > button,
+#v21310PredictRoot .pq-tabs > button,
 #v21310PredictRoot .pq-mode-bar > button,
 #v21310PredictRoot .pq311-tabs > button,
 .v630-business-tabs > button,
 .v602-gi-tabs > button {
   position: relative !important;
   z-index: 1 !important;
+  width: 100% !important;
+  min-width: 0 !important;
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
@@ -543,9 +557,11 @@ html[data-lemmiq-theme="dark"] .v640-seg-ready > button[aria-selected="true"] {
 .segmented:not(.v640-seg-ready) > button.active,
 #appView .home317-tabs:not(.v640-seg-ready) > button.active,
 #view-chats .chat-filters:not(.v640-seg-ready) > button.active,
+#v21310PredictRoot .pq-tabs:not(.v640-seg-ready) > button.on,
 #v21310PredictRoot .pq-mode-bar:not(.v640-seg-ready) > button.active,
 #v21310PredictRoot .pq-mode-bar:not(.v640-seg-ready) > button[aria-pressed="true"],
 #v21310PredictRoot .pq311-tabs:not(.v640-seg-ready) > button.active,
+#v21310PredictRoot .pq311-tabs:not(.v640-seg-ready) > button.on,
 .v630-business-tabs:not(.v640-seg-ready) > button.active,
 .v602-gi-tabs:not(.v640-seg-ready) > button.active {
   background: var(--v640-surface) !important;
@@ -794,6 +810,12 @@ html[data-lemmiq-theme="dark"] #q28Plans .q28-plan:hover {
   border: 1.5px solid var(--v640-violet) !important;
   box-shadow: 0 14px 34px rgba(108, 76, 255, 0.16) !important;
 }
+/* Balanced 5-column row on wide desktop so Q Elite never orphans onto row 2 */
+@media (min-width: 1180px) {
+  #q28Plans {
+    grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)) !important;
+  }
+}
 
 /* Rapivo-style Mobile Swipe Rail for Q Economy Packages (<= 720px) */
 .v640-rail-bar,
@@ -906,6 +928,37 @@ html[data-lemmiq-theme="dark"] #q28Plans .q28-plan:hover {
   font-weight: 800 !important;
   font-size: 13.5px !important;
 }
+/* Crisp non-wrapping probability & pool labels on 3-col desktop market cards */
+#v21310PredictRoot .pq319-prob-head {
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+#v21310PredictRoot .pq319-yes-lbl,
+#v21310PredictRoot .pq319-no-lbl {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: baseline !important;
+  column-gap: 4px !important;
+  row-gap: 1px !important;
+  white-space: nowrap !important;
+  font-size: 12px !important;
+}
+#v21310PredictRoot .pq319-no-lbl {
+  justify-content: flex-end !important;
+  text-align: right !important;
+}
+#v21310PredictRoot .pq319-yes-lbl small,
+#v21310PredictRoot .pq319-no-lbl small {
+  flex: 1 0 100% !important;
+  font-size: 11px !important;
+  opacity: 0.78 !important;
+  white-space: nowrap !important;
+}
+#v21310PredictRoot .pq319-no-lbl small {
+  order: 3 !important;
+}
 
 /* =========================================================
    8. SLEEK CHATS LIST, MESSAGES & MODERN COMPOSER
@@ -937,6 +990,31 @@ html[data-lemmiq-theme="dark"] #q28Plans .q28-plan:hover {
 /* Clean Uber/Rapivo-style Conversation Rows with Hairline Separators */
 #conversationList {
   padding: 6px 8px !important;
+}
+@media (max-width: 900px) {
+  #conversationList {
+    padding-bottom: 72px !important;
+  }
+}
+/* Dark Mode Q Thread Quick-Actions Bar (#q317Actions) */
+html[data-lemmiq-theme="dark"] #q317Actions {
+  background: #141417 !important;
+  border: 1px solid #27272a !important;
+  border-radius: 16px !important;
+}
+html[data-lemmiq-theme="dark"] #q317Actions .summary {
+  color: #a1a1aa !important;
+}
+html[data-lemmiq-theme="dark"] #q317Actions button {
+  background: #1c1c20 !important;
+  border: 1px solid #2e2e34 !important;
+  color: #fafafa !important;
+  font-weight: 700 !important;
+}
+html[data-lemmiq-theme="dark"] #q317Actions button:first-child {
+  background: #7c5cff !important;
+  border-color: #7c5cff !important;
+  color: #ffffff !important;
 }
 #conversationList .chat-row,
 #conversationList .group-row {
@@ -1024,7 +1102,7 @@ html[data-lemmiq-theme="dark"] #q28Plans .q28-plan:hover {
   background: var(--v640-surface) !important;
   border: 1px solid var(--v640-border) !important;
   border-radius: 20px !important;
-  padding: 14px 14px 10px !important;
+  padding: 14px 14px 8px !important;
   gap: 0 !important;
   box-shadow: var(--v640-card-shadow) !important;
 }
@@ -1038,31 +1116,42 @@ html[data-lemmiq-theme="dark"] #q28Plans .q28-plan:hover {
   margin: 0 0 2px !important;
   border-bottom: 1px solid var(--v640-border);
 }
+html[data-lemmiq-theme="light"] #view-more .v630-group .more-card,
+html[data-lemmiq-theme="dark"] #view-more .v630-group .more-card,
 #view-more .v630-group .more-card {
+  display: grid !important;
+  grid-template-columns: 42px minmax(0, 1fr) !important;
+  grid-template-rows: auto auto !important;
+  align-items: center !important;
+  column-gap: 12px !important;
+  row-gap: 2px !important;
   border: 0 !important;
   border-bottom: 1px solid var(--v640-border) !important;
   border-radius: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
   padding: 12px 6px !important;
-  min-height: 58px !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  gap: 12px !important;
+  min-height: 60px !important;
+  text-align: left !important;
   transition: background 0.14s ease !important;
 }
 #view-more .v630-group .more-card:last-child {
   border-bottom: 0 !important;
 }
+html[data-lemmiq-theme="light"] #view-more .v630-group .more-card:hover,
+html[data-lemmiq-theme="dark"] #view-more .v630-group .more-card:hover,
 #view-more .v630-group .more-card:hover {
   background: var(--v640-surface-2) !important;
   border-radius: 12px !important;
+  box-shadow: none !important;
   transform: none !important;
 }
 #view-more .v630-group .more-card > span:first-child,
 #view-more .v630-group .more-card .more-ic {
-  width: 40px !important;
-  height: 40px !important;
+  grid-column: 1 !important;
+  grid-row: 1 / 3 !important;
+  width: 42px !important;
+  height: 42px !important;
   border-radius: 12px !important;
   display: inline-grid !important;
   place-items: center !important;
@@ -1071,44 +1160,96 @@ html[data-lemmiq-theme="dark"] #q28Plans .q28-plan:hover {
   background: var(--v640-surface-2) !important;
   border: 1px solid var(--v640-border) !important;
 }
+#view-more .v630-group .more-card > strong {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  font-size: 14.5px !important;
+  font-weight: 750 !important;
+  line-height: 1.25 !important;
+  color: var(--v640-ink) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+#view-more .v630-group .more-card > small {
+  grid-column: 2 !important;
+  grid-row: 2 !important;
+  font-size: 12px !important;
+  line-height: 1.35 !important;
+  color: var(--v640-muted) !important;
+}
 html[data-lemmiq-theme="light"] #view-more .v630-group .more-card > span:first-child {
   background: #f2eeff !important;
   border-color: #e4dcff !important;
 }
-/* Signature Obsidian Profile Card inside Account group */
+/* Crisp SVG shield inside Trust / Fact Check (never faint white emoji) */
+html[data-lemmiq-theme="light"] #view-more [data-more-view="trust"] > span:first-child,
+html[data-lemmiq-theme="dark"] #view-more [data-more-view="trust"] > span:first-child {
+  filter: none !important;
+  background: #f2eeff !important;
+  color: #6c4cff !important;
+  border-color: #ddd6fe !important;
+}
+html[data-lemmiq-theme="dark"] #view-more [data-more-view="trust"] > span:first-child {
+  background: rgba(124, 92, 255, 0.18) !important;
+  color: #c4b5fd !important;
+  border-color: rgba(167, 139, 250, 0.34) !important;
+}
+/* Signature Obsidian Profile Hero Card inside Account group (BOTH Light & Dark!) */
+html[data-lemmiq-theme="light"] #view-more .v630-group [data-more-view="me"],
+html[data-lemmiq-theme="dark"] #view-more .v630-group [data-more-view="me"],
+html[data-lemmiq-theme="light"] #view-more .v630-group .more-card.v314-more-profile-hero,
+html[data-lemmiq-theme="dark"] #view-more .v630-group .more-card.v314-more-profile-hero,
 #view-more .v630-group [data-more-view="me"] {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 14px !important;
   background: var(--v640-hero-bg) !important;
   color: #ffffff !important;
-  border-radius: 15px !important;
-  border-bottom: 0 !important;
-  padding: 14px 14px !important;
-  margin: 8px 0 6px !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-bottom: 2.5px solid var(--v640-violet) !important;
+  border-radius: 16px !important;
+  padding: 15px 14px !important;
+  margin: 10px 0 6px !important;
+  box-shadow: 0 10px 26px rgba(9, 9, 11, 0.18) !important;
 }
-#view-more .v630-group [data-more-view="me"] strong {
+html[data-lemmiq-theme="light"] #view-more .v630-group [data-more-view="me"] strong,
+html[data-lemmiq-theme="dark"] #view-more .v630-group [data-more-view="me"] strong,
+#view-more .v630-group .v314-more-profile-hero strong {
   color: #ffffff !important;
 }
-#view-more .v630-group [data-more-view="me"] small {
-  color: rgba(226, 232, 240, 0.85) !important;
+html[data-lemmiq-theme="light"] #view-more .v630-group [data-more-view="me"] small,
+html[data-lemmiq-theme="dark"] #view-more .v630-group [data-more-view="me"] small,
+#view-more .v630-group .v314-more-profile-hero small {
+  color: rgba(226, 232, 240, 0.84) !important;
 }
-#view-more .v630-group [data-more-view="me"] > span:first-child {
+html[data-lemmiq-theme="light"] #view-more .v630-group [data-more-view="me"] > span:first-child,
+html[data-lemmiq-theme="dark"] #view-more .v630-group [data-more-view="me"] > span:first-child {
   background: rgba(108, 76, 255, 0.28) !important;
-  border-color: rgba(167, 139, 250, 0.4) !important;
+  border-color: rgba(167, 139, 250, 0.42) !important;
   color: #ffffff !important;
 }
 /* Signature Violet Android App Card inside Support & App group */
+html[data-lemmiq-theme="light"] #view-more .v630-group #moreAndroidDownloadBtn,
+html[data-lemmiq-theme="dark"] #view-more .v630-group #moreAndroidDownloadBtn,
 #view-more .v630-group #moreAndroidDownloadBtn {
   background: linear-gradient(135deg, #6c4cff 0%, #5535e8 100%) !important;
   color: #ffffff !important;
-  border-radius: 15px !important;
-  border-bottom: 0 !important;
+  border: 0 !important;
+  border-radius: 16px !important;
   padding: 14px 14px !important;
   margin-top: 8px !important;
+  box-shadow: 0 8px 22px rgba(108, 76, 255, 0.26) !important;
 }
-#view-more .v630-group #moreAndroidDownloadBtn strong,
-#view-more .v630-group #moreAndroidDownloadBtn small {
+html[data-lemmiq-theme="light"] #view-more .v630-group #moreAndroidDownloadBtn strong,
+html[data-lemmiq-theme="light"] #view-more .v630-group #moreAndroidDownloadBtn small,
+html[data-lemmiq-theme="dark"] #view-more .v630-group #moreAndroidDownloadBtn strong,
+html[data-lemmiq-theme="dark"] #view-more .v630-group #moreAndroidDownloadBtn small {
   color: #ffffff !important;
 }
-#view-more .v630-group #moreAndroidDownloadBtn > span:first-child {
+html[data-lemmiq-theme="light"] #view-more .v630-group #moreAndroidDownloadBtn > span:first-child,
+html[data-lemmiq-theme="dark"] #view-more .v630-group #moreAndroidDownloadBtn > span:first-child {
   background: rgba(255, 255, 255, 0.16) !important;
   border-color: rgba(255, 255, 255, 0.26) !important;
   color: #ffffff !important;
