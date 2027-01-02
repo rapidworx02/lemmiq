@@ -7,7 +7,7 @@ async function main(){
  assert.equal((index.match(/<button data-view=/g)||[]).length,6);
  assert.match(index,/<button data-view="q-creators" hidden/);
  assert.match(index,/v630_unified.css\?v=6.3.0/);
- assert.match(sw,/lemmiq-6[34]\d-r\d+/);
+ assert.match(sw,/lemmiq-6[345]\d-r\d+/);
  assert.match(sw,/v630_unified.js\?v=6.3.0/);
  assert.ok(!read('v315_smart_ui.js').includes('id="v315QInput"'));
  assert.match(index,/id="agentQuestion"/);

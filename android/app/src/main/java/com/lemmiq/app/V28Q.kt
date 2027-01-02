@@ -142,103 +142,104 @@ private fun Q28WalletTab(vm:LemmiqViewModel,onOpenServices:()->Unit={},onLaunchL
     }
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
         item{
-            Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){
-                Column(Modifier.padding(12.dp)){
-                    Text("Daily Q reward",fontWeight=FontWeight.Bold,fontSize=16.sp)
-                    Text(if(w?.basic_claimed_today==true)"Today's basic Q is claimed." else "Claim up to ${q28Q(w?.basic_daily_q?:0.0)} Q today.",color=Q28Muted,fontSize=12.sp)
-                    Spacer(Modifier.height(10.dp))
-                    Button(onClick={vm.qClaimDaily()},enabled=w?.basic_claimed_today!=true&&!vm.qEconomyBusy){Text(if(w?.basic_claimed_today==true)"Claimed" else "Claim daily Q")}
+            V640SleekCard{
+                Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
+                    Column(Modifier.weight(1f)){
+                        Text("Daily Q reward",fontWeight=FontWeight.Bold,fontSize=15.sp,color=V640Colors.Ink)
+                        Text(if(w?.basic_claimed_today==true)"Today's basic Q is claimed." else "Claim up to ${q28Q(w?.basic_daily_q?:0.0)} Q today.",color=Q28Muted,fontSize=11.5.sp)
+                    }
+                    Button(
+                        onClick={vm.qClaimDaily()},
+                        enabled=w?.basic_claimed_today!=true&&!vm.qEconomyBusy,
+                        shape=RoundedCornerShape(999.dp),
+                        contentPadding=PaddingValues(horizontal=14.dp,vertical=8.dp)
+                    ){Text(if(w?.basic_claimed_today==true)"Claimed" else "Claim Q",fontSize=12.sp,fontWeight=FontWeight.Bold)}
                 }
             }
         }
         if(vm.qWeeklyActive.enabled)item{
-            Card(shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFFF0ECFF))){
-                Column(Modifier.padding(16.dp)){
-                    Text("Weekly active Q",fontWeight=FontWeight.Bold,fontSize=17.sp)
-                    Text("${q28Q(vm.qWeeklyActive.weekly_q)} Q · ${vm.qWeeklyActive.week_key}",color=Q28Muted,fontSize=11.sp)
-                    Spacer(Modifier.height(8.dp))
-                    Button(onClick={vm.qClaimWeeklyActive()},enabled=!vm.qWeeklyActive.claimed&&!vm.qEconomyBusy){Text(if(vm.qWeeklyActive.claimed)"Claimed this week" else "Claim weekly Q")}
+            V650DropdownCard(
+                icon="★",
+                title="Weekly active Q",
+                subtitle="${q28Q(vm.qWeeklyActive.weekly_q)} Q · ${vm.qWeeklyActive.week_key}",
+                badgeText=if(vm.qWeeklyActive.claimed)"CLAIMED" else "READY",
+                badgePositive=!vm.qWeeklyActive.claimed
+            ){
+                Button(onClick={vm.qClaimWeeklyActive()},enabled=!vm.qWeeklyActive.claimed&&!vm.qEconomyBusy,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp)){
+                    Text(if(vm.qWeeklyActive.claimed)"Claimed this week" else "Claim weekly Q")
                 }
             }
         }
         item{
-            Card(shape=RoundedCornerShape(18.dp)){
-                Column(Modifier.padding(16.dp)){
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                        Column(Modifier.weight(1f)){
-                            Text("Q → USDT withdrawal",fontWeight=FontWeight.Bold,fontSize=18.sp)
-                            Text(if(withdrawCfg.enabled)"Available · ${q28Q(withdrawCfg.fee_percent)}% fee" else "Currently turned off by Admin",color=if(withdrawCfg.enabled)Q28Mint else Q28Muted,fontSize=11.sp)
-                        }
-                        Surface(shape=RoundedCornerShape(999.dp),color=if(withdrawCfg.enabled)Color(0xFFE4F8EF) else Color(0xFFECECF2)){
-                            Text(if(withdrawCfg.enabled)"ON" else "OFF",Modifier.padding(horizontal=10.dp,vertical=5.dp),fontSize=10.sp,fontWeight=FontWeight.Black,color=if(withdrawCfg.enabled)Q28Mint else Q28Muted)
-                        }
-                    }
-                    if(withdrawCfg.enabled){
-                        Text("Minimum final payout ${q28Usd(withdrawCfg.minimum_net_usdt)} · current reference 1 Q ≈ ${q28Usd(withdrawCfg.q_reference_usd)}",fontSize=10.sp,color=Q28Muted,modifier=Modifier.padding(top=6.dp))
-                        Spacer(Modifier.height(9.dp))
-                        Button(onClick={showWithdraw=true},modifier=Modifier.fillMaxWidth(),enabled=!vm.qEconomyBusy){Text("Request withdrawal")}
-                    }
-                    if(vm.qWithdrawals.isNotEmpty()){
-                        HorizontalDivider(Modifier.padding(vertical=10.dp))
-                        Text("Recent withdrawals",fontWeight=FontWeight.Bold,fontSize=12.sp)
-                        vm.qWithdrawals.take(4).forEach{x->
-                            Row(Modifier.fillMaxWidth().padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
-                                Column(Modifier.weight(1f)){
-                                    Text("${q28Q(x.requested_q)} Q → ${q28Q(x.payout_usdt)} USDT",fontSize=11.sp,fontWeight=FontWeight.Bold)
-                                    Text("${x.network} · ${x.request_id} · ${x.status}",fontSize=9.sp,color=Q28Muted,maxLines=1,overflow=TextOverflow.Ellipsis)
-                                }
-                                if(x.status=="PENDING")TextButton(onClick={vm.qCancelWithdrawal(x.id)},enabled=!vm.qEconomyBusy){Text("Cancel",fontSize=10.sp)}
+            V650DropdownCard(
+                icon="↗",
+                title="Withdraw Q → USDT",
+                subtitle=if(withdrawCfg.enabled)"${q28Q(withdrawCfg.fee_percent)}% fee · Min ${q28Usd(withdrawCfg.minimum_net_usdt)} · TRC20/BEP20" else "Currently paused by Admin",
+                badgeText=if(withdrawCfg.enabled)"ON" else "OFF",
+                badgePositive=withdrawCfg.enabled
+            ){
+                if(withdrawCfg.enabled){
+                    Text("Current reference 1 Q ≈ ${q28Usd(withdrawCfg.q_reference_usd)} · Minimum payout ${q28Usd(withdrawCfg.minimum_net_usdt)}",fontSize=11.sp,color=Q28Muted)
+                    Spacer(Modifier.height(10.dp))
+                    V640ObsidianButton(text="Request USDT withdrawal →",onClick={showWithdraw=true},enabled=!vm.qEconomyBusy,modifier=Modifier.fillMaxWidth())
+                }
+                if(vm.qWithdrawals.isNotEmpty()){
+                    HorizontalDivider(Modifier.padding(vertical=10.dp),color=V640Colors.Border)
+                    Text("Recent withdrawals",fontWeight=FontWeight.Bold,fontSize=12.sp,color=V640Colors.Ink)
+                    vm.qWithdrawals.take(4).forEach{x->
+                        Row(Modifier.fillMaxWidth().padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
+                            Column(Modifier.weight(1f)){
+                                Text("${q28Q(x.requested_q)} Q → ${q28Q(x.payout_usdt)} USDT",fontSize=11.5.sp,fontWeight=FontWeight.Bold)
+                                Text("${x.network} · ${x.request_id} · ${x.status}",fontSize=9.5.sp,color=Q28Muted,maxLines=1,overflow=TextOverflow.Ellipsis)
                             }
+                            if(x.status=="PENDING")TextButton(onClick={vm.qCancelWithdrawal(x.id)},enabled=!vm.qEconomyBusy){Text("Cancel",fontSize=10.sp)}
                         }
                     }
                 }
             }
         }
         item{
-            Card(shape=RoundedCornerShape(18.dp)){
-                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
-                        Column(Modifier.weight(1f)){
-                            Text("Partner exchange & Q Card",fontWeight=FontWeight.Bold,fontSize=17.sp)
-                            Text("Exchange, payout & card services live inside Q Economy · Q Services.",fontSize=11.sp,color=Q28Muted)
-                        }
-                        TextButton(onClick=onOpenServices){Text("All →",fontSize=11.sp,color=Q28Purple)}
-                    }
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        OutlinedButton(onClick=onLaunchLife,modifier=Modifier.weight(1f)){Text("💱 Partner exchange",fontSize=12.sp,maxLines=1)}
-                        OutlinedButton(onClick=onLaunchLife,modifier=Modifier.weight(1f)){Text("💳 Q Card",fontSize=12.sp,maxLines=1)}
-                    }
+            V650DropdownCard(
+                icon="⇄",
+                title="Send Q to a user",
+                subtitle="Instant transfer by @username"
+            ){
+                OutlinedTextField(user,{user=it},label={Text("@username")},singleLine=true,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp))
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(amount,{amount=it},label={Text("Q amount")},singleLine=true,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp))
+                Spacer(Modifier.height(10.dp))
+                Button(onClick={vm.qTransfer(user,amount.toDoubleOrNull()?:0.0);amount=""},enabled=user.isNotBlank()&&(amount.toDoubleOrNull()?:0.0)>0,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp)){Text("Send Q")}
+            }
+        }
+        item{
+            V650DropdownCard(
+                icon="💳",
+                title="Partner exchange & Q Card",
+                subtitle="Exchange, payouts & cards via Q Services"
+            ){
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    OutlinedButton(onClick=onLaunchLife,modifier=Modifier.weight(1f),shape=RoundedCornerShape(12.dp)){Text("💱 Exchange",fontSize=12.sp,maxLines=1)}
+                    OutlinedButton(onClick=onLaunchLife,modifier=Modifier.weight(1f),shape=RoundedCornerShape(12.dp)){Text("💳 Q Card",fontSize=12.sp,maxLines=1)}
                 }
+                TextButton(onClick=onOpenServices,modifier=Modifier.align(Alignment.End)){Text("Open all Q Services →",fontSize=11.sp,color=Q28Purple)}
             }
         }
         if(vm.qFeatureCatalog.isNotEmpty())item{
-            Card(shape=RoundedCornerShape(18.dp)){
-                Column(Modifier.padding(16.dp)){
-                    val charging=vm.qFeatureCatalog.any{it.charging_enabled}
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                        Column(Modifier.weight(1f)){Text("AI feature Q rates",fontWeight=FontWeight.Bold,fontSize=18.sp);Text("One global price for every package",fontSize=10.sp,color=Q28Muted)}
-                        Text(if(charging)"CHARGING ON" else "CHARGING OFF",fontSize=9.sp,fontWeight=FontWeight.Black,color=if(charging)Q28Mint else Color(0xFFB7791F))
+            val charging=vm.qFeatureCatalog.any{it.charging_enabled}
+            V650DropdownCard(
+                icon="⚡",
+                title="AI feature Q rates",
+                subtitle="One global price for every package",
+                badgeText=if(charging)"ON" else "OFF",
+                badgePositive=charging
+            ){
+                vm.qFeatureCatalog.filter{it.enabled}.take(12).forEach{f->
+                    Row(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
+                        Text(f.feature_name,modifier=Modifier.weight(1f),fontSize=11.5.sp,color=V640Colors.Ink)
+                        Text("${q28Q(if(f.configured_q_cost>0)f.configured_q_cost else f.q_cost)} Q",fontWeight=FontWeight.Bold,fontSize=11.5.sp,color=Q28Purple)
                     }
-                    vm.qFeatureCatalog.filter{it.enabled}.take(12).forEach{f->
-                        Row(Modifier.fillMaxWidth().padding(top=7.dp),verticalAlignment=Alignment.CenterVertically){
-                            Text(f.feature_name,modifier=Modifier.weight(1f),fontSize=11.sp)
-                            Text("${q28Q(if(f.configured_q_cost>0)f.configured_q_cost else f.q_cost)} Q",fontWeight=FontWeight.Bold,fontSize=11.sp,color=Q28Purple)
-                        }
-                    }
-                    Text(if(charging)"The Q fee is deducted from your main Q Wallet when a paid AI action succeeds." else "Rates are configured but real AI Q charging is currently OFF.",fontSize=9.sp,color=Q28Muted,modifier=Modifier.padding(top=8.dp))
                 }
-            }
-        }
-        item{
-            Card(shape=RoundedCornerShape(18.dp)){
-                Column(Modifier.padding(16.dp)){
-                    Text("Send Q",fontWeight=FontWeight.Bold,fontSize=18.sp)
-                    OutlinedTextField(user,{user=it},label={Text("@username")},singleLine=true,modifier=Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(7.dp))
-                    OutlinedTextField(amount,{amount=it},label={Text("Q amount")},singleLine=true,modifier=Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(9.dp))
-                    Button(onClick={vm.qTransfer(user,amount.toDoubleOrNull()?:0.0);amount=""},enabled=user.isNotBlank()&&(amount.toDoubleOrNull()?:0.0)>0){Text("Send Q")}
-                }
+                Text(if(charging)"The Q fee is deducted from your main Q Wallet when a paid AI action succeeds." else "Rates are configured but real AI Q charging is currently OFF.",fontSize=10.sp,color=Q28Muted,modifier=Modifier.padding(top=6.dp))
             }
         }
         item{Text("Recent activity",fontWeight=FontWeight.Black,fontSize=19.sp)}

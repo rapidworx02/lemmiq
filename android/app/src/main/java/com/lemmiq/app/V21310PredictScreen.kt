@@ -190,25 +190,38 @@ fun V21310PredictScreen(onBusinessContact:(Int)->Unit={}){
         if(!accessible311){item{V317ZeroPiiVerifyCard(home,onRefresh={refresh()},onDemo={exchange610=false;demoMode=true})}}
         if(accessible311){
         item{
-            V640ObsidianHeroCard(eyebrow=if(demoMode)"PRACTICE · NO CASH VALUE" else "DEDICATED Q EARNING WALLET"){
-                Text(if(demoMode)"Demo predictions" else "Q Earning Wallet",color=Color.White,fontWeight=FontWeight.Black,fontSize=19.sp)
-                Text(if(source==null)"—" else if(demoMode)"${pqNumber(source.optDouble("available",0.0))} Demo USDT" else "${pqNumber(source.optDouble("available_q",0.0))} Q",
-                    color=Color.White,fontWeight=FontWeight.Black,fontSize=26.sp)
-                Text(if(demoMode)"Locked: ${source?.let{pqNumber(it.optDouble("locked",0.0))}?:"—"} Demo USDT · No cash value" else "Locked in predictions: ${pqNumber(source?.optDouble("locked_q",0.0)?:0.0)} Q · Pool allocations shown separately",
-                    color=Color.White.copy(alpha=.76f),fontSize=11.5.sp)
-                if(!demoMode)Text("Buy Q +5% · Sell Q −5%",color=V640Colors.VioletLight,fontSize=11.sp,fontWeight=FontWeight.SemiBold)
+            V640ObsidianHeroCard(eyebrow=if(demoMode)"DEMO · PRACTICE" else "Q EARNING WALLET · VERIFIED"){
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                    Column(Modifier.weight(1f)){
+                        Text("AVAILABLE",color=Color.White.copy(alpha=.68f),fontSize=9.5.sp,fontWeight=FontWeight.Bold)
+                        Text(if(source==null)"—" else if(demoMode)"${pqNumber(source.optDouble("available",0.0))} Demo" else "${pqNumber(source.optDouble("available_q",0.0))} Q",
+                            color=Color.White,fontWeight=FontWeight.Black,fontSize=21.sp)
+                    }
+                    Column(Modifier.weight(1f)){
+                        Text("LOCKED",color=Color.White.copy(alpha=.68f),fontSize=9.5.sp,fontWeight=FontWeight.Bold)
+                        Text(if(source==null)"—" else if(demoMode)"${pqNumber(source.optDouble("locked",0.0))} Demo" else "${pqNumber(source.optDouble("locked_q",0.0))} Q",
+                            color=V640Colors.VioletLight,fontWeight=FontWeight.Black,fontSize=21.sp)
+                    }
+                }
+                if(!demoMode)Text("Ref: ${pqNumber(home?.optDouble("reference_usdt_per_q",0.0)?:0.0)} USDT/Q · Buy +5% · Sell −5%",color=Color.White.copy(alpha=.74f),fontSize=10.5.sp)
             }
         }
         if(busy)item{LinearProgressIndicator(Modifier.fillMaxWidth())}
         if(error.isNotBlank())item{Text(error,color=Color(0xFFB42318),fontSize=12.sp)}
         if(!demoMode){
             item{
-                Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
-                    Text("Reference: ${pqNumber(home?.optDouble("reference_usdt_per_q",0.0)?:0.0)} USDT/Q",fontSize=12.sp)
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        if(exchange610)Button(onClick={buyOpen=true}){Text("Buy Q · USDT")}
-                        OutlinedButton(onClick={showHistory=true}){Text("Activity")}
+                V650DropdownCard(
+                    icon="◈",
+                    title=if(exchange610)"Buy Q & Wallet Activity" else "Wallet Activity & Verification",
+                    subtitle="Tap to view transactions & status",
+                    badgeText="VERIFIED",
+                    badgePositive=true
+                ){
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        if(exchange610)Button(onClick={buyOpen=true},modifier=Modifier.weight(1f),shape=RoundedCornerShape(12.dp)){Text("Buy Q · USDT")}
+                        OutlinedButton(onClick={showHistory=true},modifier=Modifier.weight(1f),shape=RoundedCornerShape(12.dp)){Text("Wallet activity")}
                     }
+                    Spacer(Modifier.height(8.dp))
                     V21312PredictStatusCard()
                 }
             }
@@ -240,13 +253,8 @@ fun V21310PredictScreen(onBusinessContact:(Int)->Unit={}){
             if(rows311!=null)items(rows311.length()){index->rows311.optJSONObject(index)?.let{PredictHistoryCard311(it,demoMode)}}
             item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){if(historyOffset311>0)TextButton({historyOffset311=(historyOffset311-20).coerceAtLeast(0)}){Text("Previous")};if(history311?.optBoolean("has_more")==true)TextButton({historyOffset311+=20}){Text("Next")};TextButton({historyReload311++}){Text("Refresh")}}}
         }else{
-        // V312_INTL_CRICKET_DUAL_TIMER: independent Demo / authorised Q wallets.
-        item{Card {Text(if(demoMode)
-            "International cricket match-winner markets: Demo USDT. Automatic publication and verified result settlement. Domestic teams excluded."
-            else "International cricket match-winner markets: verified Q users only when operator licences and staking permissions are enabled. Separate pools from Demo.",
-            Modifier.padding(12.dp),fontSize=12.sp)}}
-        item{Text("Markets",fontSize=20.sp,fontWeight=FontWeight.Bold)}
-        item{OutlinedTextField(search304,{search304=it},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Search India Cricket, IPL, Polymarket, Crypto…")})}
+        // V312_INTL_CRICKET_DUAL_TIMER: compact market search & filters above the fold.
+        item{OutlinedTextField(search304,{search304=it},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(999.dp),placeholder={Text("Search India Cricket, IPL, Polymarket…")})}
         item{Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
             FilterChip(sortMode319=="trending",{sortMode319="trending"},label={Text("🔥 Trending",fontSize=11.sp)})
             FilterChip(sortMode319=="closing",{sortMode319="closing"},label={Text("Closing soon",fontSize=11.sp)})

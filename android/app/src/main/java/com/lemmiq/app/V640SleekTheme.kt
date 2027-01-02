@@ -1,9 +1,13 @@
 package com.lemmiq.app
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,12 +16,14 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -280,5 +286,112 @@ fun V640ObsidianButton(
         )
     ) {
         Text(text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+    }
+}
+
+/**
+ * LEMMIQ V6.5.0 — Sleek Collapsible Dropdown Card (collapsed by default to keep screens ultra-minimal).
+ */
+@Composable
+fun V650DropdownCard(
+    icon: String,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    badgeText: String? = null,
+    badgePositive: Boolean = false,
+    initiallyExpanded: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    var expanded by remember { mutableStateOf(initiallyExpanded) }
+    val chevAngle by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        label = "v650Chev"
+    )
+    V640SleekCard(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { expanded = !expanded }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                color = if (badgePositive) Color(0xFFEAF9F0) else V640Colors.VioletSoft,
+                shape = RoundedCornerShape(11.dp),
+                modifier = Modifier.size(38.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = icon,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (badgePositive) V640Colors.Green else V640Colors.Violet
+                    )
+                }
+            }
+            Spacer(Modifier.width(11.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.5.sp,
+                    color = V640Colors.Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 11.5.sp,
+                    color = V640Colors.Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (!badgeText.isNullOrBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (badgePositive) Color(0xFFEAF9F0) else V640Colors.SurfaceSoft,
+                    modifier = Modifier.padding(end = 8.dp)
+                ) {
+                    Text(
+                        text = badgeText,
+                        color = if (badgePositive) V640Colors.Green else V640Colors.Muted,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                    )
+                }
+            }
+            Surface(
+                shape = CircleShape,
+                color = if (expanded) V640Colors.Obsidian else V640Colors.SurfaceSoft,
+                modifier = Modifier.size(28.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "▾",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (expanded) Color.White else V640Colors.Muted,
+                        modifier = Modifier.rotate(chevAngle)
+                    )
+                }
+            }
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(),
+            exit = shrinkVertically()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 14.dp, bottom = 14.dp)
+            ) {
+                HorizontalDivider(color = V640Colors.Border, modifier = Modifier.padding(bottom = 11.dp))
+                content()
+            }
+        }
     }
 }

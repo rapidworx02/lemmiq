@@ -9,6 +9,7 @@
     '#v21310PredictRoot .pq-tabs',
     '#v21310PredictRoot .pq-mode-bar',
     '#v21310PredictRoot .pq311-tabs',
+    '#v300Trading .tp313-tabs',
     '.v630-business-tabs',
     '.v602-gi-tabs'
   ];

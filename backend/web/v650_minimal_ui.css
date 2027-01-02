@@ -1,0 +1,777 @@
+/* LEMMIQ V6.5.0 — Minimal, Compact, Dropdown-First Sleek UI
+   Cuts vertical bloat by ~50% across Q Economy, Q Predict, Trading Pools, Calls & More
+   Preserves all DOM IDs, live bindings & Light/Dark Palette 1 (Obsidian + Electric Violet) */
+
+/* =========================================================
+   1. SLEEK COLLAPSIBLE DROPDOWN ACCORDIONS (.v650-dd)
+   ========================================================= */
+.v650-dd {
+  background: var(--v640-surface) !important;
+  border: 1px solid var(--v640-border) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--v640-card-shadow) !important;
+  padding: 0 !important;
+  margin-bottom: 10px !important;
+  overflow: hidden;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.v650-dd[data-v650-open="1"] {
+  border-color: var(--v640-border-strong) !important;
+}
+.v650-dd-head {
+  width: 100%;
+  display: flex !important;
+  align-items: center !important;
+  gap: 11px !important;
+  padding: 12px 14px !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  text-align: left !important;
+  cursor: pointer;
+  min-height: 58px !important;
+  color: var(--v640-ink) !important;
+  border-radius: 0 !important;
+}
+.v650-dd-head:hover {
+  background: var(--v640-surface-2) !important;
+}
+.v650-dd-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  font-size: 16px;
+  background: var(--v640-violet-soft);
+  color: var(--v640-violet);
+  border: 1px solid rgba(108, 76, 255, 0.16);
+}
+html[data-lemmiq-theme="dark"] .v650-dd-ico {
+  background: rgba(124, 92, 255, 0.18);
+  color: #c4b5fd;
+  border-color: rgba(167, 139, 250, 0.28);
+}
+.v650-dd-ico.green {
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+  border-color: rgba(22, 163, 74, 0.24);
+}
+html[data-lemmiq-theme="dark"] .v650-dd-ico.green {
+  background: rgba(34, 197, 94, 0.16);
+  color: #4ade80;
+}
+.v650-dd-text {
+  flex: 1 1 0%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.v650-dd-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--v640-ink);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v650-dd-sub {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--v640-muted);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v650-dd-badge {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  background: var(--v640-surface-2);
+  color: var(--v640-muted);
+  border: 1px solid var(--v640-border);
+}
+.v650-dd-badge.on {
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+  border-color: rgba(22, 163, 74, 0.26);
+}
+html[data-lemmiq-theme="dark"] .v650-dd-badge.on {
+  background: rgba(34, 197, 94, 0.16);
+  color: #4ade80;
+}
+.v650-dd-chev {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  font-size: 12px;
+  font-weight: 800;
+  background: var(--v640-surface-2);
+  color: var(--v640-muted);
+  border: 1px solid var(--v640-border);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease, color 0.16s ease;
+}
+.v650-dd[data-v650-open="1"] .v650-dd-chev {
+  transform: rotate(180deg);
+  background: var(--v640-obsidian);
+  color: #ffffff;
+  border-color: var(--v640-obsidian);
+}
+html[data-lemmiq-theme="dark"] .v650-dd[data-v650-open="1"] .v650-dd-chev {
+  background: var(--v640-violet);
+  border-color: var(--v640-violet);
+}
+.v650-dd-body {
+  padding: 2px 14px 14px !important;
+  border-top: 1px solid var(--v640-border);
+}
+.v650-dd[data-v650-open="0"] > .v650-dd-body {
+  display: none !important;
+}
+/* Hide legacy duplicate headings inside wrapped cards so dropdown looks ultra-clean */
+.v650-dd-body > .section-head:first-child,
+.v650-dd-body > .eyebrow:first-child,
+.v650-dd-body > .eyebrow:first-child + h3,
+.v650-dd-body > h3:first-child {
+  display: none !important;
+}
+.v650-dd-body > .q28-inline,
+.v650-dd-body > #q21074WithdrawInfo,
+.v650-dd-body > .v601-qeco-grid {
+  margin-top: 10px !important;
+}
+
+/* =========================================================
+   2. Q ECONOMY — ULTRA-COMPACT HERO, MINING STRIP & 2x2 QUOTE
+   ========================================================= */
+#view-q-economy .q28-hero {
+  padding: 14px 16px !important;
+  border-radius: 20px !important;
+  margin-bottom: 8px !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  flex-wrap: wrap !important;
+}
+#view-q-economy .q28-hero > div:first-child {
+  min-width: 0;
+  flex: 1 1 160px;
+}
+#view-q-economy .q28-hero h2 {
+  font-size: 18px !important;
+  margin: 5px 0 2px !important;
+}
+#view-q-economy .q28-hero p {
+  display: none !important;
+}
+#view-q-economy .q28-hero .q28-balance {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 14px !important;
+  padding: 9px 14px !important;
+  min-width: 155px;
+  text-align: right;
+}
+#view-q-economy .q28-hero .q28-balance small {
+  font-size: 10px !important;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  display: block;
+}
+#view-q-economy .q28-hero #q28Balance {
+  font-size: 22px !important;
+  display: block;
+  margin: 1px 0;
+}
+#view-q-economy .q28-hero #q28Usd {
+  font-size: 11px !important;
+}
+@media (max-width: 520px) {
+  #view-q-economy .q28-hero {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+  #view-q-economy .q28-hero .q28-balance {
+    text-align: left !important;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+  #view-q-economy .q28-hero .q28-balance small {
+    display: none;
+  }
+}
+
+/* Stack Q Economy Wallet grids cleanly as a sleek vertical list of compact rows & dropdowns */
+#q28Tab-wallet > .grid.two,
+#q28Tab-wallet > .q21074-economy-grid {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0 !important;
+  margin: 0 !important;
+}
+
+/* Compact 1-Row Daily Mining Card */
+#q28Tab-wallet .v650-mining-compact {
+  padding: 11px 14px !important;
+  border-radius: 18px !important;
+  margin-bottom: 10px !important;
+}
+#q28Tab-wallet .v650-mining-compact .section-head {
+  gap: 10px !important;
+  margin: 0 !important;
+}
+#q28Tab-wallet .v650-mining-compact .eyebrow {
+  display: none !important;
+}
+#q28Tab-wallet .v650-mining-compact h3 {
+  font-size: 14.5px !important;
+  margin: 0 !important;
+}
+#q28Tab-wallet .v650-mining-compact #q28DailyInfo {
+  margin: 4px 0 0 !important;
+  font-size: 11.5px !important;
+}
+#q28Tab-wallet .v650-mining-compact #q28ClaimDaily {
+  padding: 8px 14px !important;
+  min-height: 36px !important;
+  font-size: 12.5px !important;
+  border-radius: 999px !important;
+  white-space: nowrap !important;
+}
+
+/* Compact 2x2 Withdraw Q Quote Grid (replaces 4 giant vertical stacked boxes!) */
+#q21074WithdrawCard #q21074WithdrawInfo {
+  font-size: 11.5px !important;
+  line-height: 1.4 !important;
+  margin: 8px 0 10px !important;
+}
+#q21074WithdrawCard .q21074-form {
+  display: grid !important;
+  gap: 9px !important;
+}
+#q21074WithdrawCard .q21074-form label {
+  font-size: 12px !important;
+  gap: 4px !important;
+}
+#q21074WithdrawCard .q21074-inline {
+  display: grid !important;
+  grid-template-columns: 108px minmax(0, 1fr) !important;
+  gap: 8px !important;
+}
+#q21074WithdrawCard input,
+#q21074WithdrawCard select {
+  min-height: 42px !important;
+  padding: 8px 11px !important;
+  font-size: 13.5px !important;
+}
+#q21074WithdrawQuote {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  margin: 2px 0 !important;
+}
+#q21074WithdrawQuote > span {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 1px !important;
+  padding: 8px 10px !important;
+  border-radius: 12px !important;
+  background: var(--v640-surface-2) !important;
+  border: 1px solid var(--v640-border) !important;
+  font-size: 10.5px !important;
+  color: var(--v640-muted) !important;
+}
+#q21074WithdrawQuote > span strong {
+  font-size: 13.5px !important;
+  color: var(--v640-ink) !important;
+  font-variant-numeric: tabular-nums;
+}
+#q21074WithdrawQuote > span:last-child {
+  background: var(--v640-violet-soft) !important;
+  border-color: rgba(108, 76, 255, 0.28) !important;
+}
+#q21074WithdrawQuote > span:last-child strong {
+  color: var(--v640-violet) !important;
+}
+#q21074WithdrawSubmit {
+  min-height: 44px !important;
+  margin-top: 2px !important;
+}
+/* Nested collapsible Recent Withdrawals inside Withdraw Q */
+#q21074WithdrawalHistory {
+  margin-top: 10px !important;
+}
+#q21074WithdrawalHistory details.v650-sub-dd {
+  border: 1px solid var(--v640-border);
+  border-radius: 13px;
+  padding: 8px 11px;
+  background: var(--v640-surface-2);
+}
+#q21074WithdrawalHistory details.v650-sub-dd > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 750;
+  color: var(--v640-ink);
+}
+#q21074WithdrawalHistory details.v650-sub-dd > summary::-webkit-details-marker {
+  display: none;
+}
+#q21074WithdrawalHistory details.v650-sub-dd > summary::after {
+  content: "▾";
+  font-size: 11px;
+  color: var(--v640-muted);
+}
+#q21074WithdrawalHistory details.v650-sub-dd[open] > summary::after {
+  content: "▴";
+}
+
+/* Balanced 5-Column Desktop Packages Grid (fixes 4+1 Q Elite orphan at 1280px!) */
+@media (min-width: 1120px) {
+  #q28Plans {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  #q28Plans .q28-plan {
+    padding: 15px 13px !important;
+  }
+}
+
+/* =========================================================
+   3. Q PREDICT & Q EXCHANGE — SLIM HERO & ABOVE-THE-FOLD MARKETS
+   ========================================================= */
+/* Hide redundant "Prediction mode" text label above Demo | Real toggle */
+#v21310PredictRoot .pq-mode-label,
+#v21310PredictRoot .pq-tabs-label {
+  display: none !important;
+}
+#v21310PredictRoot .pq-tabs {
+  margin: 0 0 8px !important;
+}
+#v21310PredictRoot .pq-tabs > button {
+  min-height: 35px !important;
+  padding: 6px 8px !important;
+  font-size: 12.5px !important;
+}
+
+/* Ultra-Slim Obsidian Hero Card for Q Predict & Q Exchange (~50% shorter!) */
+#v21310PredictRoot .pq-hero {
+  padding: 12px 14px !important;
+  margin: 4px 0 8px !important;
+  border-radius: 18px !important;
+}
+#v21310PredictRoot .pq-hero .eyebrow {
+  padding: 2px 8px !important;
+  font-size: 9.5px !important;
+  margin-bottom: 3px !important;
+}
+#v21310PredictRoot .pq-hero h2 {
+  font-size: 17px !important;
+  margin: 2px 0 4px !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+/* Inline verified pill injected inside hero heading (eliminates bulky green card!) */
+.v650-verified-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.18);
+  border: 1px solid rgba(74, 222, 128, 0.4);
+  color: #86efac;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+/* Hide verbose multi-line disclaimers from hero face (moved to clean dropdown) */
+#v21310PredictRoot .pq-hero > small,
+#v21310PredictRoot .pq-hero > p {
+  display: none !important;
+}
+#v21310PredictRoot .pq-counters {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  margin: 6px 0 4px !important;
+}
+#v21310PredictRoot .pq-counters > div {
+  padding: 8px 11px !important;
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+/* Strip oversized purple pill from counter labels inside dark hero */
+#v21310PredictRoot .pq-counters > div small,
+#v21310PredictRoot .pq-hero .pq-counters small {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  color: rgba(226, 232, 240, 0.72) !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.05em !important;
+  text-transform: uppercase !important;
+  display: block !important;
+  margin: 0 0 2px !important;
+}
+#v21310PredictRoot .pq-counters strong {
+  font-size: 17px !important;
+  line-height: 1.15 !important;
+}
+#v21310PredictRoot .pq-rates {
+  font-size: 11px !important;
+  color: rgba(226, 232, 240, 0.76) !important;
+  margin-top: 4px !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Hide bulky separate Verified green card & duplicate separate-wallet note when inline badge is shown */
+#v21310PredictRoot .pq12-access {
+  display: none !important;
+}
+#v21310PredictRoot .pq-actions {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  margin: 6px 0 8px !important;
+}
+#v21310PredictRoot .pq-actions:has(> :only-child) {
+  grid-template-columns: 1fr !important;
+}
+#v21310PredictRoot .pq-actions > button {
+  width: 100% !important;
+  min-height: 40px !important;
+  padding: 8px 12px !important;
+  font-size: 12.5px !important;
+  border-radius: 12px !important;
+}
+#v21310PredictRoot .pq-actions > #pqActivity:nth-child(3) {
+  grid-column: 1 / -1 !important;
+}
+#v21310PredictRoot .pq-hero ~ .pq-note {
+  display: none !important;
+}
+
+/* =========================================================
+   4. Q TRADING POOLS — REMOVE DUPLICATE REFRESH & SCHEDULE DROPDOWN
+   ========================================================= */
+#v300Trading .v302-preview-wallet {
+  padding: 12px 14px !important;
+  border-radius: 18px !important;
+  margin-bottom: 8px !important;
+}
+#v300Trading #tp313Refresh {
+  display: none !important;
+}
+#v300Trading .v302-preview-wallet > .tp313-row {
+  margin-bottom: 6px !important;
+}
+#v300Trading .v302-preview-wallet > .tp313-row small {
+  font-size: 10.5px !important;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #c4b5fd !important;
+}
+#v300Trading .tp313-wallet-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+#v300Trading .tp313-stat {
+  padding: 9px 11px !important;
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+#v300Trading .tp313-stat strong {
+  font-size: 17px !important;
+}
+
+/* Compact 1-Line Collapsible Schedule Dropdown for Trading Pools */
+#v300Trading .tp313-banner.v650-sched-dd {
+  padding: 0 !important;
+  border-radius: 15px !important;
+  margin-bottom: 8px !important;
+  background: var(--v640-surface) !important;
+  border: 1px solid var(--v640-border) !important;
+  overflow: hidden;
+}
+#v300Trading .v650-sched-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 13px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+  color: var(--v640-ink);
+  font-size: 12px;
+  font-weight: 750;
+}
+#v300Trading .v650-sched-head .v650-sched-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#v300Trading .v650-sched-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f59e0b;
+  flex: none;
+}
+#v300Trading .tp313-banner.open .v650-sched-dot {
+  background: #16a34a;
+}
+#v300Trading .v650-sched-body {
+  padding: 0 13px 11px;
+  border-top: 1px solid var(--v640-border);
+  font-size: 12px;
+}
+#v300Trading .tp313-banner.v650-sched-dd[data-v650-open="0"] .v650-sched-body {
+  display: none !important;
+}
+
+/* Sliding Segmented Tabs for Pools · Pool History · My Allocations */
+#v300Trading .tp313-tabs {
+  position: relative !important;
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  background: var(--v640-track) !important;
+  border: 1px solid var(--v640-border) !important;
+  border-radius: 15px !important;
+  padding: 4px !important;
+  gap: 4px !important;
+  margin: 8px 0 10px !important;
+  isolation: isolate;
+}
+#v300Trading .tp313-tabs > button {
+  position: relative !important;
+  z-index: 1 !important;
+  width: 100% !important;
+  min-height: 36px !important;
+  padding: 6px 6px !important;
+  border: 0 !important;
+  border-radius: 11px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--v640-muted) !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+}
+#v300Trading .tp313-tabs:not(.v640-seg-ready) > button.on {
+  background: var(--v640-surface) !important;
+  color: var(--v640-ink) !important;
+  box-shadow: var(--v640-pill-shadow) !important;
+}
+#v300Trading .tp313-tabs.v640-seg-ready > button.on {
+  color: var(--v640-ink) !important;
+}
+html[data-lemmiq-theme="dark"] #v300Trading .tp313-tabs.v640-seg-ready > button.on {
+  color: #ffffff !important;
+}
+
+/* =========================================================
+   5. MORE HUB — SLIM HORIZONTAL OBSIDIAN PROFILE + DROPDOWNS
+   ========================================================= */
+/* Slim Horizontal Carbon Obsidian Profile Bar (BOTH Light & Dark — fixes V6.4.0-r2 white card!) */
+html[data-lemmiq-theme="light"] #view-more .more-card.v314-more-profile-hero,
+html[data-lemmiq-theme="dark"] #view-more .more-card.v314-more-profile-hero,
+#view-more .more-card.v314-more-profile-hero {
+  grid-column: 1 / -1 !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 13px !important;
+  text-align: left !important;
+  min-height: 70px !important;
+  padding: 13px 16px !important;
+  border-radius: 20px !important;
+  background: var(--v640-hero-bg) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-bottom: 2.5px solid var(--v640-violet) !important;
+  box-shadow: 0 12px 28px rgba(9, 9, 11, 0.18) !important;
+  color: #ffffff !important;
+}
+#view-more .more-card.v314-more-profile-hero .avatar,
+#view-more .more-card.v314-more-profile-hero img {
+  width: 46px !important;
+  height: 46px !important;
+  border-radius: 50% !important;
+  margin: 0 !important;
+  flex: none !important;
+  border: 2px solid rgba(167, 139, 250, 0.55) !important;
+}
+#view-more .more-card.v314-more-profile-hero > div {
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+  text-align: left !important;
+  align-items: flex-start !important;
+}
+html[data-lemmiq-theme="light"] #view-more .more-card.v314-more-profile-hero strong,
+html[data-lemmiq-theme="dark"] #view-more .more-card.v314-more-profile-hero strong {
+  color: #ffffff !important;
+  font-size: 16px !important;
+  display: block;
+}
+html[data-lemmiq-theme="light"] #view-more .more-card.v314-more-profile-hero small,
+html[data-lemmiq-theme="dark"] #view-more .more-card.v314-more-profile-hero small {
+  color: rgba(226, 232, 240, 0.8) !important;
+  font-size: 12px !important;
+  display: block;
+}
+.v650-theme-inline {
+  flex: none !important;
+  padding: 6px 11px !important;
+  min-height: 34px !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.12) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  color: #ffffff !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+  cursor: pointer;
+}
+.v650-theme-inline:hover {
+  background: rgba(108, 76, 255, 0.55) !important;
+}
+
+/* Collapse Notification management (#v2137Panel) & Appearance (.v211-settings-card) into compact dropdowns */
+#view-more .v650-more-dd {
+  grid-column: 1 / -1 !important;
+  margin-bottom: 0 !important;
+}
+#view-more .v650-more-dd .v211-settings-card,
+#view-more .v650-more-dd #v2137Panel {
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 6px 0 2px !important;
+  text-align: left !important;
+}
+#view-more .v650-more-dd .v211-settings-card h3,
+#view-more .v650-more-dd #v2137Panel h3 {
+  display: none !important;
+}
+
+/* =========================================================
+   6. CALLS — REMOVE DUPLICATE REFRESH & CLEAN FILTER BAR
+   ========================================================= */
+#view-calls .calls317-shell {
+  padding: 12px 14px !important;
+  border-radius: 20px !important;
+}
+#view-calls .calls317-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  margin-bottom: 10px !important;
+}
+#view-calls .calls317-head > h3,
+#view-calls #refreshCallsBtn {
+  display: none !important;
+}
+#view-calls .calls317-head a.ghost {
+  flex: 1 1 0%;
+  justify-content: center;
+  min-height: 40px !important;
+  border-radius: 12px !important;
+}
+#view-calls .calls317-controls {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  margin-bottom: 10px !important;
+}
+#view-calls .calls317-controls > button:not(#calls317New) {
+  background: var(--v640-track) !important;
+  border: 1px solid var(--v640-border) !important;
+  border-radius: 11px !important;
+  min-height: 36px !important;
+  padding: 6px 4px !important;
+  font-size: 12.5px !important;
+}
+#view-calls .calls317-controls > button.active {
+  background: var(--v640-obsidian) !important;
+  border-color: var(--v640-obsidian) !important;
+  color: #ffffff !important;
+}
+html[data-lemmiq-theme="dark"] #view-calls .calls317-controls > button.active {
+  background: var(--v640-violet) !important;
+  border-color: var(--v640-violet) !important;
+}
+#view-calls #calls317Search {
+  grid-column: 1 / 4 !important;
+  min-height: 40px !important;
+  border-radius: 999px !important;
+  padding: 8px 14px !important;
+  font-size: 13px !important;
+}
+#view-calls #calls317New {
+  grid-column: 4 / 5 !important;
+  min-height: 40px !important;
+  border-radius: 999px !important;
+  padding: 6px 10px !important;
+  background: var(--v640-violet) !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  white-space: nowrap !important;
+}
+
+/* =========================================================
+   7. CHATS — SUBTLE COMPACT FLOATING Q ORB ON MOBILE
+   ========================================================= */
+@media (max-width: 900px) {
+  #globalQOrb {
+    width: 42px !important;
+    height: 42px !important;
+    right: 10px !important;
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px)) !important;
+    font-size: 16px !important;
+    opacity: 0.92;
+  }
+}
