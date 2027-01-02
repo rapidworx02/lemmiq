@@ -7,12 +7,12 @@
 /* V21360_CREATOR_UX */
 /* V21356_STUDIO_DELETE */
 /* V21354_CREATOR_AUTOPUBLISH */
-const CACHE = "lemmiq-650-r1";
+const CACHE = "lemmiq-650-r2";
 const SHELL = [
   "/web/fonts/DMSans-Regular.ttf",
   "/web/fonts/DMSans-Bold.ttf",
-  "/web/v650_minimal_ui.css?v=6.5.0",
-  "/web/v650_minimal_ui.js?v=6.5.0",
+  "/web/v650_minimal_ui.css?v=6.5.0-r2",
+  "/web/v650_minimal_ui.js?v=6.5.0-r2",
   "/web/v640_sleek_ui.css?v=6.4.0-r2",
   "/web/v640_sleek_ui.js?v=6.5.0",
   "/web/v630_unified.css?v=6.3.0",
@@ -35,7 +35,7 @@ const SHELL = [
   "/web/v315_smart_ui.css?v=3.1.5-r1",
   "/web/v315_smart_ui.js?v=6.3.0",
   "/web/v314_ui_polish.css?v=6.0.2",
-  "/web/v314_ui_polish.js?v=6.0.1",
+  "/web/v314_ui_polish.js?v=6.5.0-r2",
   "/web/v313_trading.css?v=3.1.3-r3",
   "/web/v313_trading.js?v=6.1.0",
   "/web/v2136_creator_ux.js?v=3.0.4",

@@ -234,14 +234,17 @@
       profileHero.appendChild(pill);
     }
 
-    // Combine Notification management (#v2137Panel) & Appearance (.v211-settings-card) into ONE sleek collapsed dropdown
+    // Combine Notification management (#v2137Panel / #v2138NotifOpen) & Appearance (.v211-settings-card) into ONE sleek collapsed dropdown
     const notifPanel = document.getElementById('v2137Panel');
+    const notifBtn = document.getElementById('v2138NotifOpen');
     const appearCard = grid.querySelector('.v211-settings-card');
-    if ((notifPanel || appearCard) && !grid.querySelector('.v650-more-dd')) {
-      const dd = document.createElement('section');
+    let dd = grid.querySelector('.v650-more-dd');
+    if ((notifPanel || appearCard || notifBtn) && !dd) {
+      dd = document.createElement('section');
       dd.className = 'v650-more-dd';
       if (notifPanel) dd.appendChild(notifPanel);
       if (appearCard) dd.appendChild(appearCard);
+      if (notifBtn) dd.appendChild(notifBtn);
       makeDropdownCard(dd, {
         icon: '🔔',
         title: 'Notifications & Appearance',
@@ -249,11 +252,17 @@
         open: false,
         extraClass: 'v650-more-dd'
       });
-      // Place right after Profile Hero
       if (profileHero && profileHero.nextSibling) {
         grid.insertBefore(dd, profileHero.nextSibling);
       } else {
         grid.prepend(dd);
+      }
+    } else if (dd) {
+      const ddBody = dd.querySelector('.v650-dd-body');
+      if (ddBody) {
+        if (notifPanel && notifPanel.parentElement !== ddBody) ddBody.appendChild(notifPanel);
+        if (appearCard && appearCard.parentElement !== ddBody) ddBody.appendChild(appearCard);
+        if (notifBtn && notifBtn.parentElement !== ddBody) ddBody.appendChild(notifBtn);
       }
     }
   }

@@ -59,8 +59,8 @@
           anchor=node;
         }
       };
-      if(notifBtn)placeAfter(notifBtn);
-      if(appearanceCard)placeAfter(appearanceCard);
+      if(notifBtn && !notifBtn.closest('.v650-more-dd'))placeAfter(notifBtn);
+      if(appearanceCard && !appearanceCard.closest('.v650-more-dd'))placeAfter(appearanceCard);
       if(creatorInbox)placeAfter(creatorInbox);
       if(supportCard && supportCard.parentNode===grid && grid.lastElementChild!==supportCard)grid.append(supportCard);
       if(downloadCard && downloadCard.parentNode===grid && grid.lastElementChild!==downloadCard)grid.append(downloadCard);
